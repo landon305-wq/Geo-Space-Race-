@@ -119,8 +119,8 @@
         if (G.bonusDay !== info.day) { G.bonusDay = info.day; bonus = DAILY_BONUS; }
         const total = base + bonus;
         G.cash += total; G.earned += total;
-        if (!info.dnf && info.place === 1 && info.humans >= 2) G.humanWins++;
-        if (!info.dnf && info.place === 1 && info.misses === 0) G.perfectWins++;
+        if (!info.easy && !info.dnf && info.place === 1 && info.humans >= 2) G.humanWins++;
+        if (!info.easy && !info.dnf && info.place === 1 && info.misses === 0) G.perfectWins++;
         if (info.official && !G.dailyDays.includes(info.day)) G.dailyDays.push(info.day);
         // fastest 15-point race with NO boosts (for the Supernova challenge)
         if (!info.dnf && !info.easy && info.target === 15 && !(G.usedThisRace > 0) && isFinite(info.finish) && info.finish > 0 && (!G.bestNoBoost || info.finish < G.bestNoBoost)) G.bestNoBoost = Math.round(info.finish);

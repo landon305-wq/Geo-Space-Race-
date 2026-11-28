@@ -856,8 +856,11 @@
     // returns true when this race is a new fastest time
     function recordStats(place) {
         const st = loadStats();
-        st.races++; if (place === 1) st.wins++; if (place <= 3) st.podiums++;
-        st.bestStreak = Math.max(st.bestStreak, bestStreak);
+        // 🟢 easy races only count toward rare answers (and cash): no races, wins, streaks or times
+        if (raceMode !== 'easy') {
+            st.races++; if (place === 1) st.wins++; if (place <= 3) st.podiums++;
+            st.bestStreak = Math.max(st.bestStreak, bestStreak);
+        }
         st.rare += answerLog.filter(e => e.rare).length; st.answers += rightN;
         let pb = false;
         if (TARGET === DAILY_TARGET && raceMode !== 'easy' && isFinite(me.finish) && (!st.best || me.finish < st.best)) { pb = !!st.best; st.best = Math.round(me.finish); }
@@ -1258,7 +1261,7 @@
                 sub = ok ? 'Official time saved. Your rocket is now a ghost other players will race today!' : 'Could not reach the leaderboard. Your time is saved on this device.';
             } else sub = 'Set a callsign next time to appear on the leaderboard.';
         } else if (raceMode === 'easy') {
-            sub = '🟢 Easy mode: very easy questions, half cash. Easy races don\'t set personal-best times.';
+            sub = '🟢 Easy mode: very easy questions, half cash. Easy races only count toward 💎 rare-answer and cash challenges.';
         } else {
             let off = null; try { off = localStorage.getItem(OFFICIAL_KEY + DAY); } catch (e) {}
             sub = `Practice race. Your official time today is ${fmtTime(Number(off))}. A new official race starts tomorrow!`;
