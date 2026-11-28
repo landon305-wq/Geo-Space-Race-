@@ -246,6 +246,26 @@ const WORLD_CAPITALS = Object.assign({}, EUROPE_CAPITALS, {
         return null;
     }
 
+    // If the typed text is a near-miss spelling of one of the correct answers, return that answer
+    // (so "astrailia" becomes Australia, not Austria). An exact name of another place is left alone.
+    function nearAnswer(input, poolName, answers) {
+        const pool = POOLS[poolName];
+        const n = norm(input);
+        if (!n || !pool || !answers || !answers.length) return null;
+        if (pool.some(e => e.keys.includes(n))) return null;
+        const tol = tolerance(n.length), sk = n.length >= 4 ? soundKey(n) : null;
+        let best = null, bestD = Infinity;
+        for (const e of pool) {
+            if (!answers.includes(e.name)) continue;
+            let d = Infinity;
+            for (const k of e.keys) d = Math.min(d, dist(n, k, tol + 1));
+            if (d > tol && sk && e.sounds.includes(sk)) d = tol;
+            if (d > tol && n.length >= 4 && e.keys.some(k => k.startsWith(n))) d = tol;   // a clear start of the right answer ("austra")
+            if (d <= tol && d < bestD) { bestD = d; best = e.name; }
+        }
+        return best;
+    }
+
     // Suggestions while typing. Always drawn from the whole list of places,
     // so they never give away which one is right.
     function suggest(input, poolName, limit) {
@@ -276,7 +296,7 @@ const WORLD_CAPITALS = Object.assign({}, EUROPE_CAPITALS, {
 
     return {
         US_CAPITALS, WORLD_CAPITALS, COUNTRIES, STATES,
-        norm, soundKey, match, suggest,
+        norm, soundKey, match, suggest, nearAnswer,
         poolNames: Object.keys(POOLS)
     };
 })();

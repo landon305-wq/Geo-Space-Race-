@@ -1020,7 +1020,7 @@
         // suggestions help with spelling but don't list answers: they start after 3 letters and show at most 3
         suggestions = q && state === 'racing' && !typedSkip && A.norm(inp.value).replace(/ /g, '').length >= 3 ? A.suggest(inp.value, q.pool, 3) : [];
         hiIdx = 0;
-        const exact = q ? A.match(inp.value, q.pool) : null;
+        const exact = q ? (A.nearAnswer(inp.value, q.pool, q.multi ? q.answers : [q.answer]) || A.match(inp.value, q.pool)) : null;
         if (exact) { suggestions = [exact].concat(suggestions.filter(s => s !== exact)).slice(0, 3); }
         if (typedSkip) { $('sr-suggest').innerHTML = '<span class="sr-skip-hint">⏭ Press Enter to skip</span>'; return; }
         $('sr-suggest').innerHTML = suggestions.map((s, i) => `<button type="button" class="sr-chip${i === hiIdx ? ' hi' : ''}" data-i="${i}" role="option">${esc(s)}</button>`).join('');
@@ -1037,7 +1037,7 @@
         const inp = $('sr-input');
         if (!chosen && SKIP_WORDS.includes(A.norm(inp.value))) return skip();
         if (!chosen && A.norm(inp.value) === 'boost') return useBoost();
-        let pick = chosen || A.match(inp.value, q.pool) || (suggestions.length && A.norm(inp.value).length >= 3 ? suggestions[hiIdx] : null);
+        let pick = chosen || A.nearAnswer(inp.value, q.pool, q.multi ? q.answers : [q.answer]) || A.match(inp.value, q.pool) || (suggestions.length && A.norm(inp.value).length >= 3 ? suggestions[hiIdx] : null);
         if (!pick) {
             inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake');
             return;
