@@ -665,11 +665,23 @@
         if (set === 'usa' || set === 'world') tiers.forEach(tr => { tr.pick = tr.pick.filter(([type]) => mapOf(type) === (set === 'usa' ? 'us' : 'world')); });
         // 🟢 EASY MODE: every question comes from the easiest world group (big famous countries, capitals, foods, landmarks…)
         if (set === 'easy') {
-            const EASY_CATS = ['Continents', 'Country Names', 'Borders', 'Size', 'Population', 'Currency', 'Music', 'Nature', 'Islands', 'Inventions', 'Culture'];
-            const easyElim = e => EASY_CATS.includes(e.cat) && !/smallest|least|smaller|ends? (in|with)/i.test(e.prompt);
+            // only the most famous countries and cities, so nothing feels random
+            const FAMOUS = ['United States', 'Canada', 'Mexico', 'Brazil', 'Argentina', 'United Kingdom', 'Ireland', 'France', 'Germany', 'Italy', 'Spain', 'Greece', 'Russia', 'China', 'Japan', 'South Korea', 'India', 'Australia', 'Egypt'];
+            const SHAPES = ['United States', 'Canada', 'Mexico', 'Brazil', 'Russia', 'China', 'Japan', 'India', 'Australia', 'Italy', 'United Kingdom', 'France', 'Spain', 'Egypt'];
+            const EASY_CITIES = ['New York City', 'Los Angeles', 'Chicago', 'Toronto', 'Vancouver', 'Mexico City', 'Rio de Janeiro', 'London', 'Liverpool', 'Paris', 'Venice', 'Milan', 'Barcelona', 'Munich', 'Tokyo', 'Shanghai', 'Mumbai', 'Sydney', 'Melbourne'];
+            const EASY_ANIMALS = ['kangaroos', 'koalas', 'giant pandas', 'kiwi birds'];
+            const isFam = a => FAMOUS.includes(a);
+            const keep = {
+                country: n => SHAPES.includes(n), countryCap: isFam, capCountry: isFam, cityBigW: isFam,
+                cityTopW: t => isFam(t.region), wMulti: m => !/WWII|Axis|Allied|Olympics|World Cup|European Union|Asia$|Europe$/.test(m.ask),
+                wCity: ([c, a]) => EASY_CITIES.some(x => A.norm(c).includes(A.norm(x))) && isFam(a),
+                wAnimal: ([c]) => EASY_ANIMALS.some(x => c.includes(x)),
+                elimW: e => /^Which country (is|gave)/.test(e.prompt) && e.answers.every(a => isFam(a) || a === 'Jamaica'),
+                cityClueW: c => c.tag === 'LANDMARK' || c.tag === 'NICKNAME'
+            };
             const easyPick = tiers[0].pick
-                .filter(([type]) => mapOf(type) === 'world' && !['wLetter', 'wOly', 'wWW2'].includes(type))
-                .map(([t, l]) => [t, t === 'elimW' ? l.filter(easyElim) : t === 'cityClueW' ? l.filter(c => c.tag === 'LANDMARK' || c.tag === 'NICKNAME') : l])
+                .filter(([type]) => mapOf(type) === 'world' && !['wLetter', 'wEnd', 'wOly', 'wWW2'].includes(type))
+                .map(([t, l]) => [t, keep[t] ? l.filter(keep[t]) : l])
                 .filter(([, l]) => l.length);
             tiers.forEach(tr => { tr.pick = easyPick.map(([t, l]) => [t, l]); });
         }
@@ -898,7 +910,7 @@
         box.innerHTML = field.map((f, i) => `<div class="sr-lane-chip" style="animation-delay:${i * 70}ms">
             <span class="dot" style="background:${f.color};color:${f.color}"></span>
             <span class="nm">${esc(f.name)}</span>
-            <span class="tag ${f.kind === 'you' ? 'tag-you' : f.kind === 'ghost' ? 'tag-ghost' : 'tag-racer'}">${f.kind === 'you' ? 'YOU' : f.kind === 'ghost' ? '👻 GHOST · ' + fmtTime(f.finish) : '🚀 RACER'}</span>
+            ${f.kind === 'you' ? '' : `<span class="tag ${f.kind === 'ghost' ? 'tag-ghost' : 'tag-racer'}">${f.kind === 'ghost' ? '👻 ' + fmtTime(f.finish) : '🤖'}</span>`}
         </div>`).join('');
     }
 

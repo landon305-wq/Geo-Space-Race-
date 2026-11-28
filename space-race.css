@@ -299,10 +299,12 @@ body {
 #sr-lobby .sr-rules { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: none; margin: 0 0 10px; font-size: .7rem; line-height: 1.2; text-align: center; }
 #sr-lobby .sr-rules li { padding: 2px 7px; border-radius: 999px; background: rgba(2,6,23,.55); border: 1px solid rgba(148,163,184,.2); color: #cbd5e1; white-space: nowrap; }
 #sr-lobby .sr-lineup-title { font-size: .62rem; margin-bottom: 6px; }
-#sr-lobby .sr-lineup { gap: 4px; margin-bottom: 12px; }
-#sr-lobby .sr-lane-chip { padding: 5px 10px; gap: 8px; font-size: .92rem; }
-#sr-lobby .sr-lane-chip .dot { width: 10px; height: 10px; }
-#sr-lobby .sr-lane-chip .tag { font-size: .55rem; padding: 2px 6px; }
+#sr-lobby .sr-lineup { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 4px; }
+#sr-lobby .sr-lineup-note { font-size: .66rem; color: var(--muted); text-align: center; margin: 0 0 12px; }
+#sr-lobby .sr-lane-chip { padding: 2px 8px; gap: 5px; font-size: .74rem; border-radius: 999px; }
+#sr-lobby .sr-lane-chip .nm { flex: none; max-width: 110px; }
+#sr-lobby .sr-lane-chip .dot { width: 8px; height: 8px; }
+#sr-lobby .sr-lane-chip .tag { font-size: .5rem; letter-spacing: 1px; padding: 1px 5px; }
 #sr-lobby .sr-btn-main { padding: 13px 16px; font-size: .98rem; }
 #sr-lobby .sr-lobby-row { margin-top: 8px; }
 #sr-lobby .sr-btn-ghost { padding: 8px 10px; font-size: .7rem; }
