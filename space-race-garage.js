@@ -113,7 +113,8 @@
     // info: { place, dnf, humans (real people in the race), misses, official, day }
     function raceEnded(info) {
         const before = allItems().filter(owns).map(i => i.id);
-        const base = info.dnf ? LAST_PAY : (PAYOUT[info.place - 1] || LAST_PAY);
+        let base = info.dnf ? LAST_PAY : (PAYOUT[info.place - 1] || LAST_PAY);
+        if (info.easy) base = Math.round(base * 0.8);   // 🟢 easy mode pays 20% less
         let bonus = 0;
         if (G.bonusDay !== info.day) { G.bonusDay = info.day; bonus = DAILY_BONUS; }
         const total = base + bonus;
@@ -122,10 +123,10 @@
         if (!info.dnf && info.place === 1 && info.misses === 0) G.perfectWins++;
         if (info.official && !G.dailyDays.includes(info.day)) G.dailyDays.push(info.day);
         // fastest 15-point race with NO boosts (for the Supernova challenge)
-        if (!info.dnf && info.target === 15 && !(G.usedThisRace > 0) && isFinite(info.finish) && info.finish > 0 && (!G.bestNoBoost || info.finish < G.bestNoBoost)) G.bestNoBoost = Math.round(info.finish);
+        if (!info.dnf && !info.easy && info.target === 15 && !(G.usedThisRace > 0) && isFinite(info.finish) && info.finish > 0 && (!G.bestNoBoost || info.finish < G.bestNoBoost)) G.bestNoBoost = Math.round(info.finish);
         save();
         const unlocked = allItems().filter(i => owns(i) && !before.includes(i.id) && i.challenge);
-        return { base, bonus, total, cash: G.cash, unlocked };
+        return { base, bonus, total, cash: G.cash, unlocked, easy: !!info.easy };
     }
     // stats from space-race.js are recorded right before raceEnded(); unlocks that come from them
     // are caught by comparing against what was owned when the race started

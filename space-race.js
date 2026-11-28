@@ -663,6 +663,16 @@
         ];
         // USA-only or World-only rooms keep just those question types
         if (set === 'usa' || set === 'world') tiers.forEach(tr => { tr.pick = tr.pick.filter(([type]) => mapOf(type) === (set === 'usa' ? 'us' : 'world')); });
+        // 🟢 EASY MODE: every question comes from the easiest world group (big famous countries, capitals, foods, landmarks…)
+        if (set === 'easy') {
+            const EASY_CATS = ['Continents', 'Country Names', 'Borders', 'Size', 'Population', 'Currency', 'Music', 'Nature', 'Islands', 'Inventions', 'Culture'];
+            const easyElim = e => EASY_CATS.includes(e.cat) && !/smallest|least|smaller|ends? (in|with)/i.test(e.prompt);
+            const easyPick = tiers[0].pick
+                .filter(([type]) => mapOf(type) === 'world' && !['wLetter', 'wOly', 'wWW2'].includes(type))
+                .map(([t, l]) => [t, t === 'elimW' ? l.filter(easyElim) : t === 'cityClueW' ? l.filter(c => c.tag === 'LANDMARK' || c.tag === 'NICKNAME') : l])
+                .filter(([, l]) => l.length);
+            tiers.forEach(tr => { tr.pick = easyPick.map(([t, l]) => [t, l]); });
+        }
         tiers.forEach(tr => { tr.pick = tr.pick.filter(([, list]) => list.length); });
         tiers[2].count += Math.max(0, TARGET - DAILY_TARGET) * 2;
         const used = new Set(), deck = [];
@@ -838,7 +848,7 @@
         st.bestStreak = Math.max(st.bestStreak, bestStreak);
         st.rare += answerLog.filter(e => e.rare).length; st.answers += rightN;
         let pb = false;
-        if (TARGET === DAILY_TARGET && isFinite(me.finish) && (!st.best || me.finish < st.best)) { pb = !!st.best; st.best = Math.round(me.finish); }
+        if (TARGET === DAILY_TARGET && raceMode !== 'easy' && isFinite(me.finish) && (!st.best || me.finish < st.best)) { pb = !!st.best; st.best = Math.round(me.finish); }
         saveStats(st); renderStats();
         return pb;
     }
@@ -893,10 +903,23 @@
     }
 
     let raceMode = 'daily';      // daily | practice | room
-    function startRace(roomRace) {
+    // easy races: you + 4 computer racers (no ghosts, not the official race)
+    function easyField() {
+        const r = rng(hashStr(DAY + ':easy:' + Date.now()));
+        const names = botNames(r), skills = shuffle(BOT_SKILLS, r);
+        const field = [{ name: storedName() || 'You', kind: 'you', color: COLORS[0], ...SRGarage.equipped() }];
+        for (let i = 0; i < 4; i++) field.push({ name: names[i], kind: 'bot', skill: skills[i % skills.length].label, color: COLORS[field.length % COLORS.length], ...SRGarage.botLook(r) });
+        return field;
+    }
+    function startRace(roomRace, opts = {}) {
         ac();
         let field;
-        if (roomRace) {
+        if (opts.easy) {
+            TARGET = DAILY_TARGET; isOfficial = false; raceMode = 'easy';
+            raceSeed = DAY + ':easy:' + Date.now();
+            deck = buildDeck(raceSeed, 'easy', new Set(loadSeen()));
+            field = easyField();
+        } else if (roomRace) {
             raceMode = 'room'; isOfficial = false;
             TARGET = roomRace.target; raceSeed = roomRace.seed;
             deck = buildDeck(raceSeed, roomRace.set);
@@ -935,7 +958,7 @@
         showScreen('sr-race');
         document.querySelector('.sr-hud').classList.remove('fade');
         resize();
-        $('sr-prompt').innerHTML = raceMode === 'room' ? `Room <b>${esc(Room.code || '')}</b> race. Get ready…` : isOfficial ? "Today's official race. Get ready…" : 'Practice race. Get ready…';
+        $('sr-prompt').innerHTML = raceMode === 'room' ? `Room <b>${esc(Room.code || '')}</b> race. Get ready…` : raceMode === 'easy' ? '🟢 Easy race. Get ready…' : isOfficial ? "Today's official race. Get ready…" : 'Practice race. Get ready…';
         $('sr-count').textContent = `0 / ${TARGET}`; $('sr-streak').textContent = '0'; $('sr-clock').textContent = '0:00.0';
         setMapView(null);
         countdown();
@@ -1156,10 +1179,10 @@
     function payout(place) {
         const humans = raceMode === 'room' ? racers.filter(rc => rc.kind === 'you' || rc.kind === 'friend').length : 1;
         const misses = answerLog.filter(e => !e.ok).length;
-        const res = SRGarage.raceEnded({ place, dnf: !!me.dnf, humans, misses, official: isOfficial, day: DAY, finish: me.finish, target: TARGET });
+        const res = SRGarage.raceEnded({ place, dnf: !!me.dnf, humans, misses, official: isOfficial, day: DAY, finish: me.finish, target: TARGET, easy: raceMode === 'easy' });
         const un = SRGarage.newUnlocksSinceStart();
         const el = $('sr-res-cash');
-        el.innerHTML = `<div class="sr-cash-earn">💰 +${SRGarage.money(res.base)}<span>${me.dnf ? 'last place' : ordinal(place) + ' place'}</span></div>`
+        el.innerHTML = `<div class="sr-cash-earn">💰 +${SRGarage.money(res.base)}<span>${me.dnf ? 'last place' : ordinal(place) + ' place'}${res.easy ? ' · easy mode -20%' : ''}</span></div>`
             + (res.bonus ? `<div class="sr-cash-earn bonus">🎁 +${SRGarage.money(res.bonus)}<span>first race today</span></div>` : '')
             + `<div class="sr-cash-total">Wallet: <b>${SRGarage.money(res.cash)}</b></div>`
             + (un.length ? `<div class="sr-cash-unlock">${un.some(i => i.legend) ? '★ LEGENDARY' : '🏅'} UNLOCKED: ${un.map(i => `<b>${esc(i.name)}</b>`).join(', ')}! <a href="#" id="sr-res-hangar">Equip in the Hangar</a></div>` : '');
@@ -1204,6 +1227,7 @@
         $('sr-res-lb-title').classList.toggle('hidden', inRoom); $('sr-res-lb').classList.toggle('hidden', inRoom);
         $('sr-again-btn').classList.toggle('hidden', inRoom); $('sr-home-btn').classList.toggle('hidden', inRoom);
         $('sr-room-btns').classList.toggle('hidden', !inRoom);
+        $('sr-again-btn').textContent = raceMode === 'easy' ? '🟢 EASY RACE AGAIN' : '🔁 RACE AGAIN';
         $('sr-results').classList.remove('hidden');
         if (place === 1) confettiRain();
 
@@ -1221,6 +1245,8 @@
                 const ok = await saveRun({ name, finish: me.finish, splits: me.splits, misses: me.misses });
                 sub = ok ? 'Official time saved. Your rocket is now a ghost other players will race today!' : 'Could not reach the leaderboard. Your time is saved on this device.';
             } else sub = 'Set a callsign next time to appear on the leaderboard.';
+        } else if (raceMode === 'easy') {
+            sub = '🟢 Easy mode: very easy questions, 80% cash. Easy races don\'t set personal-best times.';
         } else {
             let off = null; try { off = localStorage.getItem(OFFICIAL_KEY + DAY); } catch (e) {}
             sub = `Practice race. Your official time today is ${fmtTime(Number(off))}. A new official race starts tomorrow!`;
@@ -2559,7 +2585,13 @@
     document.querySelectorAll('#sr-room-settings [data-target]').forEach(b => b.onclick = () => Room.changeSetting('target', +b.dataset.target));
     document.querySelectorAll('#sr-room-settings [data-bots]').forEach(b => b.onclick = () => Room.changeSetting('bots', b.dataset.bots === 'on'));
     window.addEventListener('pagehide', () => { if (Room.ch) Room.ch.untrack(); });
-    $('sr-again-btn').onclick = async () => { $('sr-results').classList.add('hidden'); FX.finaleStart = 0; FX.landedDust = false; FX.flagAt = 0; FX.confetti = []; state = 'lobby'; showScreen('sr-lobby'); updateStartBtn(); await buildLineup(); };
+    $('sr-again-btn').onclick = async () => {
+        const easyAgain = raceMode === 'easy';
+        $('sr-results').classList.add('hidden'); FX.finaleStart = 0; FX.landedDust = false; FX.flagAt = 0; FX.confetti = []; state = 'lobby';
+        if (easyAgain) { startRace(null, { easy: true }); return; }
+        showScreen('sr-lobby'); updateStartBtn(); await buildLineup();
+    };
+    $('sr-easy-btn').onclick = () => { if (GEO.states) startRace(null, { easy: true }); };
     $('sr-abort-btn').onclick = abortRace;
     $('sr-lb-btn').onclick = () => { $('sr-lb').classList.remove('hidden'); fillLeaderboard($('sr-lb-list')); };
     $('sr-lb-close').onclick = () => $('sr-lb').classList.add('hidden');
@@ -2584,7 +2616,7 @@
     function updateStartBtn() {
         let off = null; try { off = localStorage.getItem(OFFICIAL_KEY + DAY); } catch (e) {}
         $('sr-start-btn').textContent = off ? '🚀 PRACTICE RACE' : "🚀 START TODAY'S RACE";
-        $('sr-start-btn').disabled = !GEO.states;
+        $('sr-start-btn').disabled = !GEO.states; $('sr-easy-btn').disabled = !GEO.states;
     }
 
     (async function init() {
