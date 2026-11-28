@@ -296,8 +296,8 @@ body {
 #sr-lobby .sr-logo { font-size: 1.7rem; margin-top: 4px; }
 #sr-lobby .sr-date { margin: 4px 0 8px; font-size: .7rem; }
 #sr-lobby .sr-intro { font-size: .98rem; margin-bottom: 8px; }
-#sr-lobby .sr-rules { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: none; margin: 0 0 12px; font-size: .8rem; text-align: center; }
-#sr-lobby .sr-rules li { padding: 3px 8px; border-radius: 999px; background: rgba(2,6,23,.55); border: 1px solid rgba(148,163,184,.2); color: #cbd5e1; white-space: nowrap; }
+#sr-lobby .sr-rules { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: none; margin: 0 0 10px; font-size: .7rem; line-height: 1.2; text-align: center; }
+#sr-lobby .sr-rules li { padding: 2px 7px; border-radius: 999px; background: rgba(2,6,23,.55); border: 1px solid rgba(148,163,184,.2); color: #cbd5e1; white-space: nowrap; }
 #sr-lobby .sr-lineup-title { font-size: .62rem; margin-bottom: 6px; }
 #sr-lobby .sr-lineup { gap: 4px; margin-bottom: 12px; }
 #sr-lobby .sr-lane-chip { padding: 5px 10px; gap: 8px; font-size: .92rem; }
