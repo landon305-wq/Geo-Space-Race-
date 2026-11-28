@@ -114,7 +114,7 @@
     function raceEnded(info) {
         const before = allItems().filter(owns).map(i => i.id);
         let base = info.dnf ? LAST_PAY : (PAYOUT[info.place - 1] || LAST_PAY);
-        if (info.easy) base = Math.round(base * 0.8);   // 🟢 easy mode pays 20% less
+        if (info.easy) base = Math.round(base * 0.5);   // 🟢 easy mode pays half
         let bonus = 0;
         if (G.bonusDay !== info.day) { G.bonusDay = info.day; bonus = DAILY_BONUS; }
         const total = base + bonus;

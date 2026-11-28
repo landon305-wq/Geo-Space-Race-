@@ -1182,7 +1182,7 @@
         const res = SRGarage.raceEnded({ place, dnf: !!me.dnf, humans, misses, official: isOfficial, day: DAY, finish: me.finish, target: TARGET, easy: raceMode === 'easy' });
         const un = SRGarage.newUnlocksSinceStart();
         const el = $('sr-res-cash');
-        el.innerHTML = `<div class="sr-cash-earn">💰 +${SRGarage.money(res.base)}<span>${me.dnf ? 'last place' : ordinal(place) + ' place'}${res.easy ? ' · easy mode -20%' : ''}</span></div>`
+        el.innerHTML = `<div class="sr-cash-earn">💰 +${SRGarage.money(res.base)}<span>${me.dnf ? 'last place' : ordinal(place) + ' place'}${res.easy ? ' · easy mode -50%' : ''}</span></div>`
             + (res.bonus ? `<div class="sr-cash-earn bonus">🎁 +${SRGarage.money(res.bonus)}<span>first race today</span></div>` : '')
             + `<div class="sr-cash-total">Wallet: <b>${SRGarage.money(res.cash)}</b></div>`
             + (un.length ? `<div class="sr-cash-unlock">${un.some(i => i.legend) ? '★ LEGENDARY' : '🏅'} UNLOCKED: ${un.map(i => `<b>${esc(i.name)}</b>`).join(', ')}! <a href="#" id="sr-res-hangar">Equip in the Hangar</a></div>` : '');
@@ -1246,7 +1246,7 @@
                 sub = ok ? 'Official time saved. Your rocket is now a ghost other players will race today!' : 'Could not reach the leaderboard. Your time is saved on this device.';
             } else sub = 'Set a callsign next time to appear on the leaderboard.';
         } else if (raceMode === 'easy') {
-            sub = '🟢 Easy mode: very easy questions, 80% cash. Easy races don\'t set personal-best times.';
+            sub = '🟢 Easy mode: very easy questions, half cash. Easy races don\'t set personal-best times.';
         } else {
             let off = null; try { off = localStorage.getItem(OFFICIAL_KEY + DAY); } catch (e) {}
             sub = `Practice race. Your official time today is ${fmtTime(Number(off))}. A new official race starts tomorrow!`;
