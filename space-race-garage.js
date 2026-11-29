@@ -50,7 +50,8 @@
         { id: 'diamond',   name: 'Diamond Dynasty',    legend: true, fx: 'diamond',   shape: 'heavy',   body: ['#ffffff', '#a5f3fc', '#0891b2'], accent: '#67e8f9', win: '#ecfeff', challenge: 'rare1000' },
         { id: 'phoenix',   name: 'Phoenix',            legend: true, fx: 'phoenix',   shape: 'sleek',   body: ['#fef08a', '#f97316', '#991b1b'], accent: '#fbbf24', win: '#fef9c3', challenge: 'wins250' },
         { id: 'thunder',   name: 'Thunderbolt',        legend: true, fx: 'lightning', shape: 'sleek',   body: ['#475569', '#1e293b', '#020617'], accent: '#facc15', win: '#fde047', challenge: 'streak40' },
-        { id: 'supernova', name: 'Supernova',          legend: true, fx: 'nova',      shape: 'classic', body: ['#ffffff', '#fde68a', '#f59e0b'], accent: '#fb923c', win: '#fff7ed', challenge: 'fast35' },
+        { id: 'supernova', name: 'Supernova',          legend: true, fx: 'nova',      shape: 'classic', body: ['#ffffff', '#fde68a', '#f59e0b'], accent: '#fb923c', win: '#fff7ed', challenge: 'fast30' },
+        { id: 'quasar',    name: 'Quasar',             legend: true, fx: 'quasar',    shape: 'sleek',   body: ['#ffffff', '#c4b5fd', '#312e81'], accent: '#22d3ee', win: '#f0f9ff', challenge: 'fast25' },
         { id: 'blackhole', name: 'Black Hole',         legend: true, fx: 'blackhole', shape: 'heavy',   body: ['#3b0764', '#0c0a1f', '#000000'], accent: '#a855f7', win: '#f0abfc', challenge: 'races1000' },
         { id: 'galaxy',    name: 'Galaxy Emperor',     legend: true, fx: 'galaxy',    shape: 'shuttle', body: ['#312e81', '#1e1b4b', '#0f172a'], accent: '#e879f9', win: '#f5d0fe', challenge: 'humanwins100' },
         { id: 'aurora',    name: 'Aurora',             legend: true, fx: 'aurora',    shape: 'sleek',   body: ['#ffffff', '#5eead4', '#7c3aed'], accent: '#5eead4', win: '#ecfeff', challenge: 'earn250k' },
@@ -85,7 +86,8 @@
         rare1000:     { label: 'Find 1,000 💎 rare answers',                goal: 1000,   get: s => s.rare },
         wins250:      { label: 'Win 250 races',                            goal: 250,    get: s => s.wins },
         streak40:     { label: 'Get a 40-answer streak',                   goal: 40,     get: s => s.bestStreak },
-        fast35:       { label: 'Finish a 15-point race in under 0:35 without boosts', goal: 1, get: s => (s.bestNoBoost && s.bestNoBoost < 35000 ? 1 : 0) },
+        fast30:       { label: 'Finish a 15-point race in under 0:30 without boosts', goal: 1, get: s => (s.bestNoBoost && s.bestNoBoost < 30000 ? 1 : 0) },
+        fast25:       { label: 'Finish a 15-point race in under 0:25 without boosts', goal: 1, get: s => (s.bestNoBoost && s.bestNoBoost < 25000 ? 1 : 0) },
         races1000:    { label: 'Finish 1,000 races',                       goal: 1000,   get: s => s.races },
         humanwins100: { label: 'Win 100 races against real people',        goal: 100,    get: s => s.humanWins },
         earn250k:     { label: 'Earn $250,000 in total',                   goal: 250000, get: s => s.earned, money: true },
@@ -95,6 +97,8 @@
     // ---------- saved state ----------
     function fresh() { return { cash: 0, boosts: 1, earned: 0, owned: ['classic', 'fire'], skin: 'classic', trail: 'fire', humanWins: 0, perfectWins: 0, dailyDays: [], boostsUsed: 0, bonusDay: '', seenUnlocks: [] }; }
     let G = load();
+    // Supernova used to need under 0:35; anyone who already earned it that way keeps it
+    if (!G.novaKept) { if (G.bestNoBoost && G.bestNoBoost < 35000 && !G.owned.includes('supernova')) G.owned.push('supernova'); G.novaKept = 1; try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
     function load() { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return fresh(); } }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
 

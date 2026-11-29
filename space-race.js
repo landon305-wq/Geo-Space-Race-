@@ -913,7 +913,7 @@
         box.innerHTML = field.map((f, i) => `<div class="sr-lane-chip" style="animation-delay:${i * 70}ms">
             <span class="dot" style="background:${f.color};color:${f.color}"></span>
             <span class="nm">${esc(f.name)}</span>
-            ${f.kind === 'you' ? '' : `<span class="tag ${f.kind === 'ghost' ? 'tag-ghost' : 'tag-racer'}">${f.kind === 'ghost' ? '👻 ' + fmtTime(f.finish) : '🤖'}</span>`}
+            ${f.kind === 'ghost' ? `<span class="tag tag-ghost" title="Replay of a real player's run from today">👻 ${fmtTime(f.finish)}</span>` : ''}
         </div>`).join('');
     }
 
@@ -1213,7 +1213,7 @@
         const order = racers.map(rc => ({ rc, t: rc.kind === 'you' ? me.finish : rc.finish })).sort((a, b) => a.t - b.t);
         $('sr-standings').innerHTML = order.map((o, i) => {
             const nm = o.rc === me ? (raceMode === 'room' ? me.name : storedName() || 'You') : o.rc.name;
-            const icon = o.rc.kind === 'ghost' ? '👻' : o.rc.kind === 'friend' ? '🧑‍🚀' : '';
+            const icon = o.rc.kind === 'ghost' ? '👻' : o.rc.kind === 'friend' || (raceMode === 'room' && o.rc.kind === 'bot') ? '🧑‍🚀' : '';
             const tm = isFinite(o.t) ? fmtTime(o.t) : (o.rc.dnf || (o.rc === me && me.dnf)) ? 'didn\'t finish' : o.rc.left ? 'left' : 'racing…';
             return `<li class="${o.rc === me ? 'me' : ''}"><span class="pl">${isFinite(o.t) || o.rc.dnf || (o.rc === me && me.dnf) ? i + 1 : '–'}</span><span class="nm">${esc(nm)} ${icon}</span><span class="tm">${tm}</span></li>`;
         }).join('');
@@ -1766,6 +1766,89 @@
             });
             c.shadowBlur = 0;
         }
+        if (fx === 'quasar') {
+            // ★★ QUASAR: light-speed warp streaks, twin cosmic jets, a prism ring, shockwaves and a sonic bow
+            const hue = (T * 90) % 360;
+            if (layer === 'back') {
+                c.save();
+                // warp-speed light streaks rushing past
+                for (let k = 0; k < 14; k++) {
+                    const ph = ((T * 2.6 + k * 0.137) % 1), y = Math.sin(k * 91.7) * 22;
+                    const x1 = 40 - ph * 130, len = 14 + (k % 4) * 8;
+                    const g = c.createLinearGradient(x1, 0, x1 - len, 0);
+                    g.addColorStop(0, `hsla(${(hue + k * 25) % 360},100%,80%,${0.75 * (1 - ph)})`); g.addColorStop(1, `hsla(${(hue + k * 25) % 360},100%,70%,0)`);
+                    c.strokeStyle = g; c.lineWidth = k % 3 ? 0.8 : 1.4; c.beginPath(); c.moveTo(x1, y); c.lineTo(x1 - len, y); c.stroke();
+                }
+                // deep glow
+                const aura = c.createRadialGradient(4, 0, 3, 4, 0, 44);
+                aura.addColorStop(0, 'rgba(255,255,255,0.45)'); aura.addColorStop(0.3, `hsla(${hue},100%,65%,0.3)`); aura.addColorStop(1, `hsla(${(hue + 120) % 360},100%,60%,0)`);
+                c.fillStyle = aura; c.beginPath(); c.arc(4, 0, 44, 0, Math.PI * 2); c.fill();
+                // twin relativistic jets shooting out of the core, gently precessing
+                c.translate(4, 0); c.rotate(Math.sin(T * 1.3) * 0.22);
+                [-1, 1].forEach(side => {
+                    const L = 46 + 6 * Math.sin(T * 9 + side);
+                    const g = c.createLinearGradient(0, 0, 0, side * L);
+                    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.25, 'rgba(103,232,249,0.85)'); g.addColorStop(0.7, 'rgba(217,70,239,0.45)'); g.addColorStop(1, 'rgba(217,70,239,0)');
+                    c.fillStyle = g; c.shadowColor = '#22d3ee'; c.shadowBlur = 16;
+                    c.beginPath(); c.moveTo(-2.6, 0); c.lineTo(-0.6, side * L); c.lineTo(0.6, side * L); c.lineTo(2.6, 0); c.closePath(); c.fill();
+                    // knots of plasma racing along each jet
+                    c.shadowBlur = 8; c.fillStyle = '#ffffff';
+                    for (let k = 0; k < 3; k++) { const d = ((T * 1.8 + k / 3) % 1) * L; c.globalAlpha = 1 - d / L; c.beginPath(); c.arc(0, side * d, 1.4 - d / L, 0, Math.PI * 2); c.fill(); }
+                    c.globalAlpha = 1;
+                });
+                c.shadowBlur = 0;
+                // expanding shockwave rings
+                for (let k = 0; k < 2; k++) {
+                    const ph = (T * 0.9 + k * 0.5) % 1;
+                    c.strokeStyle = `hsla(${(hue + k * 180) % 360},100%,75%,${0.7 * (1 - ph)})`; c.lineWidth = 1.6 * (1 - ph) + 0.3;
+                    c.beginPath(); c.ellipse(0, 0, 8 + ph * 40, 5 + ph * 26, 0, 0, Math.PI * 2); c.stroke();
+                }
+                c.restore();
+            }
+            // prism ring: a tilted rainbow disc, back half behind the hull, front half in front of it
+            c.save(); c.translate(4, 0); c.rotate(-0.35);
+            const seg = 36, from = layer === 'back' ? Math.PI : 0;
+            c.lineWidth = 2.2; c.shadowBlur = 10;
+            for (let k = 0; k < seg / 2; k++) {
+                const a0 = from + k * Math.PI * 2 / seg, a1 = a0 + Math.PI * 2 / seg + 0.02;
+                const col = `hsl(${(hue + k * 20 + (layer === 'back' ? 180 : 0)) % 360},100%,68%)`;
+                c.strokeStyle = col; c.shadowColor = col;
+                c.beginPath(); c.ellipse(0, 0, 30, 8, 0, a0, a1); c.stroke();
+            }
+            c.shadowBlur = 0;
+            for (let k = 0; k < 6; k++) {   // sparks riding the ring
+                const a = T * 3 + k * Math.PI / 3, n = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                if ((layer === 'front') !== (n < Math.PI)) continue;
+                c.fillStyle = '#ffffff'; c.shadowColor = '#ffffff'; c.shadowBlur = 8;
+                c.beginPath(); c.arc(Math.cos(a) * 30, Math.sin(a) * 8, 1.3, 0, Math.PI * 2); c.fill();
+            }
+            c.restore();
+            if (layer === 'front') {
+                // prismatic sheen sweeping across the hull
+                c.save(); bodyPath(c, shape, tail); c.clip();
+                const sx = ((T * 1.4) % 1) * 70 - 30;
+                const g = c.createLinearGradient(sx - 10, -8, sx + 10, 8);
+                g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.35, `hsla(${hue},100%,75%,0.55)`); g.addColorStop(0.5, 'rgba(255,255,255,0.85)'); g.addColorStop(0.65, `hsla(${(hue + 120) % 360},100%,75%,0.55)`); g.addColorStop(1, 'rgba(255,255,255,0)');
+                c.fillStyle = g; c.fillRect(-20, -10, 56, 20);
+                c.restore();
+                // light-speed bow shock at the nose
+                c.save();
+                const p = 0.6 + 0.4 * Math.sin(T * 12);
+                [[3, 0.3], [1, 0.95]].forEach(([w, a]) => {
+                    c.strokeStyle = `rgba(224,242,254,${a * p})`; c.lineWidth = w; c.shadowColor = '#67e8f9'; c.shadowBlur = 12;
+                    c.beginPath(); c.moveTo(22, -12); c.quadraticCurveTo(40, 0, 22, 12); c.stroke();
+                });
+                c.restore();
+                // twinkling stars caught in its pull
+                for (let k = 0; k < 5; k++) {
+                    const a = T * 1.7 + k * 1.26, r = 22 + (k % 2) * 10;
+                    const tw = 0.5 + 0.5 * Math.sin(T * 8 + k * 2);
+                    const px = 4 + Math.cos(a) * r, py = Math.sin(a) * r * 0.7;
+                    c.fillStyle = `rgba(255,255,255,${tw})`; c.beginPath();
+                    c.moveTo(px, py - 2.6); c.lineTo(px + 0.6, py - 0.6); c.lineTo(px + 2.6, py); c.lineTo(px + 0.6, py + 0.6); c.lineTo(px, py + 2.6); c.lineTo(px - 0.6, py + 0.6); c.lineTo(px - 2.6, py); c.lineTo(px - 0.6, py - 0.6); c.closePath(); c.fill();
+                }
+            }
+        }
     }
     function drawRocket(c, x, y, scale, color, opts = {}) {
         const { ghost = false, flame = 1, boost = false, t = 0 } = opts;
@@ -1773,6 +1856,7 @@
         const shape = ghost ? 'classic' : sk.shape;
         let accent = sk.accent || color;
         if (sk.fx === 'rainbow') accent = `hsl(${(t / 8) % 360},90%,62%)`;
+        if (sk.fx === 'quasar') accent = `hsl(${180 + 60 * Math.sin(t / 600)},100%,65%)`;
         c.save();
         c.translate(x, y); c.scale(scale, scale);
         if (ghost) { c.globalAlpha = 0.78 + 0.14 * Math.sin(t / 90); c.shadowColor = 'rgba(167,139,250,0.9)'; c.shadowBlur = 12; }
@@ -2068,7 +2152,7 @@
             c.textAlign = 'center';
             const label = rc === me ? (raceMode === 'room' ? me.name : storedName() || 'YOU') : rc.name;
             c.fillStyle = rc === me ? '#7dd3fc' : rc.kind === 'ghost' ? '#c4b5fd' : 'rgba(226,232,240,0.75)';
-            c.fillText((rc.kind === 'ghost' ? '👻 ' : rc.kind === 'friend' ? '🧑‍🚀 ' : '') + label + (rc.left && !rc.finished ? ' (left)' : ''), x, y - 15 * scale);
+            c.fillText((rc.kind === 'ghost' ? '👻 ' : rc.kind === 'friend' || (raceMode === 'room' && rc.kind === 'bot') ? '🧑‍🚀 ' : '') + label + (rc.left && !rc.finished ? ' (left)' : ''), x, y - 15 * scale);
             if (rc.finished && rc.kind !== 'you') { c.fillStyle = '#fbbf24'; c.fillText('🚩', x + 30 * scale, y + 4); }
             c.restore();
         });
@@ -2276,7 +2360,7 @@
                 const flame = k < 1 ? 1.8 : this.launching ? 0.8 + Math.min(1.6, (t - this.launching) / 1500) : 0.45;
                 drawRocket(c, x, y, scale * (e.me ? 1.12 : 1), e.color || '#38bdf8', { flame, boost: k < 1, t: t + e.wob * 100, skin: e.skinObj, trail: e.trailObj });
                 c.font = `700 ${Math.round(11 * scale)}px Rajdhani, sans-serif`; c.textAlign = 'center';
-                c.fillStyle = e.me ? '#7dd3fc' : e.bot ? 'rgba(226,232,240,0.7)' : '#f8fafc';
+                c.fillStyle = e.me ? '#7dd3fc' : '#f8fafc';
                 c.fillText((e.me ? '⭐ ' : '') + (e.name || 'Racer') + (e.me ? ' (you)' : ''), x, y - 15 * scale);
                 const sk = e.skinObj;
                 if (sk && sk.id !== 'classic') { c.font = `600 ${Math.round(9 * scale)}px Rajdhani, sans-serif`; c.fillStyle = sk.legend ? '#fde68a' : 'rgba(148,163,184,0.85)'; c.textAlign = 'left'; c.fillText((sk.legend ? '★ ' : '') + sk.name, x + 32 * scale, y + 4); }
@@ -2382,7 +2466,7 @@
                 <span class="nm">${esc(p.name || 'Racer')}${p.id === CLIENT_ID ? ' (you)' : ''}</span>
                 <span class="tag ${i === 0 ? 'tag-ghost' : 'tag-you'}">${i === 0 ? '👑 HOST' : 'READY'}</span></div>`).join('') || '<div class="sr-muted">Connecting…</div>';
             this._sig = sig;
-            Pad.sync(humans.map((p, i) => ({ id: p.id, name: p.id === CLIENT_ID ? this.myName : p.name, skin: p.id === CLIENT_ID ? SRGarage.equipped().skin : p.skin, trail: p.id === CLIENT_ID ? SRGarage.equipped().trail : p.trail, color: COLORS[i % COLORS.length], me: p.id === CLIENT_ID })));
+            this.syncPad();
             $('sr-room-players').classList.toggle('hidden', this.quick); $('sr-room-players').previousElementSibling.classList.toggle('hidden', this.quick);
             // settings: host can change them, everyone else sees them
             const st = this.settings;
@@ -2402,6 +2486,29 @@
             else status = 'Waiting for the host to start the race…';
             if (status) $('sr-room-status').textContent = status;
         },
+        // the launch pad: real racers, plus (in quick match) the racers who fill the empty lanes, arriving in waves
+        syncPad() {
+            if (!this.code || this.intro) return;
+            const humans = this.players.slice(0, MAX_PLAYERS);
+            const list = humans.map((p, i) => ({ id: p.id, name: p.id === CLIENT_ID ? this.myName : p.name, skin: p.id === CLIENT_ID ? SRGarage.equipped().skin : p.skin, trail: p.id === CLIENT_ID ? SRGarage.equipped().trail : p.trail, color: COLORS[i % COLORS.length], me: p.id === CLIENT_ID }));
+            this.fillers(humans.length).forEach((f, i) => list.push({ id: f.id, name: f.name, skin: f.skin, trail: f.trail, color: COLORS[(humans.length + i) % COLORS.length], bot: true }));
+            Pad.sync(list);
+            return list.length;
+        },
+        fillerSeed() { return this.code + ':' + this.quickCreated; },
+        fillers(nHumans) {
+            if (!this.quick || !this.quickCreated) return [];
+            const seed = this.fillerSeed();
+            const r = rng(hashStr(seed + 'bots')), names = botNames(r), skills = shuffle(BOT_SKILLS, r);
+            const all = [];
+            for (let i = 0; i < LANES - 1; i++) all.push({ id: 'bot' + i, name: names[i], skill: skills[i % skills.length].label, ...SRGarage.botLook(r) });
+            // they show up in little groups, a few seconds apart
+            const w = rng(hashStr(seed + 'waves')), times = [];
+            let at = 2200 + w() * 1800;
+            for (let i = 0; i < all.length; i++) { times.push(Math.min(at, QUICK_WAIT_MS - 1200)); at += w() < 0.45 ? 250 + w() * 700 : 2600 + w() * 2600; }
+            const el = Date.now() - this.quickCreated;
+            return all.filter((f, i) => times[i] <= el).slice(0, Math.max(0, LANES - nHumans));
+        },
         changeSetting(key, val) {
             if (!this.isHost) return;
             this.settings = { ...this.settings, [key]: val };
@@ -2414,7 +2521,7 @@
             const humans = this.players.slice(0, MAX_PLAYERS).map(p => ({ id: p.id, name: p.name || 'Racer', skin: p.skin, trail: p.trail }));
             const st = this.settings;
             const nBots = st.bots ? Math.max(0, LANES - humans.length) : 0;
-            const payload = { seed: this.code + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 7), set: st.set, target: st.target, roster: humans, bots: nBots };
+            const payload = { seed: this.code + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 7), set: st.set, target: st.target, roster: humans, bots: nBots, botSeed: this.quick ? this.fillerSeed() : null };
             this.racing = true; this.startPayload = payload; this.track();
             if (this.lobbyCh) { this.lobbyCh.untrack(); }
             clearInterval(this.tickTimer);
@@ -2439,16 +2546,16 @@
             this.lastSeed = payload.seed;
             clearInterval(this.tickTimer); clearTimeout(this.quickTimer);
             this.startedRace = true;
-            const r = rng(hashStr(payload.seed + 'bots'));
+            const r = rng(hashStr((payload.botSeed || payload.seed) + 'bots'));
             const bNames = botNames(r), skills = shuffle(BOT_SKILLS, r);
             const field = payload.roster.map((p, i) => ({ id: p.id, name: p.id === CLIENT_ID ? this.myName : p.name, kind: p.id === CLIENT_ID ? 'you' : 'friend', color: COLORS[i % COLORS.length], skin: p.id === CLIENT_ID ? SRGarage.equipped().skin : p.skin, trail: p.id === CLIENT_ID ? SRGarage.equipped().trail : p.trail }));
-            for (let i = 0; i < payload.bots; i++) field.push({ name: bNames[i], kind: 'bot', skill: skills[i % skills.length].label, color: COLORS[(field.length) % COLORS.length], ...SRGarage.botLook(r) });
+            for (let i = 0; i < payload.bots; i++) field.push({ id: 'bot' + i, name: bNames[i], kind: 'bot', skill: skills[i % skills.length].label, color: COLORS[(field.length) % COLORS.length], ...SRGarage.botLook(r) });
             TARGET = payload.target;
             const go = () => startRace({ seed: payload.seed, set: payload.set, target: payload.target, field });
             if (!this.quick) { go(); return; }
             // quick match: "MATCH FOUND!" and a 3-2-1 in the lobby, then the race's own countdown
             const code = this.code, humans = payload.roster.length;
-            $('sr-room-status').innerHTML = `⚡ <b>MATCH FOUND!</b> ${humans} ${humans === 1 ? 'racer' : 'racers'}${payload.bots ? ` + ${payload.bots} computer` : ''}`;
+            $('sr-room-status').innerHTML = `⚡ <b>MATCH FOUND!</b> ${humans + payload.bots} ${humans + payload.bots === 1 ? 'racer' : 'racers'}`;
             const big = $('sr-room-code'), label = document.querySelector('.sr-room-code-label');
             const flash = (text, small) => { big.textContent = text; big.classList.toggle('mf-small', !!small); big.classList.remove('mf-pop'); void big.offsetWidth; big.classList.add('mf-pop'); };
             this.intro = true; label.textContent = 'GET READY'; flash('STARTING MATCH', true); SFX.matchStart();
@@ -2512,13 +2619,17 @@
             if (this.racing || !this.quickCreated) return;
             const humans = this.players.length;
             if (humans >= LANES && this.isHost) { this.hostStart(); return; }
-            clearInterval(this.tickTimer);
+            clearInterval(this.tickTimer); this.fullAt = 0;
             const tick = () => {
                 // no seconds shown: device clocks differ, so only the host's clock decides the launch,
                 // and everyone gets the same "MATCH FOUND! 3-2-1" when it happens
                 const left = Math.max(0, Math.ceil((this.quickCreated + QUICK_WAIT_MS - Date.now()) / 1000));
                 const dots = '.'.repeat(1 + Math.floor(Date.now() / 500) % 3);
-                $('sr-room-status').innerHTML = `🔎 Searching for racers${dots} <b>${this.players.length}</b> found`;
+                const found = this.syncPad() || this.players.length;
+                $('sr-room-status').innerHTML = `🔎 Searching for racers${dots} <b>${found}</b> found`;
+                // every lane is taken: launch a moment later instead of waiting out the clock
+                if (found >= LANES && this.isHost && !this.racing) { if (!this.fullAt) this.fullAt = Date.now(); else if (Date.now() - this.fullAt > 1500) { this.hostStart(); return; } }
+                else this.fullAt = 0;
                 if (left <= 0 && this.isHost && !this.racing) this.hostStart();
                 // timer ran out long ago and nothing arrived (host gone or message lost): find a fresh match
                 if (!this.isHost && !this.startedRace && Date.now() > this.joinedAt + QUICK_WAIT_MS + 9000) {
@@ -2652,5 +2763,5 @@
     })();
 
     // test hook (used by automated tests only)
-    window.__spaceRace = { Room, CLIENT_ID, buildDeck, get raceMode() { return raceMode; }, get state() { return state; }, get q() { return q; }, get me() { return me; }, get racers() { return racers; }, submit, skip, DAY };
+    window.__spaceRace = { drawRocket, Room, CLIENT_ID, buildDeck, get raceMode() { return raceMode; }, get state() { return state; }, get q() { return q; }, get me() { return me; }, get racers() { return racers; }, submit, skip, DAY };
 })();
