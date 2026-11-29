@@ -338,6 +338,109 @@
             ['President <b>Harry Truman</b>, who ended WWII, was from which state?', 'Missouri', 2], ['The huge <b>Willow Run</b> bomber plant ("Rosie the Riveter") was in which state?', 'Michigan', 3],
             ['The <b>Manzanar</b> camp, where Japanese Americans were held, is in which state?', 'California', 3]
         ],
+        wHist: [
+            ["The <b>Renaissance</b> began in which country?", "Italy", 1],
+            ["The <b>Industrial Revolution</b> began in which country?", "United Kingdom", 1],
+            ["The <b>Aztec Empire</b> was in which present-day country?", "Mexico", 1],
+            ["The <b>Inca Empire</b> was centered in which present-day country?", "Peru", 1],
+            ["<b>Mesopotamia</b>, the \"cradle of civilization,\" was mostly in which present-day country?", "Iraq", 2],
+            ["The ancient city of <b>Troy</b> was in which present-day country?", "Turkey", 2],
+            ["Ancient <b>Sparta</b> and <b>Athens</b> were rival city-states in which country?", "Greece", 1],
+            ["The <b>Protestant Reformation</b> began when Martin Luther posted his 95 Theses in which country?", "Germany", 2],
+            ["The <b>Magna Carta</b> was signed in 1215 in which country?", "United Kingdom", 2],
+            ["<b>Samurai</b> were warriors in which country?", "Japan", 1],
+            ["In 1492, <b>Christopher Columbus</b> sailed for the king and queen of which country?", "Spain", 1],
+            ["<b>Christopher Columbus</b> was born in Genoa, in which present-day country?", "Italy", 2],
+            ["The US bought the <b>Louisiana Territory</b> in 1803 from which country?", "France", 1],
+            ["The US bought <b>Alaska</b> in 1867 from which country?", "Russia", 1],
+            ["The <b>Berlin Wall</b> divided a city in which country?", "Germany", 1],
+            ["<b>Joan of Arc</b> led the army of which country?", "France", 2],
+            ["<b>Queen Elizabeth I</b> ruled which country in the 1500s?", "United Kingdom", 2],
+            ["The <b>Pilgrims</b> sailed to America on the Mayflower from which country?", "United Kingdom", 1],
+            ["American colonists fought the <b>Revolutionary War</b> against which country?", "United Kingdom", 1],
+            ["The <b>Spanish Armada</b> tried to invade which country in 1588?", "United Kingdom", 3],
+            ["<b>Napoleon</b> was finally defeated at <b>Waterloo</b>, in which present-day country?", "Belgium", 2],
+            ["<b>Apartheid</b>, a system of racial segregation, was the law in which country until 1994?", "South Africa", 1],
+            ["The <b>Rosetta Stone</b>, which helped unlock hieroglyphs, was found in which country?", "Egypt", 2],
+            ["The <b>Ottoman Empire</b> was centered in which present-day country?", "Turkey", 2],
+            ["The <b>Suez Canal</b> is in which country?", "Egypt", 1],
+            ["The <b>Chernobyl</b> nuclear disaster (1986) happened in which present-day country?", "Ukraine", 2],
+            ["The <b>Mughal Empire</b>, which built the Taj Mahal, ruled mostly in which present-day country?", "India", 2],
+            ["The <b>Vikings</b> came from Norway, Sweden and which other country?", "Denmark", 2],
+            ["The <b>Boxer Rebellion</b> (1900) took place in which country?", "China", 3],
+            ["The <b>Titanic</b> sank in 1912 on its way to which country?", "United States", 2],
+            ["In the <b>Cold War</b>, the Soviet Union was ruled from which present-day country?", "Russia", 2],
+            ["Which country gave the United States the <b>Statue of Liberty</b>?", "France", 1],
+            ["The <b>Hundred Years' War</b> was fought between England and which country?", "France", 3],
+            ["<b>King Tutankhamun</b>'s tomb was found in 1922 in which country?", "Egypt", 1],
+            ["The <b>Meiji Restoration</b> (1868) quickly modernized which country?", "Japan", 3],
+            ["<b>Hammurabi's Code</b>, one of the first written laws, came from Babylon in which present-day country?", "Iraq", 3],
+            ["<b>Simón Bolívar</b>, \"the Liberator\" of South America, was born in which country?", "Venezuela", 2],
+            ["<b>Fidel Castro</b> led a revolution in 1959 in which country?", "Cuba", 1],
+            ["When British India split in 1947, India and which new country were created?", "Pakistan", 2],
+            ["The <b>Great Pyramid</b> and the <b>Sphinx</b> were built by the people of which ancient country?", "Egypt", 1]
+        ],
+        wLit: [
+            ["<b>Hamlet</b> was the prince of which country?", "Denmark", 2],
+            ["<b>Macbeth</b> was a king of Scotland, part of which country today?", "United Kingdom", 2],
+            ["<b>Romeo and Juliet</b> is set in which country?", "Italy", 1],
+            ["<b>Don Quixote</b> rides across the plains of which country?", "Spain", 2],
+            ["<b>Les Misérables</b> is set in which country?", "France", 2],
+            ["In the book <b>Heidi</b>, she lives in the Alps of which country?", "Switzerland", 2],
+            ["<b>Pinocchio</b> was written in which country?", "Italy", 2],
+            ["<b>Things Fall Apart</b> by Chinua Achebe is set in which country?", "Nigeria", 3],
+            ["<b>Anne of Green Gables</b> lives on Prince Edward Island in which country?", "Canada", 2],
+            ["In <b>Dracula</b>, the count lives in Transylvania, in which present-day country?", "Romania", 2],
+            ["Homer's <b>Odyssey</b> and <b>Iliad</b> come from which country?", "Greece", 1],
+            ["<b>War and Peace</b> is set during Napoleon's invasion of which country?", "Russia", 2],
+            ["The legend of <b>Mulan</b> comes from which country?", "China", 1],
+            ["<b>The Kite Runner</b> is set mostly in which country?", "Afghanistan", 3],
+            ["Scientist <b>Marie Curie</b> was born in which country?", "Poland", 2],
+            ["<b>Albert Einstein</b> was born in which country?", "Germany", 2],
+            ["<b>Isaac Newton</b>, who explained gravity, came from which country?", "United Kingdom", 2],
+            ["<b>Socrates</b>, <b>Plato</b> and <b>Aristotle</b> were philosophers from which country?", "Greece", 1],
+            ["<b>Charles Darwin</b> studied finches on the Galápagos Islands, part of which country?", "Ecuador", 2],
+            ["<b>The Jungle Book</b> is set in which country?", "India", 2],
+            ["<b>Hans Christian Andersen</b>, who wrote The Little Mermaid, came from which country?", "Denmark", 3],
+            ["The <b>Brothers Grimm</b> collected fairy tales like Hansel and Gretel in which country?", "Germany", 2],
+            ["<b>Robin Hood</b> robbed the rich in Sherwood Forest in which country?", "United Kingdom", 1],
+            ["<b>King Arthur</b> and the Knights of the Round Table are legends from which country?", "United Kingdom", 2],
+            ["The <b>Arabian Nights</b> stories (Aladdin, Sinbad) are set around Baghdad, in which present-day country?", "Iraq", 3]
+        ],
+        usHist: [
+            ["The first <b>Thanksgiving</b> (1621) was held in which present-day state?", "Massachusetts", 2],
+            ["The <b>Battle of Gettysburg</b> was fought in which state?", "Pennsylvania", 1],
+            ["General Lee surrendered at <b>Appomattox</b> Court House in which state?", "Virginia", 3],
+            ["The <b>Gold Rush</b> of 1849 brought thousands of miners to which state?", "California", 1],
+            ["The <b>Trail of Tears</b> forced the Cherokee to move to which present-day state?", "Oklahoma", 2],
+            ["Which state was the <b>first to approve the Constitution</b>, in 1787?", "Delaware", 2],
+            ["Which state did the US buy from Russia in 1867 (<b>\"Seward's Folly\"</b>)?", "Alaska", 2],
+            ["The <b>Salem witch trials</b> (1692) took place in which state?", "Massachusetts", 2],
+            ["The <b>Montgomery Bus Boycott</b>, started by Rosa Parks, happened in which state?", "Alabama", 1],
+            ["The <b>Brown v. Board of Education</b> school case began in Topeka, in which state?", "Kansas", 3],
+            ["The <b>Transcontinental Railroad</b>'s golden spike was driven at Promontory Summit in which state?", "Utah", 3],
+            ["The <b>Erie Canal</b> runs across which state?", "New York", 2],
+            ["Custer's Last Stand at the <b>Little Bighorn</b> was in which state?", "Montana", 3],
+            ["The <b>Scopes \"Monkey\" Trial</b> about teaching evolution was in which state?", "Tennessee", 3],
+            ["<b>Lewis and Clark</b> spent the winter at the Pacific at Fort Clatsop, in which state?", "Oregon", 3],
+            ["The last big battle of the Revolution, at <b>Yorktown</b>, was in which state?", "Virginia", 2],
+            ["The <b>Oregon Trail</b> started in Independence, in which state?", "Missouri", 2],
+            ["The <b>Dust Bowl</b> of the 1930s drove the \"Okies\" out of which state?", "Oklahoma", 2],
+            ["<b>Harriet Tubman</b>, hero of the Underground Railroad, was born into slavery in which state?", "Maryland", 3],
+            ["The <b>Battle of Bunker Hill</b> (1775) was fought in which state?", "Massachusetts", 3]
+        ],
+        usLit: [
+            ["In <b>The Wizard of Oz</b>, Dorothy is from which state?", "Kansas", 1],
+            ["<b>To Kill a Mockingbird</b> is set in which state?", "Alabama", 2],
+            ["In <b>The Grapes of Wrath</b>, the Joad family leaves which state for California?", "Oklahoma", 2],
+            ["<b>Tom Sawyer</b> and <b>Huck Finn</b> grow up along the Mississippi in which state?", "Missouri", 2],
+            ["<b>Little Women</b> takes place in Concord, in which state?", "Massachusetts", 3],
+            ["<b>The Great Gatsby</b> is set on Long Island, in which state?", "New York", 2],
+            ["<b>Of Mice and Men</b> follows two farm workers in which state?", "California", 2],
+            ["<b>Gone with the Wind</b> is set in which state?", "Georgia", 2],
+            ["<b>Little House on the Prairie</b>: the Ingalls family's prairie cabin was in which state?", "Kansas", 3],
+            ["<b>Because of Winn-Dixie</b> takes place in a small town in which state?", "Florida", 3]
+        ],
         wOly: [
             ['Which country has won the <b>most Summer Olympic medals</b> of all time?', 'United States', 1], ['The ancient <b>Olympic Games</b> began in which country?', 'Greece', 1],
             ['Which country tops the all-time <b>Winter Olympics</b> medal table?', 'Norway', 2], ['Which country won the <b>most gold medals</b> at the Tokyo 2020 Olympics?', 'United States', 2],
@@ -364,7 +467,11 @@
         usPeople: { map: 'us', pool: 'states', tag: 'USA · FAMOUS PEOPLE', ask: c => `In which state was <b>${esc(c)}</b> born?` },
         wWW2: { map: 'world', pool: 'countries', tag: 'WORLD · WWII', ask: c => c },
         usWW2: { map: 'us', pool: 'states', tag: 'USA · WWII', ask: c => c },
-        wOly: { map: 'world', pool: 'countries', tag: 'WORLD · OLYMPICS', ask: c => c }
+        wOly: { map: 'world', pool: 'countries', tag: 'WORLD · OLYMPICS', ask: c => c },
+        wHist: { map: 'world', pool: 'countries', tag: 'WORLD · HISTORY', ask: c => c },
+        wLit: { map: 'world', pool: 'countries', tag: 'WORLD · BOOKS & SCIENCE', ask: c => c },
+        usHist: { map: 'us', pool: 'states', tag: 'USA · HISTORY', ask: c => c },
+        usLit: { map: 'us', pool: 'states', tag: 'USA · BOOKS', ask: c => c }
     };
     const clueList = (type, maxLevel) => CLUES[type].filter(c => c[2] <= maxLevel);
 
@@ -554,6 +661,18 @@
     }
 
     // The deck: easy first, harder later. Enough questions for misses.
+    // make the kind of answer stand out (COUNTRY / STATE / CITY / CAPITAL), so a fast typer doesn't answer a city with a country
+    const KIND_WORDS = { countries: /\b(countries|country|nations?)\b/i, states: /\b(states|state)\b/i, cities: /\b(cities|city|town)\b/i, countryCapitals: /\b(capitals?|city)\b/i, stateCapitals: /\b(capitals?|city)\b/i };
+    function markKind(html, pool) {
+        const re = KIND_WORDS[pool];
+        if (!re) return html;
+        // only look at text, never inside a tag
+        let done = false;
+        return html.split(/(<[^>]+>)/).map(part => {
+            if (done || part.startsWith('<')) return part;
+            return part.replace(re, w => { done = true; return `<span class="sr-kw">${w}</span>`; });
+        }).join('');
+    }
     function buildDeck(seedStr, set = 'mixed', avoid = null) {
         const r = rng(hashStr(seedStr));
         // the 50 states (D.C. and Puerto Rico aren't states, so they don't count as answers)
@@ -647,7 +766,7 @@
         // skip clues that give the answer away ("the Kentucky Derby" -> Kentucky)
         const clues = (lvl, types) => types.map(t => [t, clueList(t, lvl).filter(([c, ans]) => (CLUE_INFO[t].map === 'us' ? A.STATES : A.COUNTRIES).includes(ans) && !A.norm(c).includes(A.norm(ans)))]);
         const multis = (map, lvl) => MULTI.filter(m => m.map === map && m.lvl <= lvl);
-        const US_CLUES = ['usNick', 'usCity', 'usLandmark', 'usFood', 'usTeam', 'usCompany', 'usPeople', 'usWW2'], W_CLUES = ['wLandmark', 'wCity', 'wFood', 'wClub', 'wAnimal', 'wCompany', 'wPeople', 'wWW2', 'wOly'];
+        const US_CLUES = ['usNick', 'usCity', 'usLandmark', 'usFood', 'usTeam', 'usCompany', 'usPeople', 'usWW2', 'usHist', 'usLit'], W_CLUES = ['wLandmark', 'wCity', 'wFood', 'wClub', 'wAnimal', 'wCompany', 'wPeople', 'wWW2', 'wOly', 'wHist', 'wLit'];
         const knownCountries = EASY_COUNTRIES.concat(MEDIUM_COUNTRIES);
         // weights: map questions x2, many-answer questions x2, everything else x1
         const tiers = [
@@ -680,7 +799,7 @@
                 cityClueW: c => c.tag === 'LANDMARK' || c.tag === 'NICKNAME'
             };
             const easyPick = tiers[0].pick
-                .filter(([type]) => mapOf(type) === 'world' && !['wLetter', 'wEnd', 'wOly', 'wWW2'].includes(type))
+                .filter(([type]) => mapOf(type) === 'world' && !['wLetter', 'wEnd', 'wOly', 'wWW2', 'wHist', 'wLit'].includes(type))
                 .map(([t, l]) => [t, keep[t] ? l.filter(keep[t]) : l])
                 .filter(([, l]) => l.length);
             tiers.forEach(tr => { tr.pick = easyPick.map(([t, l]) => [t, l]); });
@@ -720,7 +839,11 @@
         for (const tier of tiers) {
             for (let i = 0; i < tier.count; i++) {
                 for (let tries = 0; tries < 60; tries++) {
-                    const [type, list] = tier.pick[Math.floor(r() * tier.pick.length)];
+                    // a group is picked more often the more questions it has, so a group with one or two questions doesn't come up every race
+                    const wts = tier.pick.map(([, l]) => Math.sqrt(l.length));
+                    let x = r() * wts.reduce((a, b) => a + b, 0), k = 0;
+                    while (x > wts[k] && k < wts.length - 1) { x -= wts[k]; k++; }
+                    const [type, list] = tier.pick[k];
                     if (type === lastType && tries < 40) continue;
                     const item = list[Math.floor(r() * list.length)];
                     if (!item) continue;
@@ -1004,15 +1127,15 @@
     function nextQuestion(first) {
         qShownAt = now();
         q = deck[qIndex++] || deck[(qIndex++) % deck.length];
-        $('sr-prompt').innerHTML = q.prompt;
+        $('sr-prompt').innerHTML = markKind(q.prompt, q.pool);
         $('sr-prompt').classList.remove('pop'); void $('sr-prompt').offsetWidth; $('sr-prompt').classList.add('pop');
         $('sr-map-tag').textContent = q.tag;
         $('sr-feedback').classList.remove('show');
         setMapView(q);
         const inp = $('sr-input');
-        inp.value = ''; inp.disabled = false; inp.className = '';
+        inp.value = ''; inp.disabled = false; inp.className = ''; lockedUntil = 0;
         $('sr-go-btn').disabled = false; $('sr-skip-btn').disabled = false; $('sr-boost-btn').disabled = false;
-        inp.focus({ preventScroll: true });
+        if (document.activeElement !== inp) inp.focus({ preventScroll: true });
         renderSuggest();
     }
 
@@ -1026,6 +1149,7 @@
         const exact = q ? (A.nearAnswer(inp.value, q.pool, q.multi ? q.answers : [q.answer]) || A.match(inp.value, q.pool)) : null;
         if (exact) { suggestions = [exact].concat(suggestions.filter(s => s !== exact)).slice(0, 3); }
         if (typedSkip) { $('sr-suggest').innerHTML = '<span class="sr-skip-hint">⏭ Press Enter to skip</span>'; return; }
+        if (['boost', 'nitro'].includes(A.norm(inp.value))) { suggestions = []; $('sr-suggest').innerHTML = '<span class="sr-skip-hint">⚡ Press Enter to use a boost</span>'; return; }
         $('sr-suggest').innerHTML = suggestions.map((s, i) => `<button type="button" class="sr-chip${i === hiIdx ? ' hi' : ''}" data-i="${i}" role="option">${esc(s)}</button>`).join('');
     }
     function moveHi(d) {
@@ -1036,10 +1160,10 @@
     // typing one of these skips the question (same as the SKIP button)
     const SKIP_WORDS = ['idk', 'i dk', 'skip', 'pass', 'i dont know', 'dont know', 'dunno', 'no idea', 'next'];
     function submit(chosen) {
-        if (state !== 'racing' || !q || now() < stalledUntil) return;
+        if (state !== 'racing' || !q || now() < stalledUntil || now() < lockedUntil) return;
         const inp = $('sr-input');
         if (!chosen && SKIP_WORDS.includes(A.norm(inp.value))) return skip();
-        if (!chosen && A.norm(inp.value) === 'boost') return useBoost();
+        if (!chosen && ['boost', 'nitro'].includes(A.norm(inp.value))) return useBoost();
         let pick = chosen || A.nearAnswer(inp.value, q.pool, q.multi ? q.answers : [q.answer]) || A.match(inp.value, q.pool) || (suggestions.length && A.norm(inp.value).length >= 3 ? suggestions[hiIdx] : null);
         if (!pick) {
             inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake');
@@ -1049,7 +1173,7 @@
         if (q.multi ? q.answers.includes(pick) : pick === q.answer) onCorrect(pick); else onWrong(pick);
     }
     function skip() {
-        if (state !== 'racing' || !q || now() < stalledUntil) return;
+        if (state !== 'racing' || !q || now() < stalledUntil || now() < lockedUntil) return;
         attempts++;
         onWrong(null);
     }
@@ -1065,7 +1189,7 @@
         b.title = !boostAllowed() ? 'Boosts are off in the official daily race' : SRGarage.boosts === 0 ? 'No boosts. Buy them in the 🛒 Shop' : left <= 0 ? `Max ${SRGarage.BOOSTS_PER_RACE} boosts per race` : 'Boost: skip with no penalty and get 1 correct (press Enter with an empty box)';
     }
     function useBoost() {
-        if (state !== 'racing' || !q || now() < stalledUntil) return;
+        if (state !== 'racing' || !q || now() < stalledUntil || now() < lockedUntil) return;
         if (!boostAllowed()) { feedback('⚡ Boosts are off in the official daily race', 'bad'); return; }
         if (!SRGarage.canBoost()) { feedback(SRGarage.boosts ? `⚡ Max ${SRGarage.BOOSTS_PER_RACE} boosts per race` : '⚡ No boosts left. Get more in the 🛒 Shop', 'bad'); return; }
         SRGarage.useBoost(); renderBoostBtn();
@@ -1125,10 +1249,13 @@
         revealOnMap();
         setTimeout(() => { if (state === 'racing') nextQuestion(); }, STALL_MS);
     }
+    let lockedUntil = 0;
     function lockInput(ms) {
-        $('sr-input').disabled = true; $('sr-go-btn').disabled = true; $('sr-skip-btn').disabled = true; $('sr-boost-btn').disabled = true;
+        // the box is never disabled (that would close a phone keyboard): typing is just ignored for a moment
+        lockedUntil = now() + ms; $('sr-input').classList.add('locked');
+        $('sr-go-btn').disabled = true; $('sr-skip-btn').disabled = true; $('sr-boost-btn').disabled = true;
         $('sr-suggest').innerHTML = '';
-        setTimeout(() => { if (state === 'racing') { $('sr-input').disabled = false; $('sr-go-btn').disabled = false; $('sr-skip-btn').disabled = false; $('sr-boost-btn').disabled = false; $('sr-input').focus({ preventScroll: true }); } }, ms);
+        setTimeout(() => { if (state === 'racing') { $('sr-input').classList.remove('locked'); $('sr-go-btn').disabled = false; $('sr-skip-btn').disabled = false; $('sr-boost-btn').disabled = false; if (document.activeElement !== $('sr-input')) $('sr-input').focus({ preventScroll: true }); } }, ms);
     }
     let fbTimer = 0;
     function feedback(text, kind) {
@@ -2721,6 +2848,9 @@
     $('sr-abort-btn').onclick = abortRace;
     $('sr-lb-btn').onclick = () => { $('sr-lb').classList.remove('hidden'); fillLeaderboard($('sr-lb-list')); };
     $('sr-lb-close').onclick = () => $('sr-lb').classList.add('hidden');
+    // tapping these buttons shouldn't take focus away from the answer box (that would close a phone keyboard)
+    ['sr-go-btn', 'sr-skip-btn', 'sr-boost-btn', 'sr-suggest'].forEach(id => $(id).addEventListener('mousedown', e => { if (state === 'racing') e.preventDefault(); }));
+    ['sr-go-btn', 'sr-skip-btn', 'sr-boost-btn', 'sr-suggest'].forEach(id => $(id).addEventListener('touchstart', e => { if (state === 'racing' && e.target.closest('button')) { e.preventDefault(); e.target.closest('button').click(); } }, { passive: false }));
     $('sr-go-btn').onclick = () => submit();
     $('sr-skip-btn').onclick = skip;
     $('sr-boost-btn').onclick = () => { useBoost(); $('sr-input').focus({ preventScroll: true }); };
@@ -2730,6 +2860,7 @@
         if (open) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     $('sr-suggest').addEventListener('click', e => { const b = e.target.closest('.sr-chip'); if (b) submit(suggestions[+b.dataset.i]); });
+    $('sr-input').addEventListener('beforeinput', e => { if (now() < lockedUntil) e.preventDefault(); });
     $('sr-input').addEventListener('input', () => { SFX.key(); renderSuggest(); });
     $('sr-input').addEventListener('keydown', e => {
         if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); useBoost(); }
