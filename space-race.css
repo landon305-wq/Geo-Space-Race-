@@ -523,6 +523,8 @@ body {
 .sr-shuffle-tog:disabled { opacity: .4; cursor: not-allowed; }
 
 /* practice options (All / USA / Global · 15 / 25) under the practice button */
-.sr-practice-opts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: -4px 0 10px; }
-.sr-practice-opts .sr-seg button { padding: 6px 10px; font-size: .78rem; }
+.sr-practice-opts { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: -2px 0 8px; }
+.sr-practice-opts .sr-seg { gap: 2px; padding: 2px; border-radius: 8px; }
+.sr-practice-opts .sr-seg button { flex: none; padding: 2px 8px; font-size: .74rem; line-height: 1.3; border-radius: 6px; }
+.sr-practice-opts .sr-seg button.active { box-shadow: none; }
 .sr-practice-opts.hidden { display: none; }
