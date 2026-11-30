@@ -115,6 +115,7 @@
     // ---------- saved state ----------
     function fresh() { return { cash: 0, boosts: 1, earned: 0, owned: ['classic', 'fire'], skin: 'classic', trail: 'fire', victory: 'snd_classic', humanWins: 0, perfectWins: 0, dailyDays: [], boostsUsed: 0, bonusDay: '', seenUnlocks: [] }; }
     let G = load();
+    if (G.shuffle) { setTimeout(() => { shuffleNow(); save(); }, 0); }
     // Supernova used to need under 0:35; anyone who already earned it that way keeps it
     if (!G.novaKept) { if (G.bestNoBoost && G.bestNoBoost < 35000 && !G.owned.includes('supernova')) G.owned.push('supernova'); G.novaKept = 1; try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
     function load() { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return fresh(); } }
@@ -146,7 +147,7 @@
         if (info.official && !G.dailyDays.includes(info.day)) G.dailyDays.push(info.day);
         // fastest 15-point race with NO boosts (for the Supernova challenge)
         if (!info.dnf && !info.easy && info.target === 15 && !(G.usedThisRace > 0) && isFinite(info.finish) && info.finish > 0 && (!G.bestNoBoost || info.finish < G.bestNoBoost)) G.bestNoBoost = Math.round(info.finish);
-        save();
+        shuffleNow(); save();
         const unlocked = allItems().filter(i => owns(i) && !before.includes(i.id) && i.challenge);
         return { base, bonus, total, cash: G.cash, unlocked, easy: !!info.easy };
     }
@@ -158,6 +159,19 @@
     const allItems = () => SKINS.concat(TRAILS, SOUNDS);
     const kindOf = item => SKINS.includes(item) ? 'skin' : TRAILS.includes(item) ? 'trail' : 'sound';
     const isEquipped = item => ({ skin: G.skin, trail: G.trail, sound: G.victory || 'snd_classic' })[kindOf(item)] === item.id;
+    // 🔀 shuffle: pick a random owned rocket / trail / sound for every race (re-rolled when the page loads and after each race)
+    const KIND_LIST = { skin: () => SKINS, trail: () => TRAILS, sound: () => SOUNDS };
+    const KIND_OF_TAB = { rockets: 'skin', trails: 'trail', sounds: 'sound' };
+    function shuffleNow() {
+        const sh = G.shuffle || {};
+        Object.keys(KIND_LIST).forEach(k => {
+            if (!sh[k]) return;
+            const cur = { skin: G.skin, trail: G.trail, sound: G.victory || 'snd_classic' }[k];
+            const pool = KIND_LIST[k]().filter(owns), others = pool.filter(i => i.id !== cur);
+            const pick = (others.length ? others : pool)[Math.floor(Math.random() * (others.length || pool.length))];
+            if (pick) equipItem(pick);
+        });
+    }
     function equipItem(item) { const k = kindOf(item); if (k === 'skin') G.skin = item.id; else if (k === 'trail') G.trail = item.id; else G.victory = item.id; }
     let playFn = () => {};
 
@@ -244,6 +258,11 @@
             if (G.cash < price) return toast(`You need ${money(price - G.cash)} more`);
             G.cash -= price; G.boosts += n; save(); toast(`⚡ +${n} boost${n > 1 ? 's' : ''}!`, true); return render();
         }
+        if (act === 'shuffle') {
+            G.shuffle = Object.assign({}, G.shuffle, { [id]: !(G.shuffle && G.shuffle[id]) });
+            if (G.shuffle[id]) { shuffleNow(); toast('🔀 Shuffle on: you get a random one each race', true); } else toast('Shuffle off');
+            save(); return render();
+        }
         const item = allItems().find(i => i.id === id); if (!item) return;
         if (act === 'play') {
             if (!playFn(item.id)) return toast('🔇 Sound is off. Turn it on in the lobby to hear it');
@@ -258,13 +277,20 @@
             equipItem(item);
             save(); toast(`🎉 ${item.name} unlocked and equipped!`, true); return render();
         }
-        if (act === 'equip' && owns(item)) { equipItem(item); save(); toast(`✓ ${item.name} equipped`, true); return render(); }
+        if (act === 'equip' && owns(item)) { equipItem(item); const k = kindOf(item); const wasOn = G.shuffle && G.shuffle[k]; if (wasOn) G.shuffle = Object.assign({}, G.shuffle, { [k]: false }); save(); toast(`✓ ${item.name} equipped${wasOn ? ' · shuffle off' : ''}`, true); return render(); }
     }
     let toastT = 0;
     function toast(msg, good) {
         const el = overlay.querySelector('.sr-gar-toast') || overlay.querySelector('.sr-gar-card').appendChild(Object.assign(document.createElement('div'), { className: 'sr-gar-toast' }));
         el.textContent = msg; el.classList.toggle('good', !!good); el.classList.add('show');
         clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1600);
+    }
+    function shuffleBar() {
+        const k = KIND_OF_TAB[tab]; if (!k || mode !== 'hangar') return '';
+        const on = !!(G.shuffle && G.shuffle[k]), n = KIND_LIST[k]().filter(owns).length;
+        const what = { skin: 'rockets', trail: 'trails', sound: 'victory sounds' }[k];
+        return `<div class="sr-shuffle${on ? ' on' : ''}"><div><b>🔀 Shuffle my ${what}</b><span>${n < 2 ? `Own 2 or more ${what} to shuffle` : on ? 'A random one each race · equipping one turns shuffle off' : 'Get a random one of yours every race'}</span></div>
+            <button class="sr-shuffle-tog" data-act="shuffle" data-id="${k}" ${n < 2 && !on ? 'disabled' : ''} aria-pressed="${on}"><i></i></button></div>`;
     }
     function render() {
         overlay.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
@@ -277,22 +303,22 @@
         if (tab === 'challenges') { body.innerHTML = challengesHtml(); paintPreviews(); return; }
         if (tab === 'sounds') {
             const items = mode === 'shop' ? SOUNDS.filter(i => i.price > 0) : SOUNDS.filter(owns);
-            body.innerHTML = (mode === 'shop' ? dealsHtml() : '') + `<div class="sr-gar-hint">🎵 Your victory sound plays when you land on the Moon in <b>1st place</b>. Press ▶ to hear one.</div>`
+            body.innerHTML = (mode === 'shop' ? dealsHtml() : shuffleBar()) + `<div class="sr-gar-hint">🎵 Your victory sound plays when you land on the Moon in <b>1st place</b>. Press ▶ to hear one.</div>`
                 + `<div class="sr-gar-grid">${items.map(soundCardHtml).join('')}</div>`;
             return;
         }
         const list = tab === 'rockets' ? SKINS : TRAILS;
         // shop: things for sale you don't own yet · hangar: everything you own + challenge rewards
         const items = mode === 'shop' ? list.filter(i => i.price > 0).sort((a, b) => a.price - b.price) : list.filter(i => owns(i) || i.challenge);
-        body.innerHTML = (mode === 'hangar' ? `<div class="sr-gar-hint">Pick what you fly. Locked items unlock from 🏅 challenges or the 🛒 shop.</div>` : dealsHtml() + `<div class="sr-gar-hint">Win races to earn cash: 1st ${money(PAYOUT[0])} · 2nd ${money(PAYOUT[1])} · 3rd ${money(PAYOUT[2])} · 4th ${money(PAYOUT[3])} · others ${money(LAST_PAY)}. First race each day: +${money(DAILY_BONUS)}.</div>`)
+        body.innerHTML = (mode === 'hangar' ? shuffleBar() + `<div class="sr-gar-hint">Pick what you fly. Locked items unlock from 🏅 challenges or the 🛒 shop.</div>` : dealsHtml() + `<div class="sr-gar-hint">Win races to earn cash: 1st ${money(PAYOUT[0])} · 2nd ${money(PAYOUT[1])} · 3rd ${money(PAYOUT[2])} · 4th ${money(PAYOUT[3])} · others ${money(LAST_PAY)}. First race each day: +${money(DAILY_BONUS)}.</div>`)
             + `<div class="sr-gar-grid">${items.map(i => cardHtml(i, tab === 'rockets')).join('')}</div>`;
         paintPreviews();
     }
     function cardHtml(item, isSkin) {
         const equipped = isSkin ? G.skin === item.id : G.trail === item.id;
-        const own = owns(item);
+        const own = owns(item), shuf = mode === 'hangar' && G.shuffle && G.shuffle[isSkin ? 'skin' : 'trail'];
         let foot;
-        if (equipped) foot = `<div class="sr-gar-eq">✓ EQUIPPED</div>`;
+        if (equipped) foot = `<div class="sr-gar-eq">${shuf ? '🔀 UP NEXT' : '✓ EQUIPPED'}</div>`;
         else if (own) foot = `<button class="sr-btn sr-btn-ghost sr-gar-btn" data-act="equip" data-id="${item.id}">Equip</button>`;
         else if (item.challenge) {
             const c = CHALLENGES[item.challenge], v = Math.min(c.get(S()) || 0, c.goal);
@@ -310,7 +336,7 @@
     function soundCardHtml(item) {
         const equipped = isEquipped(item), own = owns(item);
         let foot;
-        if (equipped) foot = `<div class="sr-gar-eq">✓ EQUIPPED</div>`;
+        if (equipped) foot = `<div class="sr-gar-eq">${G.shuffle && G.shuffle.sound && mode === 'hangar' ? '🔀 UP NEXT' : '✓ EQUIPPED'}</div>`;
         else if (own) foot = `<button class="sr-btn sr-btn-ghost sr-gar-btn" data-act="equip" data-id="${item.id}">Equip</button>`;
         else { const cost = priceOf(item), sale = cost < item.price; foot = `<button class="sr-btn ${G.cash >= cost ? 'sr-btn-main' : 'sr-btn-ghost'} sr-gar-btn" data-act="buy" data-id="${item.id}">${sale ? `<s>${money(item.price)}</s> ` : ''}${money(cost)}</button>`; }
         const pct = !own && deals().off[item.id], star = pct && deals().list[0].item === item;
