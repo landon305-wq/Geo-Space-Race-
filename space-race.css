@@ -521,3 +521,8 @@ body {
 .sr-shuffle.on .sr-shuffle-tog { background: #0ea5e9; border-color: #38bdf8; }
 .sr-shuffle.on .sr-shuffle-tog i { transform: translateX(22px); background: #fff; }
 .sr-shuffle-tog:disabled { opacity: .4; cursor: not-allowed; }
+
+/* practice options (All / USA / Global · 15 / 25) under the practice button */
+.sr-practice-opts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: -4px 0 10px; }
+.sr-practice-opts .sr-seg button { padding: 6px 10px; font-size: .78rem; }
+.sr-practice-opts.hidden { display: none; }

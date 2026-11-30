@@ -104,7 +104,7 @@ const WORLD_CAPITALS = Object.assign({}, EUROPE_CAPITALS, {
         'Antigua and Barbuda': ['antigua', 'barbuda'], 'Saint Kitts and Nevis': ['st kitts', 'st kitts and nevis', 'saint kitts', 'nevis'],
         'Saint Lucia': ['st lucia'], 'Saint Vincent and the Grenadines': ['st vincent', 'saint vincent', 'st vincent and the grenadines', 'grenadines'],
         'São Tomé and Príncipe': ['sao tome', 'sao tome and principe', 'st tome'], 'Turkey': ['turkiye'],
-        'Netherlands': ['holland', 'the netherlands', 'nederland'], 'United Arab Emirates': ['uae', 'u a e', 'emirates'],
+        'Netherlands': ['holland', 'the netherlands', 'nederland'], 'United Arab Emirates': ['uae', 'u a e', 'emirates', 'arab emirates', 'the emirates'],
         'Russia': ['russian federation', 'ussr', 'soviet union'], 'Laos': ['lao', 'lao pdr'], 'Gambia': ['the gambia'], 'Bahamas': ['the bahamas'],
         'Vietnam': ['viet nam'], 'Brunei': ['brunei darussalam'], 'Iran': ['persia'], 'Moldova': ['moldavia'], 'Sri Lanka': ['ceylon'],
         'Thailand': ['siam'], 'Belarus': ['byelorussia', 'belorussia'], 'Kyrgyzstan': ['kyrgyz republic', 'kirghizia'],

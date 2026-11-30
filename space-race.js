@@ -389,6 +389,11 @@
         'Bulgaria', 'Belarus', 'Papua New Guinea', 'Cambodia', 'Laos', 'Uzbekistan', 'Ghana', 'Cameroon', 'Mozambique', 'Zambia', 'Tunisia'];
     const EASY_STATE_CAPS = ['Texas', 'Georgia', 'Massachusetts', 'Colorado', 'Hawaii', 'Arizona', 'Utah', 'Tennessee', 'Indiana', 'Ohio',
         'Oklahoma', 'Virginia', 'North Carolina', 'Rhode Island', 'Wisconsin', 'Idaho', 'Iowa'];
+    // capital questions only use the world's 50 biggest economies (IMF 2025 nominal GDP), so nobody gets asked for the capital of a tiny country
+    const GDP50 = ['United States', 'China', 'Germany', 'Japan', 'United Kingdom', 'India', 'France', 'Russia', 'Italy', 'Canada', 'Brazil', 'Spain', 'South Korea', 'Australia',
+        'Mexico', 'Turkey', 'Indonesia', 'Netherlands', 'Saudi Arabia', 'Switzerland', 'Poland', 'Taiwan', 'Belgium', 'Argentina', 'Ireland', 'Sweden', 'Israel', 'United Arab Emirates',
+        'Singapore', 'Austria', 'Thailand', 'Norway', 'Vietnam', 'Philippines', 'Malaysia', 'Denmark', 'Bangladesh', 'Colombia', 'Romania', 'South Africa', 'Pakistan', 'Czechia',
+        'Iran', 'Egypt', 'Chile', 'Portugal', 'Peru', 'Finland', 'Kazakhstan', 'Nigeria'];
     const EASY_COUNTRY_CAPS = ['France', 'United Kingdom', 'Japan', 'Italy', 'Spain', 'Germany', 'Russia', 'China', 'Egypt', 'Greece', 'Mexico',
         'Ireland', 'Portugal', 'Norway', 'South Korea', 'Thailand', 'Argentina', 'Peru', 'Cuba', 'Austria', 'Kenya', 'Sweden', 'Denmark', 'Canada', 'Australia'];
 
@@ -509,6 +514,79 @@
             ['General <b>George S. Patton</b> was born in which state?', 'California', 3], ['President <b>Franklin D. Roosevelt</b> was born in which state?', 'New York', 2],
             ['President <b>Harry Truman</b>, who ended WWII, was from which state?', 'Missouri', 2], ['The huge <b>Willow Run</b> bomber plant ("Rosie the Riveter") was in which state?', 'Michigan', 3],
             ['The <b>Manzanar</b> camp, where Japanese Americans were held, is in which state?', 'California', 3]
+        ],
+        wEasy: [
+            ["Which country is shaped like a <b>boot</b>?", "Italy", 1],
+            ["Which country's flag is a <b>red circle</b> on a white background?", "Japan", 1],
+            ["Which country's flag has <b>50 stars</b>?", "United States", 1],
+            ["The <b>bald eagle</b> is the national bird of which country?", "United States", 1],
+            ["Which country is nicknamed the <b>Land Down Under</b>?", "Australia", 1],
+            ["Which country is nicknamed the <b>Land of the Rising Sun</b>?", "Japan", 1],
+            ["Which country is famous for <b>tulips</b> and canals?", "Netherlands", 1],
+            ["<b>Day of the Dead</b> (Día de los Muertos) is a famous holiday in which country?", "Mexico", 1],
+            ["<b>Flamenco</b> dancing comes from which country?", "Spain", 1],
+            ["Which country has won the men's soccer <b>World Cup five times</b>, wearing yellow jerseys?", "Brazil", 1],
+            ["Which country is made of two main islands, the <b>North Island</b> and the <b>South Island</b>?", "New Zealand", 1],
+            ["<b>St. Patrick's Day</b> comes from which country?", "Ireland", 1],
+            ["Which country is right <b>north of the United States</b>?", "Canada", 1],
+            ["Which country is right <b>south of the United States</b>?", "Mexico", 1],
+            ["Which long, skinny country runs down the <b>west coast of South America</b>?", "Chile", 1],
+            ["Which country is nicknamed the <b>Emerald Isle</b>?", "Ireland", 1],
+            ["Which country is famous for <b>red double-decker buses</b> and red phone booths?", "United Kingdom", 1],
+            ["In which country do people say <b>\"G'day, mate!\"</b>?", "Australia", 1],
+            ["<b>\"Bonjour!\"</b> means hello in which country's language?", "France", 1],
+            ["<b>\"Konnichiwa!\"</b> means hello in which country?", "Japan", 1],
+            ["<b>\"Ciao!\"</b> means hi and bye in which country?", "Italy", 1],
+            ["<b>\"Hola!\"</b> means hello in Spain and in which country next to the US?", "Mexico", 1],
+            ["<b>\"Guten Tag!\"</b> means good day in which country?", "Germany", 1],
+            ["Which country is nicknamed the <b>Great White North</b>?", "Canada", 1],
+            ["Which country has the <b>most people</b> in the world?", "India", 1],
+            ["The <b>Beatles</b> band came from which country?", "United Kingdom", 1],
+            ["<b>Samba</b> music and dance come from which country?", "Brazil", 2],
+            ["<b>K-pop</b> music comes from which country?", "South Korea", 1],
+            ["Which country has a <b>red flag with a white cross</b> and is famous for chocolate and watches?", "Switzerland", 2],
+            ["Which island country has the word <b>\"ice\"</b> in its name?", "Iceland", 1],
+            ["Which country is famous for <b>hockey</b>, moose and maple syrup?", "Canada", 1],
+            ["Which <b>S-shaped</b> country has a red flag with one big yellow star?", "Vietnam", 2],
+            ["Which country do <b>Vikings</b>, fjords and the city of Oslo belong to?", "Norway", 2],
+            ["<b>Sumo wrestling</b> is the national sport of which country?", "Japan", 1],
+            ["Which country is famous for <b>croissants</b> and the Eiffel Tower?", "France", 1],
+            ["<b>Bollywood</b> movies are made in which country?", "India", 1],
+            ["<b>Cricket</b> is the most popular sport in which giant South Asian country?", "India", 2],
+            ["Which country is the <b>biggest in South America</b>?", "Brazil", 1],
+            ["Which country has the <b>Sahara</b>, camels and the Nile River, and the city of Cairo?", "Egypt", 1]
+        ],
+        usEasy: [
+            ["Which state is shaped like a <b>mitten</b>?", "Michigan", 1],
+            ["Which state is shaped like a <b>boot</b> and is famous for Mardi Gras?", "Louisiana", 1],
+            ["Which is the <b>biggest state in the lower 48</b>?", "Texas", 1],
+            ["Which state is the <b>farthest south</b>, out in the Pacific Ocean?", "Hawaii", 1],
+            ["Which state <b>shares its name</b> with the US capital city?", "Washington", 1],
+            ["Which state is famous for its <b>Everglades</b> and alligators?", "Florida", 1],
+            ["Which state is famous for <b>potatoes</b>?", "Idaho", 1],
+            ["Which state is famous for <b>cheese</b> and the Green Bay Packers?", "Wisconsin", 1],
+            ["Which state is famous for <b>lobster</b> and lighthouses up in the far northeast?", "Maine", 1],
+            ["Which state is famous for <b>maple syrup</b> and Ben & Jerry's?", "Vermont", 2],
+            ["<b>Silicon Valley</b>, home of Apple and Google, is in which state?", "California", 1],
+            ["The <b>Grand Canyon</b> is in which state?", "Arizona", 1],
+            ["<b>Mount Rushmore</b> is in which state?", "South Dakota", 1],
+            ["The <b>Statue of Liberty</b> is in which state?", "New York", 1],
+            ["The <b>Space Needle</b> is in which state?", "Washington", 1],
+            ["The <b>Gateway Arch</b> is in which state?", "Missouri", 1],
+            ["Which is the <b>smallest</b> state?", "Rhode Island", 1],
+            ["The city of <b>Chicago</b> is in which state?", "Illinois", 1],
+            ["The city of <b>Boston</b> is in which state?", "Massachusetts", 1],
+            ["<b>Las Vegas</b> is in which state?", "Nevada", 1],
+            ["<b>Nashville</b>, the home of country music, is in which state?", "Tennessee", 1],
+            ["<b>Disney World</b> is in which state?", "Florida", 1],
+            ["The <b>Liberty Bell</b> is in which state?", "Pennsylvania", 1],
+            ["Which is the <b>biggest</b> state of all?", "Alaska", 1],
+            ["<b>Hollywood</b> is in which state?", "California", 1],
+            ["The <b>Golden Gate Bridge</b> is in which state?", "California", 1],
+            ["<b>Yellowstone</b>, the first national park, is mostly in which state?", "Wyoming", 2],
+            ["<b>Seattle</b> is in which state?", "Washington", 1],
+            ["<b>Miami</b> is in which state?", "Florida", 1],
+            ["<b>Denver</b> and the Rocky Mountains are in which state?", "Colorado", 1]
         ],
         wHist: [
             ["The <b>Renaissance</b> began in which country?", "Italy", 1],
@@ -640,6 +718,8 @@
         wWW2: { map: 'world', pool: 'countries', tag: 'WORLD · WWII', ask: c => c },
         usWW2: { map: 'us', pool: 'states', tag: 'USA · WWII', ask: c => c },
         wOly: { map: 'world', pool: 'countries', tag: 'WORLD · OLYMPICS', ask: c => c },
+        wEasy: { map: 'world', pool: 'countries', tag: 'WORLD · QUICK FACTS', ask: c => c },
+        usEasy: { map: 'us', pool: 'states', tag: 'USA · QUICK FACTS', ask: c => c },
         wHist: { map: 'world', pool: 'countries', tag: 'WORLD · HISTORY', ask: c => c },
         wLit: { map: 'world', pool: 'countries', tag: 'WORLD · BOOKS & SCIENCE', ask: c => c },
         usHist: { map: 'us', pool: 'states', tag: 'USA · HISTORY', ask: c => c },
@@ -854,7 +934,7 @@
         const hardStates = allStates.filter(s => !EASY_STATES.includes(s));
         const allCountries = A.COUNTRIES.filter(c => GEO.worldBy[c]);
         const stateCapStates = Object.keys(A.US_CAPITALS);
-        const capCountries = allCountries.filter(c => A.WORLD_CAPITALS[c] && !capIsGiveaway(c, A.WORLD_CAPITALS[c]));
+        const capCountries = allCountries.filter(c => GDP50.includes(c) && A.WORLD_CAPITALS[c] && !capIsGiveaway(c, A.WORLD_CAPITALS[c]));
 
         const mk = {
             state: n => ({ type: 'state', target: n, answer: n, pool: 'states', map: 'us', prompt: 'Name this <b>state</b>', tag: 'USA · STATE' }),
@@ -938,11 +1018,11 @@
         // skip clues that give the answer away ("the Kentucky Derby" -> Kentucky)
         const clues = (lvl, types) => types.map(t => [t, clueList(t, lvl).filter(([c, ans]) => (CLUE_INFO[t].map === 'us' ? A.STATES : A.COUNTRIES).includes(ans) && !A.norm(c).includes(A.norm(ans)))]);
         const multis = (map, lvl) => MULTI.filter(m => m.map === map && m.lvl <= lvl);
-        const US_CLUES = ['usNick', 'usCity', 'usLandmark', 'usFood', 'usTeam', 'usCompany', 'usPeople', 'usWW2', 'usHist', 'usLit'], W_CLUES = ['wLandmark', 'wCity', 'wFood', 'wClub', 'wAnimal', 'wCompany', 'wPeople', 'wWW2', 'wOly', 'wHist', 'wLit'];
+        const US_CLUES = ['usNick', 'usCity', 'usLandmark', 'usFood', 'usTeam', 'usCompany', 'usPeople', 'usWW2', 'usHist', 'usLit', 'usEasy'], W_CLUES = ['wLandmark', 'wCity', 'wFood', 'wClub', 'wAnimal', 'wCompany', 'wPeople', 'wWW2', 'wOly', 'wHist', 'wLit', 'wEasy'];
         const knownCountries = EASY_COUNTRIES.concat(MEDIUM_COUNTRIES);
         // weights: map questions x2, many-answer questions x2, everything else x1
         const tiers = [
-            { count: 5, pick: [['state', EASY_STATES], ['state', EASY_STATES], ['country', EASY_COUNTRIES], ['country', EASY_COUNTRIES], ['stateCap', EASY_STATE_CAPS], ['countryCap', EASY_COUNTRY_CAPS], ['capCountry', capCountries.filter(c => EASY_COUNTRIES.includes(c))],
+            { count: 5, pick: [['state', EASY_STATES], ['state', EASY_STATES], ['country', EASY_COUNTRIES], ['country', EASY_COUNTRIES], ['stateCap', EASY_STATE_CAPS], ['countryCap', EASY_COUNTRY_CAPS.filter(c => GDP50.includes(c))], ['capCountry', capCountries.filter(c => EASY_COUNTRIES.includes(c))],
                 ['usMulti', multis('us', 1)], ['wMulti', multis('world', 1)], ['wMulti', multis('world', 1)], ['usLetter', US_LETTERS], ['wLetter', WORLD_LETTERS]]
                 .concat(clues(1, US_CLUES), clues(1, W_CLUES), extras(1)) },
             { count: 8, pick: [['state', allStates], ['state', allStates], ['country', knownCountries], ['country', MEDIUM_COUNTRIES], ['stateCap', stateCapStates], ['countryCap', capCountries.filter(c => knownCountries.includes(c))], ['capState', stateCapStates], ['capCountry', capCountries.filter(c => knownCountries.includes(c))],
@@ -980,6 +1060,9 @@
         tiers[2].count += Math.max(0, TARGET - DAILY_TARGET) * 2;
         const used = new Set(), deck = [];
         let lastType = '';
+        // questions alternate: one answer, then many answers (with rare ones worth double), so every race gets the same chances at rare answers
+        const isMany = qq => !!(qq.answers && qq.answers.length > 1 && qq.rare && qq.rare.length);
+        const kindOk = (qq, tries) => tries >= 30 || isMany(qq) === (deck.length % 2 === 1);
         const qidOf = (type, item) => type + ':' + (item.id || (Array.isArray(item) ? item[0] : item));
         if (avoid) {
             // practice races: pick only questions you haven't seen lately. Each question type is chosen with a
@@ -992,16 +1075,18 @@
                     let done = false;
                     for (let ring = ti; ring < tiers.length + 1 && !done; ring++) {
                         const opts = (ring < tiers.length ? pools[ring] : tiers[2].pick.map(([t, l]) => [t, l.slice()])).filter(([, l]) => l.length);
-                        for (let tries = 0; tries < 40 && opts.length && !done; tries++) {
+                        for (let tries = 0; tries < 60 && opts.length && !done; tries++) {
                             const wts = opts.map(([t, l]) => Math.sqrt(l.length) * (t === lastType ? 0.15 : 1));
                             let x = r() * wts.reduce((a, b) => a + b, 0), k = 0;
                             while (x > wts[k] && k < wts.length - 1) { x -= wts[k]; k++; }
                             const [type, list] = opts[k];
                             const idx = Math.floor(r() * list.length), item = list[idx];
-                            list.splice(idx, 1);
                             const key = keyOf(type, item);
-                            if (used.has(key)) continue;
-                            used.add(key); const qq = mk[type](item); qq.qid = qidOf(type, item); deck.push(qq); lastType = type; done = true;
+                            if (used.has(key)) { list.splice(idx, 1); continue; }
+                            const qq = mk[type](item);
+                            if (!kindOk(qq, tries)) continue;
+                            list.splice(idx, 1);
+                            used.add(key); qq.qid = qidOf(type, item); deck.push(qq); lastType = type; done = true;
                         }
                     }
                 }
@@ -1010,7 +1095,7 @@
         }
         for (const tier of tiers) {
             for (let i = 0; i < tier.count; i++) {
-                for (let tries = 0; tries < 60; tries++) {
+                for (let tries = 0; tries < 90; tries++) {
                     // a group is picked more often the more questions it has, so a group with one or two questions doesn't come up every race
                     const wts = tier.pick.map(([, l]) => Math.sqrt(l.length));
                     let x = r() * wts.reduce((a, b) => a + b, 0), k = 0;
@@ -1024,7 +1109,9 @@
                     // practice races skip questions you saw recently (while there are fresh ones to pick)
                     const qid = type + ':' + (item.id || (Array.isArray(item) ? item[0] : item));
                     if (avoid && avoid.has(qid) && tries < 50) continue;
-                    used.add(key); const qq = mk[type](item); qq.qid = qid; deck.push(qq); lastType = type;
+                    const qq = mk[type](item);
+                    if (!kindOk(qq, tries - 25)) continue;
+                    used.add(key); qq.qid = qid; deck.push(qq); lastType = type;
                     break;
                 }
             }
@@ -1235,13 +1322,17 @@
             deck = buildDeck(raceSeed, roomRace.set);
             field = roomRace.field;
         } else {
-            TARGET = DAILY_TARGET;
             const official = (() => { try { return localStorage.getItem(OFFICIAL_KEY + DAY); } catch (e) { return null; } })();
             isOfficial = !official;
+            // practice races use your All / USA / Global and 15 / 25 picks; today's official race is always All, 15
+            const po = isOfficial ? { set: 'mixed', target: DAILY_TARGET } : practiceOpts();
+            TARGET = po.target;
             raceMode = isOfficial ? 'daily' : 'practice';
             raceSeed = isOfficial ? DAY : DAY + ':practice:' + Date.now();
-            deck = buildDeck(raceSeed, 'mixed', isOfficial ? null : new Set(loadSeen()));
-            field = lineupData;
+            deck = buildDeck(raceSeed, po.set, isOfficial ? null : new Set(loadSeen()));
+            // ghosts only recorded 15 answers, so in a longer race they fly as racers of the same speed
+            field = TARGET === DAILY_TARGET ? lineupData : lineupData.map(f => f.kind !== 'ghost' ? f
+                : { ...f, kind: 'bot', skill: (BOT_SKILLS.find(sk => f.finish <= sk.mean * DAILY_TARGET * 1000 * 1.15) || BOT_SKILLS[BOT_SKILLS.length - 1]).label });
         }
         qIndex = 0; streak = 0; bestStreak = 0; attempts = 0; rightN = 0; landedBeforeMe = 0; answerLog = []; stalledUntil = 0;
         FX.finaleStart = 0; FX.landedDust = false; FX.flagAt = 0; FX.confetti = [];
@@ -3011,12 +3102,15 @@
     document.querySelectorAll('#sr-room-settings [data-target]').forEach(b => b.onclick = () => Room.changeSetting('target', +b.dataset.target));
     document.querySelectorAll('#sr-room-settings [data-bots]').forEach(b => b.onclick = () => Room.changeSetting('bots', b.dataset.bots === 'on'));
     window.addEventListener('pagehide', () => { if (Room.ch) Room.ch.untrack(); });
+    const leaveResults = () => { $('sr-results').classList.add('hidden'); FX.finaleStart = 0; FX.landedDust = false; FX.flagAt = 0; FX.confetti = []; state = 'lobby'; };
     $('sr-again-btn').onclick = async () => {
         const easyAgain = raceMode === 'easy';
-        $('sr-results').classList.add('hidden'); FX.finaleStart = 0; FX.landedDust = false; FX.flagAt = 0; FX.confetti = []; state = 'lobby';
+        leaveResults();
         if (easyAgain) { startRace(null, { easy: true }); return; }
-        showScreen('sr-lobby'); updateStartBtn(); await buildLineup();
+        updateStartBtn(); await buildLineup();
+        if (lineupData && state === 'lobby') startRace(); else showScreen('sr-lobby');
     };
+    $('sr-home-btn').onclick = async () => { leaveResults(); showScreen('sr-lobby'); updateStartBtn(); await buildLineup(); };
     $('sr-easy-btn').onclick = () => { if (GEO.states) startRace(null, { easy: true }); };
     $('sr-abort-btn').onclick = abortRace;
     $('sr-lb-btn').onclick = () => { $('sr-lb').classList.remove('hidden'); fillLeaderboard($('sr-lb-list')); };
@@ -3043,9 +3137,23 @@
         else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) { e.preventDefault(); moveHi(-1); }
     });
 
+    const PO_KEY = 'sr_practice_opts';
+    function practiceOpts() {
+        try { const o = JSON.parse(localStorage.getItem(PO_KEY) || '{}'); return { set: ['mixed', 'usa', 'world'].includes(o.set) ? o.set : 'mixed', target: o.target === 25 ? 25 : 15 }; }
+        catch (e) { return { set: 'mixed', target: 15 }; }
+    }
+    function renderPracticeOpts() {
+        const o = practiceOpts();
+        document.querySelectorAll('[data-po-set]').forEach(b => b.classList.toggle('active', b.dataset.poSet === o.set));
+        document.querySelectorAll('[data-po-target]').forEach(b => b.classList.toggle('active', +b.dataset.poTarget === o.target));
+    }
+    function setPracticeOpt(k, v) { const o = practiceOpts(); o[k] = v; try { localStorage.setItem(PO_KEY, JSON.stringify(o)); } catch (e) {} renderPracticeOpts(); SFX.click && SFX.click(); }
+    document.querySelectorAll('[data-po-set]').forEach(b => b.onclick = () => setPracticeOpt('set', b.dataset.poSet));
+    document.querySelectorAll('[data-po-target]').forEach(b => b.onclick = () => setPracticeOpt('target', +b.dataset.poTarget));
     function updateStartBtn() {
         let off = null; try { off = localStorage.getItem(OFFICIAL_KEY + DAY); } catch (e) {}
         $('sr-start-btn').textContent = off ? '🚀 PRACTICE RACE' : "🚀 START TODAY'S RACE";
+        $('sr-practice-opts').classList.toggle('hidden', !off); renderPracticeOpts();
         $('sr-start-btn').disabled = !GEO.states; $('sr-easy-btn').disabled = !GEO.states;
     }
 

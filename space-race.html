@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚀</text></svg>">
-    <link rel="stylesheet" href="space-race.css?v=23">
+    <link rel="stylesheet" href="space-race.css?v=24">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -41,6 +41,10 @@
             </div>
 
             <button id="sr-start-btn" class="sr-btn sr-btn-main" disabled>LOADING MAPS…</button>
+            <div id="sr-practice-opts" class="sr-practice-opts hidden">
+                <div class="sr-seg" role="group" aria-label="Practice questions"><button data-po-set="mixed">🌎 All</button><button data-po-set="usa"><svg class="sr-flag" viewBox="0 0 19 10" aria-hidden="true"><rect width="19" height="10" fill="#fff"/><rect y="0.000" width="19" height="0.769" fill="#b22234"/><rect y="1.538" width="19" height="0.769" fill="#b22234"/><rect y="3.077" width="19" height="0.769" fill="#b22234"/><rect y="4.615" width="19" height="0.769" fill="#b22234"/><rect y="6.154" width="19" height="0.769" fill="#b22234"/><rect y="7.692" width="19" height="0.769" fill="#b22234"/><rect y="9.231" width="19" height="0.769" fill="#b22234"/><rect width="7.6" height="5.385" fill="#3c3b6e"/><circle cx="0.75" cy="0.62" r=".22" fill="#fff"/><circle cx="2.00" cy="0.62" r=".22" fill="#fff"/><circle cx="3.25" cy="0.62" r=".22" fill="#fff"/><circle cx="4.50" cy="0.62" r=".22" fill="#fff"/><circle cx="5.75" cy="0.62" r=".22" fill="#fff"/><circle cx="7.00" cy="0.62" r=".22" fill="#fff"/><circle cx="1.37" cy="1.52" r=".22" fill="#fff"/><circle cx="2.62" cy="1.52" r=".22" fill="#fff"/><circle cx="3.87" cy="1.52" r=".22" fill="#fff"/><circle cx="5.12" cy="1.52" r=".22" fill="#fff"/><circle cx="6.37" cy="1.52" r=".22" fill="#fff"/><circle cx="0.75" cy="2.42" r=".22" fill="#fff"/><circle cx="2.00" cy="2.42" r=".22" fill="#fff"/><circle cx="3.25" cy="2.42" r=".22" fill="#fff"/><circle cx="4.50" cy="2.42" r=".22" fill="#fff"/><circle cx="5.75" cy="2.42" r=".22" fill="#fff"/><circle cx="7.00" cy="2.42" r=".22" fill="#fff"/><circle cx="1.37" cy="3.32" r=".22" fill="#fff"/><circle cx="2.62" cy="3.32" r=".22" fill="#fff"/><circle cx="3.87" cy="3.32" r=".22" fill="#fff"/><circle cx="5.12" cy="3.32" r=".22" fill="#fff"/><circle cx="6.37" cy="3.32" r=".22" fill="#fff"/><circle cx="0.75" cy="4.22" r=".22" fill="#fff"/><circle cx="2.00" cy="4.22" r=".22" fill="#fff"/><circle cx="3.25" cy="4.22" r=".22" fill="#fff"/><circle cx="4.50" cy="4.22" r=".22" fill="#fff"/><circle cx="5.75" cy="4.22" r=".22" fill="#fff"/><circle cx="7.00" cy="4.22" r=".22" fill="#fff"/></svg> USA</button><button data-po-set="world">🌍 Global</button></div>
+                <div class="sr-seg" role="group" aria-label="Practice length"><button data-po-target="15">15 Qs</button><button data-po-target="25">25 Qs</button></div>
+            </div>
             <button id="sr-easy-btn" class="sr-btn sr-btn-ghost sr-easy-btn" disabled>🟢 Easy Mode <small>super easy world questions · half cash</small></button>
             <div class="sr-lobby-row">
                 <button id="sr-lb-btn" class="sr-btn sr-btn-ghost">🏆 Leaderboard</button>
@@ -142,7 +146,7 @@
             <ol class="sr-leaderboard" id="sr-res-lb"><li class="sr-muted">Loading…</li></ol>
             <div class="sr-res-btns">
                 <button id="sr-again-btn" class="sr-btn sr-btn-main">🔁 RACE AGAIN</button>
-                <a id="sr-home-btn" class="sr-btn sr-btn-ghost" href="index.html">⬅ HOME</a>
+                <button id="sr-home-btn" class="sr-btn sr-btn-ghost">⬅ SPACE RACE</button>
                 <div id="sr-room-btns" class="sr-res-btns hidden">
                     <button id="sr-room-again" class="sr-btn sr-btn-main">🔁 REMATCH</button>
                     <button id="sr-room-exit" class="sr-btn sr-btn-ghost">⬅ LEAVE ROOM</button>
@@ -167,9 +171,9 @@
     <div id="sr-callout" class="sr-callout"></div>
 </div>
 
-<script src="space-race-answers.js?v=4"></script>
+<script src="space-race-answers.js?v=5"></script>
 <script src="space-race-extra.js?v=4"></script>
 <script src="space-race-garage.js?v=14"></script>
-    <script src="space-race.js?v=40"></script>
+    <script src="space-race.js?v=41"></script>
 </body>
 </html>
