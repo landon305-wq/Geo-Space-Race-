@@ -67,8 +67,8 @@
             src.buffer = buf; g.gain.value = vol; src.connect(g).connect(out()); src.start(Math.max(c.currentTime, want));
         }).catch(() => { if (tok === fileTok && fallback) fallback(); });
     }
-    let master = null, VOL = 1;   // VOL: per-sound loudness, set while a victory tune is scheduled
-    function out() { const c = ac(); if (!master) { master = c.createGain(); master.connect(c.destination); } return master; }
+    let master = null, limiter = null, VOL = 1;   // VOL: per-sound loudness, set while a victory tune is scheduled
+    function out() { const c = ac(); if (!master) { master = c.createGain(); if (!limiter) { limiter = c.createDynamicsCompressor(); limiter.threshold.value = -4; limiter.knee.value = 4; limiter.ratio.value = 12; limiter.attack.value = 0.003; limiter.release.value = 0.2; limiter.connect(c.destination); } master.connect(limiter); } return master; }
     function stopAll() { fileTok++; if (master) { try { master.gain.setValueAtTime(master.gain.value, audio.currentTime); master.gain.linearRampToValueAtTime(0, audio.currentTime + 0.05); const m = master; setTimeout(() => m.disconnect(), 80); } catch (e) {} master = null; } }
     function tone(freq, dur, type = 'sine', vol = 0.15, slide = 0, delay = 0) {
         if (!soundOn) return; const c = ac(); if (!c) return;
@@ -123,17 +123,17 @@
 
     // 🎵 first-place victory sounds (all original). Each has a length in seconds; buy more in the shop.
     const REC_GAIN = 0.18;   // recorded clips are mastered much louder than the synth tunes
-    const rec = (file, len) => ({ len, file, play: d => playFile(file, d, REC_GAIN, () => SFX.firstPlaceClassic(d)) });
+    const rec = (file, len, vol) => ({ len, vol, file, play: d => playFile(file, d, REC_GAIN, () => SFX.firstPlaceClassic(d)) });
     const VICTORY = {
-        classic: { len: 6.6, vol: 1, play: d => SFX.firstPlaceClassic(d) },
-        jingle: rec('sr-win-jingle.mp3', 2.2),
-        bright: rec('sr-win-bright.mp3', 8.3),
-        pixel: rec('sr-win-pixel.mp3', 5.1),
-        celebration: rec('sr-win-celebration.mp3', 10.1),
-        boss: rec('sr-win-boss.mp3', 11.8),
+        classic: { len: 6.6, vol: 2.79, play: d => SFX.firstPlaceClassic(d) },
+        jingle: rec('sr-win-jingle.mp3', 2.2, 2.6),
+        bright: rec('sr-win-bright.mp3', 8.3, 2.54),
+        pixel: rec('sr-win-pixel.mp3', 5.1, 2.11),
+        celebration: rec('sr-win-celebration.mp3', 10.1, 2.6),
+        boss: rec('sr-win-boss.mp3', 11.8, 2.54),
         // pop-punk garage band: fast palm-muted power chords, gang "HEY!" shouts, a bratty sing-along lead,
         // a stop-and-go breakdown, then one huge ringing chord
-        punk: { len: 9.2, vol: 0.8, play: d => {
+        punk: { len: 9.2, vol: 2.15, play: d => {
             const e = 0.142;
             const hey = t => { ['E4', 'G#4', 'B4'].forEach(n => { tone(NOTE(n), 0.16, 'square', 0.03, -NOTE(n) * 0.25, t); tone(NOTE(n) * 1.01, 0.16, 'sawtooth', 0.02, -NOTE(n) * 0.25, t); }); noise(0.12, 0.09, 3500, 900, t); };
             // count-in on the hi-hat
@@ -160,7 +160,7 @@
             kick(end, 0.3); crash(end, 0.13, 1.9); hey(end);
         } },
         // big arena anthem: a lone whistle over a low drone, war drums that build, then proud horns and a triumphant finish
-        arena: { len: 10.6, vol: 0.5, play: d => {
+        arena: { len: 10.6, vol: 1.24, play: d => {
             const b = 0.24;
             // 1. the quiet opening: a deep drone and a single airy whistle tone that swells and bends up
             pad(NOTE('D2'), 3.2, 'triangle', 0.08, d, 0.8); pad(NOTE('A2'), 3.2, 'sine', 0.05, d, 0.9);
@@ -192,7 +192,7 @@
             tone(55, 1.2, 'sine', 0.3, -15, end); crash(end, 0.1, 2.0);
         } },
         // 8-bit level-up: fast arpeggios, coins and a power-up sweep
-        chip: { len: 2.5, vol: 1.5, play: d => {
+        chip: { len: 2.5, vol: 3.28, play: d => {
             const s = 0.065;
             song([['C5',1],['G5',1],['C6',1],['E6',1],['D5',1],['A5',1],['D6',1],['F#6',1],['E5',1],['B5',1],['E6',1],['G#6',1],
                   ['F5',1],['C6',1],['F6',1],['A6',1],['G5',1],['D6',1],['G6',1],['B6',1],[0,2],['G6',2],['A6',2],['B6',2],['C7',10]], s, 'square', 0.05, d);
@@ -202,7 +202,7 @@
             tone(300, 0.6, 'square', 0.03, 1800, d + 26 * s);
         } },
         // synthwave night drive: pulsing bass, gated drums and a soaring lead
-        synth: { len: 6.1, vol: 1.2, play: d => {
+        synth: { len: 6.1, vol: 2.66, play: d => {
             const s = 0.11, prog = [['A2', ['A3', 'C4', 'E4']], ['F2', ['F3', 'A3', 'C4']], ['C3', ['G3', 'C4', 'E4']], ['G2', ['G3', 'B3', 'D4']]];
             prog.forEach(([bass, ch], b) => {
                 for (let i = 0; i < 8; i++) tone(NOTE(bass) * (i % 2 ? 2 : 1), s * 0.9, 'sawtooth', 0.05, 0, d + (b * 8 + i) * s);
@@ -215,7 +215,7 @@
             song([['A5',2],['E6',2],['A6',12]], s, 'square', 0.03, end); kick(end, 0.25); crash(end, 0.07, 2.4);
         } },
         // island steel drums with a shaker
-        steel: { len: 4.9, vol: 1, play: d => {
+        steel: { len: 4.9, vol: 2.0, play: d => {
             const s = 0.14;
             const mel = [['C5',1],['E5',1],['G5',2],['E5',1],['G5',1],['A5',2],['G5',1],['F5',1],['E5',1],['D5',1],['E5',2],['C5',2],
                          ['F5',1],['A5',1],['C6',2],['A5',1],['G5',1],['E5',2],['D5',1],['E5',1],['G5',1],['B5',1],['C6',6]];
@@ -226,7 +226,7 @@
             chord(['C4', 'E4', 'G4'], 1.4, 'sine', 0.04, d + 26 * s, 0.02);
         } },
         // royal trumpets: a bright, trilling palace fanfare with timpani
-        royal: { len: 5.8, vol: 1, play: d => {
+        royal: { len: 5.8, vol: 2.32, play: d => {
             const s = 0.12;
             const tpt = [['C5',1],['C5',1],['C5',1],['G5',3],['E5',1],['G5',1],['C6',4],['B5',1],['C6',1],['B5',1],['C6',1],['D6',2],['B5',2],['G5',4],
                          ['A5',1],['B5',1],['C6',2],['G5',2],['E5',2],['C6',1],['D6',1],['E6',2],['D6',1],['C6',1],['B5',1],['C6',1],['D6',1],['B5',1],['C6',8]];
@@ -237,7 +237,7 @@
             chord(['C3', 'G3', 'C4', 'E4'], 1.6, 'sawtooth', 0.022, d + 36 * s, 0.03); crash(d + 36 * s, 0.07, 1.6);
         } },
         // a cosmic choir: glowing chords, chiming bells and a shimmer of stars
-        choir: { len: 6.0, vol: 0.65, play: d => {
+        choir: { len: 6.0, vol: 1.36, play: d => {
             const prog = [['C4', 'E4', 'G4', 'C5'], ['A3', 'E4', 'A4', 'C5'], ['F3', 'C4', 'A4', 'F5'], ['G3', 'D4', 'B4', 'G5']];
             prog.forEach((ch, i) => { ch.forEach(n => { pad(NOTE(n), 1.5, 'triangle', 0.04, d + i * 1.1, 0.45, 0.006); pad(NOTE(n) * 1.003, 1.5, 'sine', 0.035, d + i * 1.1, 0.5); }); });
             [['E6', 0], ['G6', 0.55], ['C7', 1.1], ['A6', 1.65], ['C7', 2.2], ['F6', 2.75], ['G6', 3.3], ['B6', 3.85]].forEach(([n, t]) => bell(n, d + t, 0.035));
