@@ -50,9 +50,26 @@
     try { soundOn = localStorage.getItem(SOUND_KEY) !== '0'; } catch (e) {}
     function ac() { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (audio && audio.state === 'suspended') audio.resume(); return audio; }
     // everything plays through one output, so a sound preview can be cut off when another starts
+    // recorded victory sounds (free CC0 / CC BY clips): loaded once, then played through the same output
+    const FILE_BUF = {};
+    let fileTok = 0;
+    function loadFile(url) {
+        if (!FILE_BUF[url]) FILE_BUF[url] = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+            .then(b => new Promise((res, rej) => ac().decodeAudioData(b, res, rej))).catch(e => { delete FILE_BUF[url]; throw e; });
+        return FILE_BUF[url];
+    }
+    function playFile(url, d, gain, fallback) {
+        if (!soundOn) return; const c = ac(); if (!c) return;
+        const tok = fileTok, want = c.currentTime + d, vol = gain * VOL;
+        loadFile(url).then(buf => {
+            if (tok !== fileTok) return;   // a preview was stopped while it loaded
+            const src = c.createBufferSource(), g = c.createGain();
+            src.buffer = buf; g.gain.value = vol; src.connect(g).connect(out()); src.start(Math.max(c.currentTime, want));
+        }).catch(() => { if (tok === fileTok && fallback) fallback(); });
+    }
     let master = null, VOL = 1;   // VOL: per-sound loudness, set while a victory tune is scheduled
     function out() { const c = ac(); if (!master) { master = c.createGain(); master.connect(c.destination); } return master; }
-    function stopAll() { if (master) { try { master.gain.setValueAtTime(master.gain.value, audio.currentTime); master.gain.linearRampToValueAtTime(0, audio.currentTime + 0.05); const m = master; setTimeout(() => m.disconnect(), 80); } catch (e) {} master = null; } }
+    function stopAll() { fileTok++; if (master) { try { master.gain.setValueAtTime(master.gain.value, audio.currentTime); master.gain.linearRampToValueAtTime(0, audio.currentTime + 0.05); const m = master; setTimeout(() => m.disconnect(), 80); } catch (e) {} master = null; } }
     function tone(freq, dur, type = 'sine', vol = 0.15, slide = 0, delay = 0) {
         if (!soundOn) return; const c = ac(); if (!c) return;
         const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
@@ -105,8 +122,15 @@
     const bell = (n, d, v = 0.05, len = 1.4) => { const f = NOTE(n); tone(f, len, 'sine', v, 0, d); tone(f * 2.76, len * 0.5, 'sine', v * 0.3, 0, d); tone(f * 5.4, len * 0.25, 'sine', v * 0.12, 0, d); };
 
     // 🎵 first-place victory sounds (all original). Each has a length in seconds; buy more in the shop.
+    const REC_GAIN = 0.18;   // recorded clips are mastered much louder than the synth tunes
+    const rec = (file, len) => ({ len, file, play: d => playFile(file, d, REC_GAIN, () => SFX.firstPlaceClassic(d)) });
     const VICTORY = {
         classic: { len: 6.6, vol: 1, play: d => SFX.firstPlaceClassic(d) },
+        jingle: rec('sr-win-jingle.mp3', 2.2),
+        bright: rec('sr-win-bright.mp3', 8.3),
+        pixel: rec('sr-win-pixel.mp3', 5.1),
+        celebration: rec('sr-win-celebration.mp3', 10.1),
+        boss: rec('sr-win-boss.mp3', 11.8),
         // pop-punk garage band: fast palm-muted power chords, gang "HEY!" shouts, a bratty sing-along lead,
         // a stop-and-go breakdown, then one huge ringing chord
         punk: { len: 9.2, vol: 0.8, play: d => {
@@ -1234,6 +1258,7 @@
             rc.skinObj = SRGarage.skin(rc.skin || 'classic'); rc.trailObj = SRGarage.trail(rc.trail || 'fire'); rc.trailId = rc.trailObj.id;
         });
         SRGarage.raceStarting(); renderBoostBtn();
+        { const v = VICTORY[SRGarage.victory().replace('snd_', '')]; if (v && v.file) loadFile(v.file).catch(() => {}); }
         racers.forEach(rc => { if (rc.kind === 'bot' || rc.kind === 'ghost') rc.finish = rc.splits[TARGET - 1]; else if (rc.kind === 'friend') rc.finish = Infinity; });
         me = racers.find(rc => rc.kind === 'you');
         // your rocket races in the middle lane

@@ -80,6 +80,12 @@
         { id: 'snd_synth', sound: true, len: 6.1, icon: '🌆', name: 'Neon Drive',     desc: 'Synthwave night drive: pulsing bass, big drums, soaring lead.', price: 1800 },
         { id: 'snd_punk', sound: true, len: 9.2, icon: '🎸', name: 'Garage Anthem',  desc: 'Fast pop-punk: power chords, gang "HEY!" shouts, a stop-and-go breakdown and a huge final chord.', price: 2200 },
         { id: 'snd_arena', sound: true, len: 10.6, icon: '🏟️', name: "Victor's Anthem", desc: 'A lone whistle, war drums that build, then proud horns and a triumphant finish.', price: 2500 },
+        // recorded clips from OpenGameArt.org (free to use; credits on the About page)
+        { id: 'snd_jingle',      sound: true, len: 2.2,  icon: '🎉', name: 'Sweet Success',     desc: 'A short, happy "you did it!" jingle.', credit: 'by Fupi · CC0', price: 2800 },
+        { id: 'snd_bright',      sound: true, len: 8.3,  icon: '✨', name: 'Bright Fanfare',    desc: 'An upbeat, sparkling victory fanfare.', credit: 'by Umplix · CC0', price: 3000 },
+        { id: 'snd_celebration', sound: true, len: 10.1, icon: '🎊', name: 'Grand Celebration', desc: "90s video-game trumpets throwing a party.", credit: 'by Emma_MA · CC0', price: 3400 },
+        { id: 'snd_pixel',       sound: true, len: 5.1,  icon: '🏆', name: 'Pixel Champion',    desc: 'A real NES-style stage-clear tune.', credit: '"Victory!" by Jon K. Fite · CC BY 3.0', price: 3600 },
+        { id: 'snd_boss',        sound: true, len: 11.8, icon: '🐉', name: 'Boss Defeated',     desc: 'Huge cinematic "boss beaten" music.', credit: 'by cynicmusic · CC0', price: 4000 },
     ];
 
     // ---------- challenges ----------
@@ -311,7 +317,7 @@
         return `<div class="sr-gar-item sr-gar-sound${equipped ? ' eq' : ''}${own ? '' : ' locked'}${pct ? ' sale' : ''}${star ? ' dotd' : ''}">${pct ? `<div class="sr-gar-ribbon">${star ? '⭐ ' : ''}-${pct}%</div>` : ''}
             <button class="sr-snd-play" data-act="play" data-id="${item.id}" aria-label="Play ${esc(item.name)}"><span class="sr-snd-icon">${item.icon}</span><span class="sr-snd-btn">▶</span></button>
             <div class="sr-gar-name">${esc(item.name)}</div>
-            <div class="sr-snd-desc">${esc(item.desc)}</div>
+            <div class="sr-snd-desc">${esc(item.desc)}</div>${item.credit ? `<div class="sr-snd-credit">🎵 ${esc(item.credit)}</div>` : ''}
             ${foot}</div>`;
     }
     function boostsHtml() {

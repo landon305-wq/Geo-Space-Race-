@@ -508,3 +508,4 @@ body {
 @keyframes srSndPulse { to { box-shadow: 0 0 14px rgba(251,191,36,.7); } }
 .sr-snd-desc { font-size: .72rem; color: var(--muted); line-height: 1.3; min-height: 2.6em; }
 .sr-gar-item.sr-gar-sound.locked .sr-snd-icon { filter: saturate(.6); }
+.sr-snd-credit { font-size: .62rem; color: var(--muted); opacity: .8; margin-top: -2px; }
