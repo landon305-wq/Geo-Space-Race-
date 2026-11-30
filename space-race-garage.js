@@ -70,6 +70,18 @@
         { id: 'stardust', name: 'Stardust',   flame: ['#ffffff', '#e0e7ff', '#818cf8', 'rgba(99,102,241,0)'], p: [[255, 255, 255], [199, 210, 254], [129, 140, 248]], sparkle: true, challenge: 'perfect' },
     ];
 
+    // ---------- 🎵 first-place victory sounds (all original tunes, played by space-race.js) ----------
+    const SOUNDS = [
+        { id: 'snd_classic', sound: true, len: 6.6, icon: '🏁', name: 'Stage Clear',    desc: 'The original bouncy 8-bit victory tune.', price: 0 },
+        { id: 'snd_chip', sound: true, len: 2.5, icon: '👾', name: 'Level Up',       desc: 'Lightning-fast arcade arpeggios and a power-up sweep.', price: 600 },
+        { id: 'snd_steel', sound: true, len: 4.9, icon: '🏝️', name: 'Island Victory', desc: 'Sunny steel drums and a shaker groove.', price: 900 },
+        { id: 'snd_royal', sound: true, len: 5.8, icon: '👑', name: 'Royal Fanfare',  desc: 'Trilling palace trumpets and booming timpani.', price: 1200 },
+        { id: 'snd_choir', sound: true, len: 6.0, icon: '🌌', name: 'Cosmic Choir',   desc: 'Glowing space choir, chiming bells and a shimmer of stars.', price: 1500 },
+        { id: 'snd_synth', sound: true, len: 6.1, icon: '🌆', name: 'Neon Drive',     desc: 'Synthwave night drive: pulsing bass, big drums, soaring lead.', price: 1800 },
+        { id: 'snd_punk', sound: true, len: 7.3, icon: '🎸', name: 'Garage Anthem',  desc: 'Pop-punk power chords, pounding drums and a huge final chord.', price: 2200 },
+        { id: 'snd_arena', sound: true, len: 7.6, icon: '🏟️', name: "Victor's Anthem", desc: 'Epic arena brass and ceremony drums that rise to a proud finish.', price: 2500 },
+    ];
+
     // ---------- challenges ----------
     const CHALLENGES = {
         races5:     { label: 'Finish 5 races',                        goal: 5,     get: s => s.races },
@@ -95,7 +107,7 @@
     };
 
     // ---------- saved state ----------
-    function fresh() { return { cash: 0, boosts: 1, earned: 0, owned: ['classic', 'fire'], skin: 'classic', trail: 'fire', humanWins: 0, perfectWins: 0, dailyDays: [], boostsUsed: 0, bonusDay: '', seenUnlocks: [] }; }
+    function fresh() { return { cash: 0, boosts: 1, earned: 0, owned: ['classic', 'fire'], skin: 'classic', trail: 'fire', victory: 'snd_classic', humanWins: 0, perfectWins: 0, dailyDays: [], boostsUsed: 0, bonusDay: '', seenUnlocks: [] }; }
     let G = load();
     // Supernova used to need under 0:35; anyone who already earned it that way keeps it
     if (!G.novaKept) { if (G.bestNoBoost && G.bestNoBoost < 35000 && !G.owned.includes('supernova')) G.owned.push('supernova'); G.novaKept = 1; try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
@@ -137,7 +149,11 @@
     let ownedAtStart = [];
     function raceStarting() { ownedAtStart = allItems().filter(owns).map(i => i.id); G.usedThisRace = 0; }
     function newUnlocksSinceStart() { return allItems().filter(i => i.challenge && owns(i) && !ownedAtStart.includes(i.id)); }
-    const allItems = () => SKINS.concat(TRAILS);
+    const allItems = () => SKINS.concat(TRAILS, SOUNDS);
+    const kindOf = item => SKINS.includes(item) ? 'skin' : TRAILS.includes(item) ? 'trail' : 'sound';
+    const isEquipped = item => ({ skin: G.skin, trail: G.trail, sound: G.victory || 'snd_classic' })[kindOf(item)] === item.id;
+    function equipItem(item) { const k = kindOf(item); if (k === 'skin') G.skin = item.id; else if (k === 'trail') G.trail = item.id; else G.victory = item.id; }
+    let playFn = () => {};
 
     // ---------- daily deals: a new set of discounts every day (the same for everyone) ----------
     const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -186,7 +202,7 @@
         render();
         cancelAnimationFrame(anim); loop();
     }
-    function close() { if (overlay) overlay.classList.add('hidden'); cancelAnimationFrame(anim); onChange(); }
+    function close() { if (overlay) overlay.classList.add('hidden'); cancelAnimationFrame(anim); playFn(null); onChange(); }
     function build() {
         overlay = document.createElement('div');
         overlay.id = 'sr-garage'; overlay.className = 'sr-overlay hidden';
@@ -209,7 +225,7 @@
             const go = e.target.closest('[data-goto]');
             if (go) {
                 const id = go.dataset.goto;
-                tab = id === 'boosts' ? 'boosts' : SKINS.some(sk => sk.id === id) ? 'rockets' : 'trails'; render();
+                tab = id === 'boosts' ? 'boosts' : SKINS.some(sk => sk.id === id) ? 'rockets' : SOUNDS.some(x => x.id === id) ? 'sounds' : 'trails'; render();
                 const card = overlay.querySelector(`.sr-gar-item [data-id="${id}"]`);
                 if (card) { const it = card.closest('.sr-gar-item'); it.scrollIntoView({ behavior: 'smooth', block: 'center' }); it.classList.remove('flash'); void it.offsetWidth; it.classList.add('flash'); }
             }
@@ -223,15 +239,20 @@
             G.cash -= price; G.boosts += n; save(); toast(`⚡ +${n} boost${n > 1 ? 's' : ''}!`, true); return render();
         }
         const item = allItems().find(i => i.id === id); if (!item) return;
-        const isSkin = SKINS.includes(item);
+        if (act === 'play') {
+            if (!playFn(item.id)) return toast('🔇 Sound is off. Turn it on in the lobby to hear it');
+            overlay.querySelectorAll('.sr-snd-play.playing').forEach(b => b.classList.remove('playing'));
+            const b = overlay.querySelector(`.sr-snd-play[data-id="${item.id}"]`); if (b) { b.classList.add('playing'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('playing'), (item.len || 6) * 1000); }
+            return;
+        }
         if (act === 'buy') {
             const cost = priceOf(item);
             if (G.cash < cost) return toast(`You need ${money(cost - G.cash)} more`);
             G.cash -= cost; G.owned.push(item.id);
-            if (isSkin) G.skin = item.id; else G.trail = item.id;
+            equipItem(item);
             save(); toast(`🎉 ${item.name} unlocked and equipped!`, true); return render();
         }
-        if (act === 'equip' && owns(item)) { if (isSkin) G.skin = item.id; else G.trail = item.id; save(); toast(`✓ ${item.name} equipped`, true); return render(); }
+        if (act === 'equip' && owns(item)) { equipItem(item); save(); toast(`✓ ${item.name} equipped`, true); return render(); }
     }
     let toastT = 0;
     function toast(msg, good) {
@@ -242,12 +263,18 @@
     function render() {
         overlay.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
         overlay.querySelector('#sr-gar-wallet').innerHTML = `<span>💰 <b>${money(G.cash)}</b></span><span>⚡ <b>${G.boosts}</b></span>`;
-        const tabs = mode === 'shop' ? [['rockets', '🚀 Rockets'], ['trails', '🔥 Trails'], ['boosts', '⚡ Boosts']] : [['rockets', '🚀 Rockets'], ['trails', '🔥 Trails'], ['challenges', '🏅 Challenges']];
+        const tabs = mode === 'shop' ? [['rockets', '🚀 Rockets'], ['trails', '🔥 Trails'], ['sounds', '🎵 Sounds'], ['boosts', '⚡ Boosts']] : [['rockets', '🚀 Rockets'], ['trails', '🔥 Trails'], ['sounds', '🎵 Sounds'], ['challenges', '🏅 Challenges']];
         if (!tabs.some(t => t[0] === tab)) tab = 'rockets';
         overlay.querySelector('#sr-gar-tabs').innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('');
         const body = overlay.querySelector('#sr-gar-body');
         if (tab === 'boosts') { body.innerHTML = dealsHtml() + boostsHtml(); return; }
         if (tab === 'challenges') { body.innerHTML = challengesHtml(); paintPreviews(); return; }
+        if (tab === 'sounds') {
+            const items = mode === 'shop' ? SOUNDS.filter(i => i.price > 0) : SOUNDS.filter(owns);
+            body.innerHTML = (mode === 'shop' ? dealsHtml() : '') + `<div class="sr-gar-hint">🎵 Your victory sound plays when you land on the Moon in <b>1st place</b>. Press ▶ to hear one.</div>`
+                + `<div class="sr-gar-grid">${items.map(soundCardHtml).join('')}</div>`;
+            return;
+        }
         const list = tab === 'rockets' ? SKINS : TRAILS;
         // shop: things for sale you don't own yet · hangar: everything you own + challenge rewards
         const items = mode === 'shop' ? list.filter(i => i.price > 0).sort((a, b) => a.price - b.price) : list.filter(i => owns(i) || i.challenge);
@@ -272,6 +299,19 @@
         return `<div class="sr-gar-item${equipped ? ' eq' : ''}${own ? '' : ' locked'}${item.legend ? ' legend' : ''}${item.anim ? ' anim' : ''}${pct ? ' sale' : ''}${star ? ' dotd' : ''}">${pct ? `<div class="sr-gar-ribbon">${star ? '⭐ ' : ''}-${pct}%</div>` : ''}
             <canvas class="sr-gar-prev" data-${isSkin ? 'skin' : 'trail'}="${item.id}" width="220" height="110"></canvas>
             <div class="sr-gar-name">${esc(item.name)}${item.legend ? ' <span class="sr-gar-tag lg">★ LEGENDARY</span>' : item.challenge ? ' <span class="sr-gar-tag">CHALLENGE</span>' : item.anim ? ' <span class="sr-gar-tag an">✨ ANIMATED</span>' : ''}</div>
+            ${foot}</div>`;
+    }
+    function soundCardHtml(item) {
+        const equipped = isEquipped(item), own = owns(item);
+        let foot;
+        if (equipped) foot = `<div class="sr-gar-eq">✓ EQUIPPED</div>`;
+        else if (own) foot = `<button class="sr-btn sr-btn-ghost sr-gar-btn" data-act="equip" data-id="${item.id}">Equip</button>`;
+        else { const cost = priceOf(item), sale = cost < item.price; foot = `<button class="sr-btn ${G.cash >= cost ? 'sr-btn-main' : 'sr-btn-ghost'} sr-gar-btn" data-act="buy" data-id="${item.id}">${sale ? `<s>${money(item.price)}</s> ` : ''}${money(cost)}</button>`; }
+        const pct = !own && deals().off[item.id], star = pct && deals().list[0].item === item;
+        return `<div class="sr-gar-item sr-gar-sound${equipped ? ' eq' : ''}${own ? '' : ' locked'}${pct ? ' sale' : ''}${star ? ' dotd' : ''}">${pct ? `<div class="sr-gar-ribbon">${star ? '⭐ ' : ''}-${pct}%</div>` : ''}
+            <button class="sr-snd-play" data-act="play" data-id="${item.id}" aria-label="Play ${esc(item.name)}"><span class="sr-snd-icon">${item.icon}</span><span class="sr-snd-btn">▶</span></button>
+            <div class="sr-gar-name">${esc(item.name)}</div>
+            <div class="sr-snd-desc">${esc(item.desc)}</div>
             ${foot}</div>`;
     }
     function boostsHtml() {
@@ -320,7 +360,9 @@
     function walletHtml() { return `<span title="Cash">💰 <b>${money(G.cash)}</b></span> <span class="sr-wallet-sep">·</span> <span title="Boosts">⚡ <b>${G.boosts}</b></span>`; }
 
     window.SRGarage = {
-        PAYOUT, LAST_PAY, BOOSTS_PER_RACE, SKINS, TRAILS,
+        PAYOUT, LAST_PAY, BOOSTS_PER_RACE, SKINS, TRAILS, SOUNDS,
+        victory: () => (SOUNDS.some(x => x.id === G.victory) && owns(SOUNDS.find(x => x.id === G.victory)) ? G.victory : 'snd_classic'),
+        setPlayer: fn => { playFn = fn; },
         get cash() { return G.cash; }, get boosts() { return G.boosts; }, get usedThisRace() { return G.usedThisRace || 0; },
         skin: id => skin(id || G.skin), trail: id => trail(id || G.trail),
         equipped: () => ({ skin: G.skin, trail: G.trail }),

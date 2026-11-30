@@ -49,13 +49,17 @@
     let audio = null, soundOn = true;
     try { soundOn = localStorage.getItem(SOUND_KEY) !== '0'; } catch (e) {}
     function ac() { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (audio && audio.state === 'suspended') audio.resume(); return audio; }
+    // everything plays through one output, so a sound preview can be cut off when another starts
+    let master = null, VOL = 1;   // VOL: per-sound loudness, set while a victory tune is scheduled
+    function out() { const c = ac(); if (!master) { master = c.createGain(); master.connect(c.destination); } return master; }
+    function stopAll() { if (master) { try { master.gain.setValueAtTime(master.gain.value, audio.currentTime); master.gain.linearRampToValueAtTime(0, audio.currentTime + 0.05); const m = master; setTimeout(() => m.disconnect(), 80); } catch (e) {} master = null; } }
     function tone(freq, dur, type = 'sine', vol = 0.15, slide = 0, delay = 0) {
         if (!soundOn) return; const c = ac(); if (!c) return;
         const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
         o.type = type; o.frequency.setValueAtTime(freq, t);
         if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+        vol *= VOL; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g).connect(out()); o.start(t); o.stop(t + dur + 0.05);
     }
     function noise(dur, vol = 0.2, from = 800, to = 120, delay = 0) {
         if (!soundOn) return; const c = ac(); if (!c) return;
@@ -63,8 +67,8 @@
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
         src.buffer = buf; f.type = 'lowpass'; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
-        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        src.connect(f).connect(g).connect(c.destination); src.start(t);
+        g.gain.setValueAtTime(vol * VOL, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(f).connect(g).connect(out()); src.start(t);
     }
     // play a little chiptune: notes like 'C5', 'Bb4' or 0 for a rest, each with a length in steps
     function song(notes, step, type, vol, delay = 0) {
@@ -79,6 +83,118 @@
             t += len * step;
         }
     }
+    const NOTE = n => { const m = n.match(/^([A-G])(b|#)?(\d)$/), N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }; return 440 * Math.pow(2, (12 * (+m[3] + 1) + N[m[1]] + (m[2] === 'b' ? -1 : m[2] === '#' ? 1 : 0) - 69) / 12); };
+    // a soft note that fades in (pads, choirs, brass swells)
+    function pad(freq, dur, type = 'sine', vol = 0.06, delay = 0, attack = 0.3, vib = 0) {
+        if (!soundOn) return; const c = ac(); if (!c) return;
+        const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t);
+        if (vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 5.5; lg.gain.value = freq * vib; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + dur + 0.1); }
+        vol *= VOL; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.setValueAtTime(vol, t + Math.max(attack, dur - 0.35)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g).connect(out()); o.start(t); o.stop(t + dur + 0.05);
+    }
+    const chord = (notes, dur, type, vol, delay, attack) => notes.forEach(n => pad(NOTE(n), dur, type, vol, delay, attack));
+    const kick = (d, v = 0.22) => tone(150, 0.16, 'sine', v, -110, d);
+    const snare = (d, v = 0.1) => { noise(0.14, v, 5000, 1200, d); tone(190, 0.08, 'triangle', v * 0.6, -60, d); };
+    const hat = (d, v = 0.03) => noise(0.04, v, 9000, 6000, d);
+    const crash = (d, v = 0.08, len = 1.6) => noise(len, v, 9000, 2500, d);
+    // a short, punchy power chord (root, fifth, octave) for rock sounds
+    const power = (root, d, len = 0.14, v = 0.035) => { const f = NOTE(root); [f, f * 1.5, f * 2].forEach(x => { tone(x, len, 'sawtooth', v, 0, d); tone(x * 1.005, len, 'square', v * 0.5, 0, d); }); };
+    // a steel-drum hit
+    const steel = (n, d, v = 0.09) => { const f = NOTE(n); tone(f, 0.45, 'sine', v, 0, d); tone(f * 2, 0.25, 'sine', v * 0.35, 0, d); tone(f * 3.01, 0.12, 'triangle', v * 0.15, 0, d); };
+    const bell = (n, d, v = 0.05, len = 1.4) => { const f = NOTE(n); tone(f, len, 'sine', v, 0, d); tone(f * 2.76, len * 0.5, 'sine', v * 0.3, 0, d); tone(f * 5.4, len * 0.25, 'sine', v * 0.12, 0, d); };
+
+    // 🎵 first-place victory sounds (all original). Each has a length in seconds; buy more in the shop.
+    const VICTORY = {
+        classic: { len: 6.6, vol: 1, play: d => SFX.firstPlaceClassic(d) },
+        // pop-punk garage band: palm-muted power chords, driving drums and a shouty lead, then one big ringing chord
+        punk: { len: 7.3, vol: 0.8, play: d => {
+            const e = 0.17, prog = ['E2', 'B2', 'C#3', 'A2'];
+            prog.forEach((r, b) => { for (let i = 0; i < 8; i++) power(r, d + (b * 8 + i) * e, i === 7 ? 0.3 : 0.12, i % 2 ? 0.028 : 0.036); });
+            for (let i = 0; i < 32; i++) { hat(d + i * e); if (i % 4 === 0) kick(d + i * e); if (i % 4 === 2) snare(d + i * e); if (i % 8 === 7) kick(d + (i + 0.5) * e, 0.15); }
+            song([['B4',1],['E5',1],['E5',1],['F#5',1],['G#5',2],['F#5',1],['E5',1],
+                  ['F#5',2],['D#5',1],['B4',1],['D#5',2],['F#5',2],
+                  ['G#5',1],['A5',1],['G#5',1],['F#5',1],['E5',2],['C#5',2],
+                  ['A4',1],['C#5',1],['E5',1],['F#5',1],['G#5',2],['B5',2]], e, 'square', 0.045, d);
+            [0, 1, 2, 3].forEach(i => { snare(d + (31 + i * 0.25) * e, 0.08); });   // fill
+            const end = d + 32 * e;
+            ['E2', 'B2', 'E3', 'G#3', 'B3', 'E4'].forEach(n => { pad(NOTE(n), 2.0, 'sawtooth', 0.03, end, 0.01); pad(NOTE(n) * 1.004, 2.0, 'square', 0.015, end, 0.01); });
+            pad(NOTE('E5'), 2.0, 'square', 0.04, end, 0.01, 0.01);
+            kick(end, 0.3); crash(end, 0.12, 2.0);
+        } },
+        // big arena brass: drums of a grand ceremony, a proud horn call that rises from minor to major
+        arena: { len: 7.6, vol: 0.5, play: d => {
+            const b = 0.3;
+            [0, 4, 8, 12].forEach(i => { tone(65, 0.6, 'sine', 0.22, -20, d + i * b); noise(0.3, 0.08, 400, 80, d + i * b); });
+            [14, 14.5, 15, 15.25, 15.5, 15.75].forEach(i => { tone(73, 0.3, 'sine', 0.15, -15, d + i * b); });
+            const horn = [['D4',2],['A4',2],['F4',1],['G4',1],['A4',4],['Bb4',2],['A4',1],['G4',1],['F4',2],['E4',2],['D4',2],['F4',1],['A4',1],['D5',4]];
+            let t = d;
+            horn.forEach(([n, l]) => { pad(NOTE(n), l * b * 0.95, 'sawtooth', 0.045, t, 0.06, 0.004); pad(NOTE(n) / 2, l * b * 0.95, 'triangle', 0.07, t, 0.06); t += l * b; });
+            chord(['D3', 'A3', 'F4'], 8 * b, 'triangle', 0.035, d, 0.4);
+            chord(['Bb2', 'F3', 'D4'], 4 * b, 'triangle', 0.035, d + 8 * b, 0.3);
+            chord(['A2', 'E3', 'C#4'], 4 * b, 'triangle', 0.035, d + 12 * b, 0.3);
+            noise(1.4, 0.05, 1500, 9000, d + 14 * b);                 // cymbal swell
+            const end = d + 16 * b;
+            ['D3', 'A3', 'D4', 'F#4', 'A4', 'D5'].forEach(n => pad(NOTE(n), 2.6, 'sawtooth', 0.03, end, 0.05, 0.003));
+            ['D2', 'D3'].forEach(n => pad(NOTE(n), 2.6, 'triangle', 0.08, end, 0.05));
+            tone(55, 1.2, 'sine', 0.3, -15, end); crash(end, 0.1, 2.4);
+        } },
+        // 8-bit level-up: fast arpeggios, coins and a power-up sweep
+        chip: { len: 2.5, vol: 1.5, play: d => {
+            const s = 0.065;
+            song([['C5',1],['G5',1],['C6',1],['E6',1],['D5',1],['A5',1],['D6',1],['F#6',1],['E5',1],['B5',1],['E6',1],['G#6',1],
+                  ['F5',1],['C6',1],['F6',1],['A6',1],['G5',1],['D6',1],['G6',1],['B6',1],[0,2],['G6',2],['A6',2],['B6',2],['C7',10]], s, 'square', 0.05, d);
+            song([['C3',4],['D3',4],['E3',4],['F3',4],['G3',4],[0,2],['G3',2],['G3',2],['G3',2],['C3',10]], s, 'triangle', 0.13, d);
+            [0, 4, 8, 12, 16].forEach(i => noise(0.05, 0.05, 7000, 3000, d + i * s));
+            [1975, 2637].forEach((f, i) => tone(f, 0.25, 'square', 0.03, 0, d + (32 + i * 1.5) * s));
+            tone(300, 0.6, 'square', 0.03, 1800, d + 26 * s);
+        } },
+        // synthwave night drive: pulsing bass, gated drums and a soaring lead
+        synth: { len: 6.1, vol: 1.2, play: d => {
+            const s = 0.11, prog = [['A2', ['A3', 'C4', 'E4']], ['F2', ['F3', 'A3', 'C4']], ['C3', ['G3', 'C4', 'E4']], ['G2', ['G3', 'B3', 'D4']]];
+            prog.forEach(([bass, ch], b) => {
+                for (let i = 0; i < 8; i++) tone(NOTE(bass) * (i % 2 ? 2 : 1), s * 0.9, 'sawtooth', 0.05, 0, d + (b * 8 + i) * s);
+                chord(ch, 8 * s, 'sawtooth', 0.018, d + b * 8 * s, 0.15);
+            });
+            for (let i = 0; i < 32; i++) { if (i % 4 === 0) kick(d + i * s, 0.2); if (i % 8 === 4) { noise(0.5, 0.09, 6000, 900, d + i * s); } hat(d + (i + 0.5) * s, 0.02); }
+            song([[0,4],['E5',2],['A5',2],['C6',4],['B5',2],['A5',2],['C6',3],['A5',1],['G5',4],['E5',4],['G5',2],['B5',2],['D6',6]], s, 'sawtooth', 0.035, d);
+            const end = d + 32 * s;
+            ['A2', 'A3', 'C#4', 'E4', 'B4'].forEach(n => pad(NOTE(n), 2.8, 'sawtooth', 0.025, end, 0.02, 0.004));
+            song([['A5',2],['E6',2],['A6',12]], s, 'square', 0.03, end); kick(end, 0.25); crash(end, 0.07, 2.4);
+        } },
+        // island steel drums with a shaker
+        steel: { len: 4.9, vol: 1, play: d => {
+            const s = 0.14;
+            const mel = [['C5',1],['E5',1],['G5',2],['E5',1],['G5',1],['A5',2],['G5',1],['F5',1],['E5',1],['D5',1],['E5',2],['C5',2],
+                         ['F5',1],['A5',1],['C6',2],['A5',1],['G5',1],['E5',2],['D5',1],['E5',1],['G5',1],['B5',1],['C6',6]];
+            let t = d; mel.forEach(([n, l]) => { steel(n, t); steel(n, t + 0.035, 0.03); t += l * s; });
+            const bass = ['C3', 'G2', 'C3', 'G2', 'F2', 'C3', 'G2', 'C3'];
+            bass.forEach((n, i) => { tone(NOTE(n), 0.35, 'triangle', 0.12, 0, d + i * 4 * s); tone(NOTE(n) * 1.5, 0.2, 'triangle', 0.06, 0, d + (i * 4 + 2) * s); });
+            for (let i = 0; i < 32; i++) noise(0.06, i % 2 ? 0.02 : 0.035, 8000, 4000, d + i * s);
+            chord(['C4', 'E4', 'G4'], 1.4, 'sine', 0.04, d + 26 * s, 0.02);
+        } },
+        // royal trumpets: a bright, trilling palace fanfare with timpani
+        royal: { len: 5.8, vol: 1, play: d => {
+            const s = 0.12;
+            const tpt = [['C5',1],['C5',1],['C5',1],['G5',3],['E5',1],['G5',1],['C6',4],['B5',1],['C6',1],['B5',1],['C6',1],['D6',2],['B5',2],['G5',4],
+                         ['A5',1],['B5',1],['C6',2],['G5',2],['E5',2],['C6',1],['D6',1],['E6',2],['D6',1],['C6',1],['B5',1],['C6',1],['D6',1],['B5',1],['C6',8]];
+            let t = d; tpt.forEach(([n, l]) => { pad(NOTE(n), l * s * 0.9, 'sawtooth', 0.04, t, 0.02); pad(NOTE(n) * 0.5, l * s * 0.9, 'square', 0.015, t, 0.02); t += l * s; });
+            song([[0,3],['E4',3],[0,2],['G4',4],[0,4],['G4',8],['F4',4],['G4',8],['E4',8]], s, 'triangle', 0.06, d);
+            [0, 3, 6, 12, 16, 24, 32, 36].forEach(i => { tone(98, 0.45, 'sine', 0.2, -20, d + i * s); noise(0.2, 0.05, 500, 90, d + i * s); });
+            [40, 40.5, 41, 41.5].forEach(i => tone(65, 0.25, 'sine', 0.17, -10, d + i * s));
+            chord(['C3', 'G3', 'C4', 'E4'], 1.6, 'sawtooth', 0.022, d + 36 * s, 0.03); crash(d + 36 * s, 0.07, 1.6);
+        } },
+        // a cosmic choir: glowing chords, chiming bells and a shimmer of stars
+        choir: { len: 6.0, vol: 0.65, play: d => {
+            const prog = [['C4', 'E4', 'G4', 'C5'], ['A3', 'E4', 'A4', 'C5'], ['F3', 'C4', 'A4', 'F5'], ['G3', 'D4', 'B4', 'G5']];
+            prog.forEach((ch, i) => { ch.forEach(n => { pad(NOTE(n), 1.5, 'triangle', 0.04, d + i * 1.1, 0.45, 0.006); pad(NOTE(n) * 1.003, 1.5, 'sine', 0.035, d + i * 1.1, 0.5); }); });
+            [['E6', 0], ['G6', 0.55], ['C7', 1.1], ['A6', 1.65], ['C7', 2.2], ['F6', 2.75], ['G6', 3.3], ['B6', 3.85]].forEach(([n, t]) => bell(n, d + t, 0.035));
+            const end = d + 4.4;
+            ['C3', 'G3', 'C4', 'E4', 'G4', 'C5', 'E5'].forEach(n => pad(NOTE(n), 1.8, 'triangle', 0.035, end, 0.25, 0.005));
+            ['C6', 'E6', 'G6', 'C7'].forEach((n, i) => bell(n, end + i * 0.09, 0.04, 1.6));
+            for (let i = 0; i < 10; i++) tone(2400 + Math.random() * 2400, 0.25, 'sine', 0.012, 0, end + i * 0.12);
+        } },
+    };
     const SFX = {
         beep: () => tone(660, 0.18, 'square', 0.09),
         // engines spooling up: a low, growing rumble (dur in seconds)
@@ -88,7 +204,7 @@
             const f = c.createBiquadFilter(), g = c.createGain();
             f.type = 'lowpass'; f.frequency.setValueAtTime(140, t); f.frequency.exponentialRampToValueAtTime(900, end);
             g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.5); g.gain.linearRampToValueAtTime(0.13, end - 0.05); g.gain.linearRampToValueAtTime(0.0001, end + 0.25);
-            f.connect(g).connect(c.destination);
+            f.connect(g).connect(out());
             [38, 40.5, 57].forEach(fr => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(fr, t); o.frequency.exponentialRampToValueAtTime(fr * 2.1, end); o.connect(f); o.start(t); o.stop(end + 0.3); });
             const len = Math.floor(c.sampleRate * (dur + 0.3)), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
             let last = 0; for (let i = 0; i < len; i++) { last = last * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = last * 6; }   // rumbly brown noise
@@ -109,8 +225,12 @@
         land: (first) => { noise(0.8, 0.15, 900, 80); if (first) SFX.firstPlace(0.25); else SFX.victory(0.25); },
         // original "stage clear" fanfare for landing 1st (~7 seconds)
         firstPlace: (d = 0) => {
+            const v = VICTORY[(window.SRGarage ? SRGarage.victory() : '').replace('snd_', '')] || VICTORY.classic;
+            SFX.until = performance.now() + (d + v.len) * 1000;
+            VOL = v.vol || 1; try { v.play(d); } finally { VOL = 1; }
+        },
+        firstPlaceClassic: (d = 0) => {
             const st = 0.1;
-            SFX.until = performance.now() + (d + 70 * st) * 1000;
             song([['C5',1],['E5',1],['G5',1],['C6',2],['G5',1], ['A4',1],['C5',1],['E5',1],['A5',2],['E5',1],
                   ['F4',1],['A4',1],['C5',1],['F5',2],['A5',1], ['G4',1],['B4',1],['D5',1],['G5',2],['B5',1],
                   ['C6',2],['B5',1],['C6',1],['E6',2],['D6',1],['C6',1],['A5',2],['G5',2],
@@ -2880,7 +3000,7 @@
         $('sr-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase();
         setSoundBtn(); renderCallsign(); renderStats();
         // 🛒 shop / 🛠️ hangar
-        SRGarage.setStats(loadStats); SRGarage.setDrawer(drawRocket); SRGarage.onChange(() => { renderWallet(); renderBoostBtn(); });
+        SRGarage.setStats(loadStats); SRGarage.setDrawer(drawRocket); SRGarage.setPlayer(id => { stopAll(); if (!id) return true; if (!soundOn) return false; ac(); const v = VICTORY[id.replace('snd_', '')] || VICTORY.classic; VOL = v.vol || 1; try { v.play(0.05); } finally { VOL = 1; } return true; }); SRGarage.onChange(() => { renderWallet(); renderBoostBtn(); });
         renderWallet();
         $('sr-shop-btn').onclick = () => { ac(); SRGarage.open('shop'); };
         $('sr-shop-btn').innerHTML = '🛒 Shop <span class="sr-sale-tag">SALE</span>';
