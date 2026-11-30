@@ -78,8 +78,8 @@
         { id: 'snd_royal', sound: true, len: 5.8, icon: '👑', name: 'Royal Fanfare',  desc: 'Trilling palace trumpets and booming timpani.', price: 1200 },
         { id: 'snd_choir', sound: true, len: 6.0, icon: '🌌', name: 'Cosmic Choir',   desc: 'Glowing space choir, chiming bells and a shimmer of stars.', price: 1500 },
         { id: 'snd_synth', sound: true, len: 6.1, icon: '🌆', name: 'Neon Drive',     desc: 'Synthwave night drive: pulsing bass, big drums, soaring lead.', price: 1800 },
-        { id: 'snd_punk', sound: true, len: 7.3, icon: '🎸', name: 'Garage Anthem',  desc: 'Pop-punk power chords, pounding drums and a huge final chord.', price: 2200 },
-        { id: 'snd_arena', sound: true, len: 7.6, icon: '🏟️', name: "Victor's Anthem", desc: 'Epic arena brass and ceremony drums that rise to a proud finish.', price: 2500 },
+        { id: 'snd_punk', sound: true, len: 9.2, icon: '🎸', name: 'Garage Anthem',  desc: 'Fast pop-punk: power chords, gang "HEY!" shouts, a stop-and-go breakdown and a huge final chord.', price: 2200 },
+        { id: 'snd_arena', sound: true, len: 10.6, icon: '🏟️', name: "Victor's Anthem", desc: 'A lone whistle, war drums that build, then proud horns and a triumphant finish.', price: 2500 },
     ];
 
     // ---------- challenges ----------

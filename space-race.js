@@ -107,37 +107,65 @@
     // 🎵 first-place victory sounds (all original). Each has a length in seconds; buy more in the shop.
     const VICTORY = {
         classic: { len: 6.6, vol: 1, play: d => SFX.firstPlaceClassic(d) },
-        // pop-punk garage band: palm-muted power chords, driving drums and a shouty lead, then one big ringing chord
-        punk: { len: 7.3, vol: 0.8, play: d => {
-            const e = 0.17, prog = ['E2', 'B2', 'C#3', 'A2'];
-            prog.forEach((r, b) => { for (let i = 0; i < 8; i++) power(r, d + (b * 8 + i) * e, i === 7 ? 0.3 : 0.12, i % 2 ? 0.028 : 0.036); });
-            for (let i = 0; i < 32; i++) { hat(d + i * e); if (i % 4 === 0) kick(d + i * e); if (i % 4 === 2) snare(d + i * e); if (i % 8 === 7) kick(d + (i + 0.5) * e, 0.15); }
-            song([['B4',1],['E5',1],['E5',1],['F#5',1],['G#5',2],['F#5',1],['E5',1],
-                  ['F#5',2],['D#5',1],['B4',1],['D#5',2],['F#5',2],
-                  ['G#5',1],['A5',1],['G#5',1],['F#5',1],['E5',2],['C#5',2],
-                  ['A4',1],['C#5',1],['E5',1],['F#5',1],['G#5',2],['B5',2]], e, 'square', 0.045, d);
-            [0, 1, 2, 3].forEach(i => { snare(d + (31 + i * 0.25) * e, 0.08); });   // fill
-            const end = d + 32 * e;
-            ['E2', 'B2', 'E3', 'G#3', 'B3', 'E4'].forEach(n => { pad(NOTE(n), 2.0, 'sawtooth', 0.03, end, 0.01); pad(NOTE(n) * 1.004, 2.0, 'square', 0.015, end, 0.01); });
-            pad(NOTE('E5'), 2.0, 'square', 0.04, end, 0.01, 0.01);
-            kick(end, 0.3); crash(end, 0.12, 2.0);
+        // pop-punk garage band: fast palm-muted power chords, gang "HEY!" shouts, a bratty sing-along lead,
+        // a stop-and-go breakdown, then one huge ringing chord
+        punk: { len: 9.2, vol: 0.8, play: d => {
+            const e = 0.142;
+            const hey = t => { ['E4', 'G#4', 'B4'].forEach(n => { tone(NOTE(n), 0.16, 'square', 0.03, -NOTE(n) * 0.25, t); tone(NOTE(n) * 1.01, 0.16, 'sawtooth', 0.02, -NOTE(n) * 0.25, t); }); noise(0.12, 0.09, 3500, 900, t); };
+            // count-in on the hi-hat
+            [0, 2, 4, 6].forEach(i => hat(d + i * e, 0.06));
+            const s0 = d + 8 * e;
+            // 4 bars of chugging chords (E · B · C#m · A), 8th notes, with a "HEY!" on the last beat of bars 2 and 4
+            ['E2', 'B2', 'C#3', 'A2'].forEach((r, b) => { for (let i = 0; i < 8; i++) power(r, s0 + (b * 8 + i) * e, i % 4 === 3 ? 0.2 : 0.1, i % 2 ? 0.026 : 0.036); });
+            for (let i = 0; i < 32; i++) { hat(s0 + i * e); if (i % 4 === 0) kick(s0 + i * e); if (i % 4 === 2) snare(s0 + i * e); if (i % 8 === 7) kick(s0 + (i + 0.5) * e, 0.15); }
+            [14, 30].forEach(i => hey(s0 + i * e));
+            // sing-along lead: short, punchy repeated notes
+            song([['G#4',1],['G#4',1],['B4',1],['G#4',1],['E5',2],['E5',1],['D#5',1],
+                  ['D#5',1],['D#5',1],['F#5',1],['D#5',1],['B4',4],
+                  ['E5',1],['E5',1],['G#5',1],['E5',1],['C#5',2],['C#5',1],['B4',1],
+                  ['C#5',1],['E5',1],['F#5',2],['E5',4]], e, 'square', 0.045, s0);
+            // breakdown: stop, hit, stop, hit (band and drums together), then a snare roll up
+            const b0 = s0 + 32 * e;
+            [[0, 'E2'], [3, 'E2'], [6, 'G2'], [7, 'A2']].forEach(([i, r]) => { power(r, b0 + i * e, 0.22, 0.04); kick(b0 + i * e); crash(b0 + i * e, 0.05, 0.4); });
+            hey(b0 + 6 * e);
+            for (let i = 0; i < 8; i++) snare(b0 + (8 + i * 0.5) * e, 0.05 + i * 0.008);
+            // the big final chord
+            const end = b0 + 12 * e;
+            ['E2', 'B2', 'E3', 'G#3', 'B3', 'E4'].forEach(n => { pad(NOTE(n), 1.9, 'sawtooth', 0.03, end, 0.01); pad(NOTE(n) * 1.004, 1.9, 'square', 0.015, end, 0.01); });
+            song([['B5',1],['E6',6]], e, 'square', 0.04, end);
+            kick(end, 0.3); crash(end, 0.13, 1.9); hey(end);
         } },
-        // big arena brass: drums of a grand ceremony, a proud horn call that rises from minor to major
-        arena: { len: 7.6, vol: 0.5, play: d => {
-            const b = 0.3;
-            [0, 4, 8, 12].forEach(i => { tone(65, 0.6, 'sine', 0.22, -20, d + i * b); noise(0.3, 0.08, 400, 80, d + i * b); });
-            [14, 14.5, 15, 15.25, 15.5, 15.75].forEach(i => { tone(73, 0.3, 'sine', 0.15, -15, d + i * b); });
-            const horn = [['D4',2],['A4',2],['F4',1],['G4',1],['A4',4],['Bb4',2],['A4',1],['G4',1],['F4',2],['E4',2],['D4',2],['F4',1],['A4',1],['D5',4]];
-            let t = d;
-            horn.forEach(([n, l]) => { pad(NOTE(n), l * b * 0.95, 'sawtooth', 0.045, t, 0.06, 0.004); pad(NOTE(n) / 2, l * b * 0.95, 'triangle', 0.07, t, 0.06); t += l * b; });
-            chord(['D3', 'A3', 'F4'], 8 * b, 'triangle', 0.035, d, 0.4);
-            chord(['Bb2', 'F3', 'D4'], 4 * b, 'triangle', 0.035, d + 8 * b, 0.3);
-            chord(['A2', 'E3', 'C#4'], 4 * b, 'triangle', 0.035, d + 12 * b, 0.3);
-            noise(1.4, 0.05, 1500, 9000, d + 14 * b);                 // cymbal swell
-            const end = d + 16 * b;
-            ['D3', 'A3', 'D4', 'F#4', 'A4', 'D5'].forEach(n => pad(NOTE(n), 2.6, 'sawtooth', 0.03, end, 0.05, 0.003));
-            ['D2', 'D3'].forEach(n => pad(NOTE(n), 2.6, 'triangle', 0.08, end, 0.05));
-            tone(55, 1.2, 'sine', 0.3, -15, end); crash(end, 0.1, 2.4);
+        // big arena anthem: a lone whistle over a low drone, war drums that build, then proud horns and a triumphant finish
+        arena: { len: 10.6, vol: 0.5, play: d => {
+            const b = 0.24;
+            // 1. the quiet opening: a deep drone and a single airy whistle tone that swells and bends up
+            pad(NOTE('D2'), 3.2, 'triangle', 0.08, d, 0.8); pad(NOTE('A2'), 3.2, 'sine', 0.05, d, 0.9);
+            const c = ac();
+            if (soundOn && c) {   // whistle: pure tone with breath noise and a little bend
+                const t = c.currentTime + d + 0.4, o = c.createOscillator(), g = c.createGain();
+                o.type = 'sine'; o.frequency.setValueAtTime(NOTE('A5') * 0.97, t); o.frequency.linearRampToValueAtTime(NOTE('A5'), t + 0.25); o.frequency.setValueAtTime(NOTE('A5'), t + 1.2); o.frequency.linearRampToValueAtTime(NOTE('D6'), t + 1.45);
+                const vol = 0.07 * VOL; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.2); g.gain.setValueAtTime(vol, t + 2.0); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.5);
+                o.connect(g).connect(out()); o.start(t); o.stop(t + 2.6);
+                noise(2.2, 0.012, 7000, 5000, d + 0.4);
+            }
+            // 2. war drums build up
+            const w = d + 1.9;
+            [0, 2, 4, 5, 6, 7].forEach(i => { tone(62, 0.6, 'sine', 0.24, -18, w + i * b); noise(0.3, 0.09, 380, 70, w + i * b); });
+            for (let i = 0; i < 8; i++) snare(w + (8 + i * 0.5) * b, 0.03 + i * 0.01);
+            noise(1.2, 0.05, 1500, 9000, w + 8 * b);   // cymbal swell
+            // 3. proud horns: minor to major
+            const h = w + 12 * b;
+            const horn = [['D4',2],['F4',1],['A4',3],['G4',1],['F4',1],['E4',2],['C5',2],['A4',4],['Bb4',2],['A4',1],['G4',1],['A4',2],['D5',2]];
+            let t = h; horn.forEach(([n, l]) => { pad(NOTE(n), l * b * 0.95, 'sawtooth', 0.045, t, 0.05, 0.004); pad(NOTE(n) / 2, l * b * 0.95, 'triangle', 0.07, t, 0.05); t += l * b; });
+            [0, 4, 8, 12, 14, 15].forEach(i => { tone(62, 0.5, 'sine', 0.2, -18, h + i * b); noise(0.25, 0.07, 380, 70, h + i * b); });
+            chord(['D3', 'A3', 'F4'], 6 * b, 'triangle', 0.035, h, 0.3); chord(['C3', 'G3', 'E4'], 2 * b, 'triangle', 0.035, h + 6 * b, 0.2);
+            chord(['Bb2', 'F3', 'D4'], 4 * b, 'triangle', 0.035, h + 8 * b, 0.2); chord(['A2', 'E3', 'C#4'], 4 * b, 'triangle', 0.035, h + 12 * b, 0.2);
+            // 4. triumphant D major finish
+            const end = h + 16 * b;
+            ['D3', 'A3', 'D4', 'F#4', 'A4', 'D5'].forEach(n => pad(NOTE(n), 2.0, 'sawtooth', 0.03, end, 0.04, 0.003));
+            ['D2', 'D3'].forEach(n => pad(NOTE(n), 2.0, 'triangle', 0.08, end, 0.04));
+            pad(NOTE('F#5'), 2.0, 'sine', 0.04, end, 0.1, 0.005);
+            tone(55, 1.2, 'sine', 0.3, -15, end); crash(end, 0.1, 2.0);
         } },
         // 8-bit level-up: fast arpeggios, coins and a power-up sweep
         chip: { len: 2.5, vol: 1.5, play: d => {
