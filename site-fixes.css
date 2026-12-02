@@ -59,3 +59,18 @@
 }
 #elim-menu .mode-pick { flex-direction: row; gap: 6px; padding: 7px 4px; font-size: 0.72rem; letter-spacing: 1px; }
 #elim-menu .theme-pick { padding-top: 6px; padding-bottom: 6px; }
+
+/* Home page "About the game" section, below the first screen */
+#home-screen.active { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+#home-about { position: absolute; top: 100vh; left: 0; width: 100%; z-index: 6; background: #020617; border-top: 1px solid rgba(56, 189, 248, 0.25); color: #e2e8f0; font-family: 'Rajdhani', system-ui, sans-serif; font-size: 18px; line-height: 1.6; }
+#home-about .ha-inner { max-width: 820px; margin: 0 auto; padding: 40px 22px 48px; }
+#home-about h2 { font-family: 'Orbitron', sans-serif; font-size: clamp(1.3rem, 3.4vw, 1.8rem); line-height: 1.25; margin: 0 0 14px; color: #fff; }
+#home-about h3 { font-family: 'Orbitron', sans-serif; font-size: 1.05rem; margin: 30px 0 8px; color: #bae6fd; }
+#home-about p, #home-about li { color: #cbd5e1; }
+#home-about ul { padding-left: 1.3em; }
+#home-about li { margin: 6px 0; }
+#home-about a { color: #38bdf8; }
+#home-about .ha-cta { text-align: center; margin-top: 34px; }
+#home-about .ha-top { font-family: 'Orbitron', sans-serif; font-weight: 700; text-decoration: none; }
+#home-about .ha-foot { text-align: center; color: #64748b; font-size: 0.9rem; margin-top: 18px; }
+@media (max-width: 600px) { #home-about { font-size: 16.5px; } #home-about .ha-inner { padding: 28px 16px 36px; } }

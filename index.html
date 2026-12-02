@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="google-site-verification" content="Hjv-Fe8_wlvnXimlTuRdsr9xguvmlAqeLE5PKUukiNk" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>GEO-SPACERACE | USA State Trivia</title>
+    <title>GEO-SPACERACE | Free Geography Map Trivia Game</title>
     <meta name="description" content="GEO-SPACERACE is a free map trivia game: a 60-second Daily Challenge, USA, Europe and world geography missions, and a Practice Mode for states, countries and capitals. Answer on a real map and race your rocket to the Moon.">
 
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="style-global-elimination.css?v=20">
     <link rel="stylesheet" href="style-practice.css?v=5">
     <link rel="stylesheet" href="style-other-modes.css?v=4">
-    <link rel="stylesheet" href="site-fixes.css?v=2">
+    <link rel="stylesheet" href="site-fixes.css?v=3">
     <!-- keeps only one home menu visible even if a stylesheet is slow or missing -->
     <style>.home-menu.hidden { display: none !important; }</style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -757,6 +757,7 @@
 
         </div>
             <nav class="home-site-links" aria-label="Site pages">
+                <a href="#home-about">About the Game ↓</a>
                 <a href="how-to-play.html">How to Play</a>
                 <a href="guides.html">Geography Guides</a>
                 <a href="about.html">About</a>
@@ -766,6 +767,45 @@
             </nav>
 
     </div>
+
+    <!-- ABOUT THE GAME: readable content below the first screen -->
+    <section id="home-about" aria-labelledby="home-about-title">
+        <div class="ha-inner">
+            <h2 id="home-about-title">A free geography game played on a real map</h2>
+            <p>GEO-SPACERACE turns map trivia into a race to the Moon. Instead of picking from multiple-choice answers, you find the answers yourself: click states and countries on a real, zoomable map, or type answers as fast as you can in Space Race. Every correct answer moves your rocket higher. It is free, runs in any modern web browser, and needs no download or account to start playing.</p>
+
+            <h3>Ways to play</h3>
+            <ul>
+                <li><b>Daily Challenge.</b> A 60-second mission that is the same for every player each day. Find every state or country that fits the clue, and lose five seconds for each wrong click. Wednesdays bring harder questions, and Global Fridays move the challenge to the world map. Your streak, best score and perfect days are saved on your device.</li>
+                <li><b>Space Race.</b> Type the answers to quick questions about capitals, landmarks, history, science and more, and race other rockets to the Moon. Play a Quick Match against real players, create a private room for friends or a classroom, earn cash for each race and spend it on new rockets in the Shop.</li>
+                <li><b>Elimination.</b> Longer missions for the USA, Europe or the whole world. Every correct answer removes a place from the map until none are left. Flip the Sports switch for sports-themed missions about leagues, teams and famous venues.</li>
+                <li><b>Practice Mode.</b> Learn a map one place at a time: find every U.S. state, European country or world country, or match each capital to its state or country, with no names shown on the map.</li>
+                <li><b>Other game modes.</b> Themed geography and sports missions that go beyond plain maps.</li>
+            </ul>
+            <p>The <a href="how-to-play.html">How to Play</a> page explains the scoring, lives and rules for every mode in detail.</p>
+
+            <h3>Learn the map, not just a list</h3>
+            <p>Our free <a href="guides.html">geography guides</a> are written to help you play better and actually remember what you learn. Start with any of these:</p>
+            <ul class="ha-guides">
+                <li><a href="us-regions.html">The 50 states by region</a>: the Census regions and divisions, plus informal groups like New England and the Gulf Coast.</li>
+                <li><a href="state-capitals.html">All 50 state capitals</a>: every capital, the ones people miss most, and memory tricks.</li>
+                <li><a href="us-geography-facts.html">U.S. geography facts and records</a>: borders, neighbors, lakes, rivers, highs and lows.</li>
+                <li><a href="state-nicknames.html">State nicknames</a>: every state's nickname and where it comes from.</li>
+                <li><a href="europe-guide.html">Europe: countries and capitals</a>: the whole continent, microstates included.</li>
+                <li><a href="world-capitals.html">World capitals that trip people up</a>: capitals that are not the biggest city and countries with more than one capital.</li>
+                <li><a href="geography-tips.html">How to get better at geography trivia</a>: anchors, learning by region and short daily practice.</li>
+            </ul>
+
+            <h3>Questions you can trust</h3>
+            <p>Every question in GEO-SPACERACE is written by hand. Many name their source, such as the National Park Service, a sports league or a government agency, so you can check the answer yourself, and facts that change over time include the year they are based on. If you think an answer is wrong, use the <b>Report Dispute</b> button in the game or <a href="contact.html">contact us</a>, and we will review it. New daily missions and questions are added regularly.</p>
+
+            <h3>Great for classrooms</h3>
+            <p>Because it runs in a browser and a Daily Challenge takes just a minute, GEO-SPACERACE works well as a warm-up for geography or social studies lessons. Teachers can open a private Space Race room and share the room code so the whole class can race each other.</p>
+
+            <p class="ha-cta"><a href="#home-screen" class="ha-top">🚀 Back to the launch pad ↑</a></p>
+            <p class="ha-foot"><a href="about.html">About</a> · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a> · © 2026 GEO-SPACERACE</p>
+        </div>
+    </section>
 
 
 </div>
@@ -1412,5 +1452,27 @@ window.setupModalAnswerReveal = function(questionText, correctAnswerString) {
 
 </script>
 
+
+<script>
+(function () {
+    var home = document.getElementById('home-screen');
+    var about = document.getElementById('home-about');
+    var card = home && home.querySelector('.home-card');
+    if (!home || !about || !card) return;
+    function place() {
+        var bottom = card.offsetTop + card.offsetHeight + 24;
+        about.style.top = Math.max(home.clientHeight, bottom) + 'px';
+    }
+    place();
+    window.addEventListener('resize', place);
+    if (window.ResizeObserver) new ResizeObserver(place).observe(card);
+    document.querySelectorAll('a[href="#home-about"], a[href="#home-screen"]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            e.preventDefault();
+            home.scrollTo({ top: a.getAttribute('href') === '#home-about' ? about.offsetTop : 0, behavior: 'smooth' });
+        });
+    });
+})();
+</script>
 </body>
 </html>
