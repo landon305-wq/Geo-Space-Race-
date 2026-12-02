@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KSSL Season 4 Stats</title>
+<meta name="description" content="Live stats for the KSSL Mario Super Sluggers league: standings, schedule, box scores, and batting, pitching and fielding leaders.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚾</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f5,#0d1117);--panel:light-dark(#fff,#161b22);--ink:light-dark(#111827,#e6edf3);--mute:light-dark(#5b6472,#9aa4b2);--line:light-dark(#d8dde5,#2d333b);--board:#0b1530;--red:#e52521;--gold:#ffd166}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+header{background:var(--board);color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:22px 0 14px}
+h1{font:800 clamp(32px,5vw,52px)/1 "Barlow Condensed",sans-serif;margin:0}
+h1 small{display:block;font:600 16px Inter,sans-serif;color:#9fb3d9;margin-top:6px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:700;text-decoration:none;border:1px solid #2b3d6b;color:#fff}
+.btn.main{background:var(--red);border-color:var(--red)}
+nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:0}
+nav button{flex:none;font:700 18px "Barlow Condensed",sans-serif;letter-spacing:.02em;background:none;border:0;color:#9fb3d9;padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;min-height:44px}
+nav button[aria-selected=true]{color:#fff;border-color:var(--gold)}
+main{padding:20px 0 60px}
+h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--mute);font-weight:600;text-align:right;padding:7px 8px;border-bottom:2px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th[aria-sort]{color:var(--ink)}
+tr.mine td{background:light-dark(#fff4f4,#2a1416)}
+.muted{color:var(--mute);font-size:13px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;padding:12px 14px;margin-bottom:16px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+select,input{font:inherit;font-size:16px;height:42px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);max-width:100%}
+.week{margin-bottom:16px}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.game{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.game .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.game .t b{font:800 20px "Barlow Condensed",sans-serif}
+.game .w{color:var(--ink)}.game .lo{color:var(--mute)}
+.game button{margin-top:8px;font:inherit;font-size:14px;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.team h3{font:800 24px "Barlow Condensed",sans-serif;margin:0}
+.tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--bg);color:var(--mute);margin-left:6px}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(980px,94vw);width:100%;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dh{background:var(--board);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.dh button{min-height:40px;min-width:40px;border-radius:8px;border:1px solid #2b3d6b;background:none;color:#fff;font-size:18px;cursor:pointer}
+.db{padding:16px;display:grid;gap:16px}
+.ls td,.ls th{text-align:center}.ls td:first-child,.ls th:first-child{text-align:left}
+.ls .r{color:var(--red);font-weight:800}
+footer{color:var(--mute);font-size:13px;padding:20px 0 40px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>KSSL Season 4 Stats<small>Mario Super Sluggers · every game reviewed play by play</small></h1>
+      <div class="btns">
+        <a class="btn main" href="https://claude.ai/artifact/LEmiJFDgwEztBnf4popNwo" target="_blank" rel="noopener">⬆ Upload a game</a>
+        <a class="btn" href="https://kssl.randy-b.com/" target="_blank" rel="noopener">League hub</a>
+      </div>
+    </div>
+    <nav role="tablist" id="nav">
+      <button role="tab" data-v="standings" aria-selected="true">Standings</button>
+      <button role="tab" data-v="schedule">Schedule</button>
+      <button role="tab" data-v="batting">Batting</button>
+      <button role="tab" data-v="pitching">Pitching</button>
+      <button role="tab" data-v="fielding">Fielding</button>
+      <button role="tab" data-v="teams">Teams</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="note" id="note" hidden></div>
+  <div id="view"><p class="muted">Loading league data…</p></div>
+</main>
+<footer class="wrap" id="foot"></footer>
+<dialog id="box"><div class="dh"><h2 id="boxTitle" style="margin:0"></h2><button id="boxClose" aria-label="Close">✕</button></div><div class="db" id="boxBody"></div></dialog>
+
+<script src="stats.js?v=1"></script>
+<script>
+{
+const SHEET = '1tJvRc-p20Pv9I-n5BDxyaeKBmYZR_iqJLs-0D4bZiUU';
+const S = window.KSSLStats;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f3 = v => (v >= 1 ? v.toFixed(3) : v.toFixed(3).replace(/^0/, ''));
+const f2 = v => v.toFixed(2), f1 = v => v.toFixed(1);
+let L = { teams: [], rosters: [], schedule: [], games: [], live: false };
+let view = (location.hash || '#standings').slice(1), sortBy = {}, teamFilter = '', minPA = 0;
+
+/* ---------- data ---------- */
+function csv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; } else if (c !== '\r') cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+const sheet = (name, range) => fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(name)}&range=${range}&t=${Date.now()}`, { cache: 'no-store' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(csv);
+
+async function load() {
+  const [setup, pool, sched, games] = await Promise.allSettled([
+    sheet('Setup', 'B10:F17'), sheet('Character Pool', 'B4:M98'), sheet('Schedule', 'A13:E84'),
+    fetch('games.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json())]);
+  if (setup.status === 'fulfilled' && pool.status === 'fulfilled') {
+    L.teams = setup.value.filter(r => r[0]).map(r => ({ name: r[0], conf: r[2] }));
+    L.rosters = pool.value.filter(r => r[11] === 'Rostered' && r[10]).map(r => ({ team: r[10], player: r[6] || r[0], type: r[1], pick: +r[9] || 99 }))
+      .sort((a, b) => a.pick - b.pick);
+    L.live = true;
+  }
+  if (sched.status === 'fulfilled') {
+    let week = 0, kind = '', label = '';
+    L.schedule = [];
+    sched.value.forEach(r => {
+      const m = /^Week\s+(\d+)/i.exec(r[0] || '');
+      if (m) { week = +m[1]; label = r[0]; return; }
+      if (/conference/i.test(r[0] || '')) kind = /cross/i.test(r[0]) ? 'Cross-conference' : 'Conference';
+      if (r[1] && r[3] && r[1] !== 'AWAY') L.schedule.push({ week, kind, away: r[1], home: r[3], result: r[2], pog: r[4] });
+      else if (r[0] && !m && !r[1]) L.schedule.push({ week, divider: r[0] });
+    });
+  }
+  L.games = games.status === 'fulfilled' && Array.isArray(games.value) ? games.value : [];
+  if (!L.live) { $('note').hidden = false; $('note').textContent = 'The league sheet could not be reached just now, so rosters and the schedule may be missing. Stats from reviewed games still show below.'; }
+  $('foot').textContent = `Rosters and schedule update live from the KSSL league sheet. ${L.games.length} game${L.games.length === 1 ? '' : 's'} reviewed so far. Not affiliated with Nintendo.`;
+  render();
+}
+
+/* ---------- views ---------- */
+function table(rows, cols, key, opts = {}) {
+  const s = sortBy[key] || { k: opts.sort, d: -1 };
+  const sorted = [...rows].sort((a, b) => {
+    const x = a[s.k], y = b[s.k];
+    return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * s.d;
+  });
+  return `<div class="scroll"><table data-key="${key}"><thead><tr>${cols.map(c => `<th class="${c.l ? 'l' : ''}" data-k="${c.k}"${s.k === c.k ? ` aria-sort="${s.d < 0 ? 'descending' : 'ascending'}"` : ''} title="${esc(c.title || '')}">${esc(c.h)}${s.k === c.k ? (s.d < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}</tr></thead><tbody>${
+    sorted.map(r => `<tr>${cols.map(c => `<td class="${c.l ? 'l' : ''}">${esc(c.f ? c.f(r[c.k], r) : r[c.k])}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="l muted">No stats yet.</td></tr>`}</tbody></table></div>`;
+}
+function emptyNote() {
+  return L.games.length ? '' : `<div class="note">No games have been reviewed yet. Stats fill in automatically after each game is uploaded and reviewed. ${L.schedule.find(g => g.week === 1) ? 'Week 1 is the first set of games.' : ''}</div>`;
+}
+const stats = () => S.compute(L.games, L.rosters);
+function filters(withPA) {
+  return `<div class="ctl"><label>Team<select id="fTeam"><option value="">All teams</option>${L.teams.map(t => `<option${t.name === teamFilter ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>${
+    withPA ? `<label>Minimum plate appearances<input type="number" id="fPA" min="0" value="${minPA}" style="width:120px"></label>` : ''}</div>`;
+}
+const byTeam = rows => teamFilter ? rows.filter(r => r.team === teamFilter) : rows;
+
+const V = {
+  standings() {
+    const st = S.standings(L.games, L.teams);
+    const confs = [...new Set(L.teams.map(t => t.conf))].filter(Boolean);
+    const cols = [{ h: 'Team', k: 'team', l: 1 }, { h: 'W', k: 'W' }, { h: 'L', k: 'L' }, { h: 'PCT', k: 'PCT', f: f3 }, { h: 'Conf', k: 'conf2' },
+      { h: 'RF', k: 'RF' }, { h: 'RA', k: 'RA' }, { h: 'RD', k: 'RD', f: v => (v > 0 ? '+' + v : v) }, { h: 'Streak', k: 'streak' }];
+    st.forEach(r => { r.conf2 = `${r.cW}-${r.cL}`; });
+    return emptyNote() + `<div class="grid2">${(confs.length ? confs : ['']).map(c => `<div class="card"><h2>${esc(c || 'League')}</h2>${table(st.filter(r => !c || r.conf === c), cols, 'st' + c, { sort: 'PCT' })}</div>`).join('')}</div>`;
+  },
+  schedule() {
+    const weeks = [...new Set(L.schedule.filter(g => g.week).map(g => g.week))];
+    if (!weeks.length) return '<p class="muted">The schedule could not be loaded.</p>';
+    const find = g => L.games.find(x => x.away === g.away && x.home === g.home && String(x.week) === String(g.week));
+    return weeks.map(w => {
+      const gs = L.schedule.filter(g => g.week === w && g.away);
+      return `<section class="week"><h2>Week ${w} <span class="tag">${esc(gs[0] ? gs[0].kind : '')}</span></h2><div class="games">${gs.map(g => {
+        const x = find(g); const ls = x ? S.lineScore(x) : null;
+        const line = (t) => `<div class="t ${ls && ls.winner === t ? 'w' : ls && ls.loser === t ? 'lo' : ''}"><span>${esc(t)}</span><b>${ls ? ls.runs[t] : ''}</b></div>`;
+        return `<div class="game">${line(g.away)}${line(g.home)}<div class="muted">${x ? (x.final ? 'Final' : 'In progress') : 'Not played yet'}${g.pog ? ' · Player of the game: ' + esc(g.pog) : ''}</div>${x ? `<button data-box="${esc(x.id)}">Box score</button>` : ''}</div>`;
+      }).join('')}</div></section>`;
+    }).join('');
+  },
+  batting() {
+    const rows = byTeam(stats().batting).filter(r => r.PA >= minPA);
+    return emptyNote() + filters(true) + `<div class="card">${table(rows, [{ h: 'Player', k: 'player', l: 1 }, { h: 'Team', k: 'team', l: 1 }, { h: 'G', k: 'G' }, { h: 'PA', k: 'PA' }, { h: 'AB', k: 'AB' },
+      { h: 'R', k: 'R' }, { h: 'H', k: 'H' }, { h: '2B', k: '2B' }, { h: '3B', k: '3B' }, { h: 'HR', k: 'HR' }, { h: 'RBI', k: 'RBI' }, { h: 'BB', k: 'BB' }, { h: 'K', k: 'K' },
+      { h: 'SB', k: 'SB' }, { h: 'CS', k: 'CS' }, { h: 'AVG', k: 'AVG', f: f3 }, { h: 'OBP', k: 'OBP', f: f3 }, { h: 'SLG', k: 'SLG', f: f3 }, { h: 'OPS', k: 'OPS', f: f3 },
+      { h: 'Star', k: 'star', title: 'Star swings used' }], 'bat', { sort: 'OPS' })}</div>`;
+  },
+  pitching() {
+    const rows = byTeam(stats().pitching).filter(r => r.outs > 0 || !L.games.length);
+    return emptyNote() + filters(false) + `<div class="card">${table(rows, [{ h: 'Player', k: 'player', l: 1 }, { h: 'Team', k: 'team', l: 1 }, { h: 'G', k: 'G' }, { h: 'GS', k: 'GS' }, { h: 'W', k: 'W' },
+      { h: 'L', k: 'L' }, { h: 'SV', k: 'SV' }, { h: 'IP', k: 'outs', f: (v, r) => r.IP }, { h: 'H', k: 'H' }, { h: 'R', k: 'R' }, { h: 'ER', k: 'ER' }, { h: 'HR', k: 'HR' },
+      { h: 'BB', k: 'BB' }, { h: 'K', k: 'K' }, { h: 'ERA', k: 'ERA', f: f2 }, { h: 'WHIP', k: 'WHIP', f: f2 }, { h: 'K/9', k: 'K9', f: f1 }, { h: 'Opp AVG', k: 'oppAVG', f: f3 },
+      { h: 'Star', k: 'star', title: 'Star pitches used' }], 'pit', { sort: 'outs' })}</div>`;
+  },
+  fielding() {
+    const rows = byTeam(stats().fielding);
+    return emptyNote() + filters(false) + `<div class="card">${table(rows, [{ h: 'Player', k: 'player', l: 1 }, { h: 'Team', k: 'team', l: 1 }, { h: 'G', k: 'G' }, { h: 'PO', k: 'PO' }, { h: 'A', k: 'A' },
+      { h: 'E', k: 'E' }, { h: 'DP', k: 'DP' }, { h: 'Nice plays', k: 'NP' }, { h: 'Chances', k: 'TC' }, { h: 'FLD%', k: 'FPCT', f: f3 }], 'fld', { sort: 'TC' })}</div>`;
+  },
+  teams() {
+    const st = stats(), bat = Object.fromEntries(st.batting.map(b => [b.player, b])), pit = Object.fromEntries(st.pitching.map(p => [p.player, p]));
+    const rec = Object.fromEntries(S.standings(L.games, L.teams).map(t => [t.team, t]));
+    return `<div class="grid2">${L.teams.map(t => {
+      const r = rec[t.name] || { W: 0, L: 0 };
+      const ros = L.rosters.filter(p => p.team === t.name);
+      return `<div class="card team"><h3>${esc(t.name)} <span class="tag">${esc(t.conf)}</span> <span class="tag">${r.W}-${r.L}</span></h3><div class="scroll"><table><thead><tr><th class="l">Player</th><th>AVG</th><th>HR</th><th>RBI</th><th>ERA</th></tr></thead><tbody>${
+        ros.map(p => { const b = bat[p.player] || {}, q = pit[p.player] || {}; return `<tr><td class="l">${esc(p.player)}${p.type === 'Captain' ? '<span class="tag">C</span>' : p.type === 'Mii' ? '<span class="tag">Mii</span>' : ''}</td><td>${b.AB ? f3(b.AVG) : '–'}</td><td>${b.HR || 0}</td><td>${b.RBI || 0}</td><td>${q.outs ? f2(q.ERA) : '–'}</td></tr>`; }).join('')
+      }</tbody></table></div></div>`;
+    }).join('')}</div>`;
+  }
+};
+function render() {
+  if (!V[view]) view = 'standings';
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view));
+  $('view').innerHTML = V[view]();
+}
+
+/* ---------- box score ---------- */
+function boxScore(g) {
+  const ls = S.lineScore(g), inns = Math.max(9, ls.innings);
+  const line = `<div class="scroll"><table class="ls"><thead><tr><th>Team</th>${Array.from({ length: inns }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>R</th><th>H</th><th>E</th></tr></thead><tbody>${
+    [[g.away, 'Top'], [g.home, 'Bot']].map(([t, h]) => `<tr><td>${esc(t)}</td>${Array.from({ length: inns }, (_, i) => `<td>${ls.byInning[`${i + 1}-${h}`] ?? (i < ls.innings ? 0 : '')}</td>`).join('')}<td class="r">${ls.runs[t]}</td><td>${ls.hits[t]}</td><td>${ls.errs[t]}</td></tr>`).join('')}</tbody></table></div>`;
+  const st = S.compute([g]);
+  const side = t => {
+    const bats = st.batting.filter(b => b.team === t && b.PA);
+    const pits = st.pitching.filter(p => p.team === t && (p.outs || p.BF));
+    return `<div class="card"><h2>${esc(t)}</h2><div class="scroll"><table><thead><tr><th class="l">Batter</th><th>AB</th><th>R</th><th>H</th><th>RBI</th><th>BB</th><th>K</th><th>HR</th></tr></thead><tbody>${
+      bats.map(b => `<tr><td class="l">${esc(b.player)}</td><td>${b.AB}</td><td>${b.R}</td><td>${b.H}</td><td>${b.RBI}</td><td>${b.BB}</td><td>${b.K}</td><td>${b.HR}</td></tr>`).join('')}</tbody></table></div>
+      <div class="scroll" style="margin-top:10px"><table><thead><tr><th class="l">Pitcher</th><th>IP</th><th>H</th><th>R</th><th>ER</th><th>BB</th><th>K</th></tr></thead><tbody>${
+      pits.map(p => `<tr><td class="l">${esc(p.player)}${g.wp === p.player ? ' (W)' : g.lp === p.player ? ' (L)' : g.sv === p.player ? ' (S)' : ''}</td><td>${p.IP}</td><td>${p.H}</td><td>${p.R}</td><td>${p.ER}</td><td>${p.BB}</td><td>${p.K}</td></tr>`).join('')}</tbody></table></div></div>`;
+  };
+  $('boxTitle').textContent = `Week ${g.week}: ${g.away} at ${g.home}`;
+  $('boxBody').innerHTML = line + `<div class="grid2">${side(g.away)}${side(g.home)}</div>` + (g.notes ? `<p class="muted">${esc(g.notes)}</p>` : '');
+  $('box').showModal();
+}
+
+/* ---------- events ---------- */
+$('nav').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; view = b.dataset.v; history.replaceState(null, '', '#' + view); render(); });
+window.addEventListener('hashchange', () => { view = location.hash.slice(1); render(); });
+$('view').addEventListener('click', e => {
+  const th = e.target.closest('th[data-k]');
+  if (th) { const key = th.closest('table').dataset.key, k = th.dataset.k, cur = sortBy[key]; sortBy[key] = { k, d: cur && cur.k === k ? -cur.d : -1 }; render(); return; }
+  const bx = e.target.closest('[data-box]'); if (bx) { const g = L.games.find(x => x.id === bx.dataset.box); if (g) boxScore(g); }
+});
+$('view').addEventListener('change', e => {
+  if (e.target.id === 'fTeam') { teamFilter = e.target.value; render(); }
+  if (e.target.id === 'fPA') { minPA = +e.target.value || 0; render(); }
+});
+$('boxClose').addEventListener('click', () => $('box').close());
+$('box').addEventListener('click', e => { if (e.target === $('box')) $('box').close(); });
+load();
+setInterval(load, 5 * 60 * 1000);
+}
+</script>
+</body>
+</html>
