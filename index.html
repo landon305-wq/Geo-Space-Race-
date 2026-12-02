@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="style-global-elimination.css?v=20">
     <link rel="stylesheet" href="style-practice.css?v=5">
     <link rel="stylesheet" href="style-other-modes.css?v=4">
-    <link rel="stylesheet" href="site-fixes.css?v=3">
+    <link rel="stylesheet" href="site-fixes.css?v=4">
     <!-- keeps only one home menu visible even if a stylesheet is slow or missing -->
     <style>.home-menu.hidden { display: none !important; }</style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -771,6 +771,10 @@
     <!-- ABOUT THE GAME: readable content below the first screen -->
     <section id="home-about" aria-labelledby="home-about-title">
         <div class="ha-inner">
+            <div class="home-ad" aria-label="Advertisement"><span class="home-ad-label">Advertisement</span>
+                <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5097600965533779" data-ad-slot="8948806671" data-ad-format="auto" data-full-width-responsive="true"></ins>
+                <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+            </div>
             <h2 id="home-about-title">A free geography game played on a real map</h2>
             <p>GEO-SPACERACE turns map trivia into a race to the Moon. Instead of picking from multiple-choice answers, you find the answers yourself: click states and countries on a real, zoomable map, or type answers as fast as you can in Space Race. Every correct answer moves your rocket higher. It is free, runs in any modern web browser, and needs no download or account to start playing.</p>
 
@@ -1460,7 +1464,7 @@ window.setupModalAnswerReveal = function(questionText, correctAnswerString) {
     var card = home && home.querySelector('.home-card');
     if (!home || !about || !card) return;
     function place() {
-        var bottom = card.offsetTop + card.offsetHeight + 24;
+        var bottom = card.offsetTop + card.offsetHeight + 150; // keep the ad well away from the game buttons
         about.style.top = Math.max(home.clientHeight, bottom) + 'px';
     }
     place();
@@ -1474,5 +1478,6 @@ window.setupModalAnswerReveal = function(questionText, correctAnswerString) {
     });
 })();
 </script>
+<script src="game-ads.js?v=1"></script>
 </body>
 </html>

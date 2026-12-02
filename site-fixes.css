@@ -74,3 +74,6 @@
 #home-about .ha-top { font-family: 'Orbitron', sans-serif; font-weight: 700; text-decoration: none; }
 #home-about .ha-foot { text-align: center; color: #64748b; font-size: 0.9rem; margin-top: 18px; }
 @media (max-width: 600px) { #home-about { font-size: 16.5px; } #home-about .ha-inner { padding: 28px 16px 36px; } }
+/* Home page ad: first thing below the menu, clearly labelled, away from game buttons */
+#home-about .home-ad { margin: 0 auto 34px; padding: 10px; min-height: 120px; border: 1px dashed rgba(56, 189, 248, 0.3); border-radius: 12px; max-width: 100%; overflow: hidden; }
+#home-about .home-ad-label { display: block; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
