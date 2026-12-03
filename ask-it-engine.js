@@ -15,7 +15,7 @@ window.AskEngine = (function () {
         'live lives living people person thing things got get gets go goes part named called call calls famous famously big biggest large largest ' +
         'know known think city cities capital capitals see visit visited').split(' '));
     // "capital", "city" and "biggest" are kept as RELATION words below so we can tell what kind of fact a word is about
-    const BORDER_WORDS = /\b(border|borders|bordering|bordered|neighbou?rs?|neighbou?ring|next to|touch|touches|touching|adjacent|beside|shares? a border|surrounds?|surrounded)\b/;
+    const BORDER_WORDS = /\b(bo[ua]?rd[ea]?rs?|bo[ua]?rd[ea]?ring|bordered|neighbou?rs?|neighbou?ring|nabors?|next to|touch|touches|touching|adjacent|beside|shares? a border|surrounds?|surrounded)\b/;
     const norm = s => A.norm(String(s || '').replace(/<[^>]+>/g, ' ').replace(/\([^)]*\.(com|org|gov|net)[^)]*\)/gi, ' '));
     const toks = s => norm(s).split(' ').filter(Boolean);
     const content = s => toks(s).filter(t => !STOP.has(t) && !/^\d{1,3}$/.test(t)).map(t => t.length > 4 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t);
@@ -29,17 +29,19 @@ window.AskEngine = (function () {
             if (rowMin > max) return max + 1; p2 = p; p = c; }
         return p[b.length];
     }
-    const tol = n => n <= 3 ? 0 : n <= 5 ? 1 : n <= 9 ? 2 : 3;
-    const tokEq = (q, f) => q === f || (f.length >= 4 && q.length >= 3 && dist(q, f, tol(f.length)) <= tol(f.length)) || (f.length >= 6 && q.length >= 5 && f.startsWith(q));
+    const tol = n => n <= 4 ? 0 : n <= 7 ? 1 : n <= 11 ? 2 : 3;
+    const tokEq = (q, f) => q === f || (f.length >= 5 && q.length >= 4 && q[0] === f[0] && dist(q, f, tol(f.length)) <= tol(f.length)) || (f.length >= 7 && q.length >= 5 && f.startsWith(q));
 
     // ---------- build the fact list ----------
     // fact = { key: tokens that must appear, ctx: optional extra tokens, rel: 'border'|null, ans: Set, map: 'us'|'world', cat, label, ask }
     const facts = [];
+    const GENERIC = new Set('border coast coastline ocean sea river lake mountain island north south east west largest smallest population area flag color colour language official word letter start end number half most more less only also'.split(' '));
+    let LVL = 2, SRC = '';
     const add = (map, keyText, ans, cat, label, ask, rel, ctxText) => {
-        const key = content(keyText); if (!key.length) return;
+        const key = content(keyText); if (!key.length || key.every(k => GENERIC.has(k))) return;
         const list = (Array.isArray(ans) ? ans : [ans]).filter(Boolean);
         if (!list.length) return;
-        facts.push({ map, key, ctx: ctxText ? content(ctxText).filter(t => !key.includes(t)) : [], rel: rel || null, ans: new Set(list), cat, label: label || keyText.replace(/<[^>]+>/g, ''), ask });
+        facts.push({ map, key, ctx: ctxText ? content(ctxText).filter(t => !key.includes(t)) : [], rel: rel || null, ans: new Set(list), cat, label: label || keyText.replace(/<[^>]+>/g, ''), ask, lvl: LVL, src: SRC });
     };
     const bold = s => { const m = String(s).match(/<b>(.*?)<\/b>/i); return m ? m[1] : null; };
     const CAT = { usNick: ['us', '🏷️ nickname', k => `Which state is nicknamed ${k}?`], usCity: ['us', '🏙️ city', k => `Which state is ${k} in?`], usLandmark: ['us', '🗽 landmark', k => `Which state is home to ${k}?`],
@@ -49,18 +51,26 @@ window.AskEngine = (function () {
         usCompany: ['us', '🏭 company', k => `Which state is ${k} based in?`], usPeople: ['us', '⭐ famous person', k => `In which state was ${k} born?`] };
     const SENT = { wWW2: ['world', '🎖️ history'], usWW2: ['us', '🎖️ history'], wEasy: ['world', '💡 fact'], usEasy: ['us', '💡 fact'], wHist: ['world', '📜 history'], wLit: ['world', '📚 books'], usHist: ['us', '📜 history'], usLit: ['us', '📚 books'], wOly: ['world', '🏅 Olympics'] };
     Object.entries(F.clues).forEach(([type, list]) => {
-        if (CAT[type]) { const [map, cat, ask] = CAT[type]; list.forEach(([k, a]) => add(map, k, a, cat, k.replace(/^the /i, ''), ask(k))); }
-        else if (SENT[type]) { const [map, cat] = SENT[type]; list.forEach(([q, a]) => { const b = bold(q); add(map, b || q, a, cat, (b || q).replace(/<[^>]+>/g, ''), q.replace(/<[^>]+>/g, ''), null, q); }); }
+        if (CAT[type]) { const [map, cat, ask] = CAT[type]; SRC = 'clue'; list.forEach(([k, a, l]) => { LVL = l || 2; add(map, k, a, cat, k.replace(/^the /i, ''), ask(k)); }); }
+        else if (SENT[type]) { const [map, cat] = SENT[type]; SRC = 'sent'; list.forEach(([q, a, l]) => { LVL = l || 2; const b = bold(q); add(map, b || q, a, cat, (b || q).replace(/<[^>]+>/g, ''), q.replace(/<[^>]+>/g, ''), null, q); }); }
     });
-    F.multi.forEach(m => { const b = bold(m.ask); if (!b) return; const border = /border/i.test(m.ask); const ask = m.ask.replace(/<[^>]+>/g, '').replace(/^Name (a|an|one of the) /i, 'a ').replace(/ [💶💵🏝️🏅🌊⛰️🗻🏔️🌋🦅]+$/u, '');
+    F.multi.forEach(m => { const b = bold(m.ask); if (!b) return; SRC = 'multi'; LVL = m.lvl || 2; const border = /border/i.test(m.ask); const ask = m.ask.replace(/<[^>]+>/g, '').replace(/^Name (a|an|one of the) /i, 'a ').replace(/ [💶💵🏝️🏅🌊⛰️🗻🏔️🌋🦅]+$/u, '');
         add(m.map, b, m.all, border ? '🧭 neighbor' : '🌐 group', ask, null, border ? 'border' : null, border ? null : m.ask); });
+    SRC = 'capital'; LVL = 1;
     Object.entries(A.US_CAPITALS).forEach(([st, cap]) => add('us', cap, st, '🏛️ capital', `capital: ${cap}`, `Which state's capital is ${cap}?`));
     Object.entries(A.WORLD_CAPITALS).forEach(([c, cap]) => cap.split(' / ').forEach(cp => add('world', cp, c, '🏛️ capital', `capital: ${cp}`, `Which country's capital is ${cp}?`)));
+    SRC = 'biggest'; LVL = 1;
     Object.entries(X.usBig || {}).forEach(([st, city]) => add('us', city, st, '🏙️ biggest city', `biggest city: ${city}`, `Which state's biggest city is ${city}?`));
     Object.entries(X.wBig || {}).forEach(([c, city]) => add('world', city, c, '🏙️ biggest city', `biggest city: ${city}`, `Which country's biggest city is ${city}?`));
+    SRC = 'city'; LVL = 2;
     (X.cityTop || []).forEach(([map, place, , cities]) => cities.forEach(ct => add(map, ct, place, '🏙️ city', ct, `Which ${map === 'us' ? 'state' : 'country'} is ${ct} in?`)));
-    (X.cityClue || []).forEach(([map, place, q, cities, , tag]) => { const b = bold(q); if (b) add(map, b, place, '🗽 ' + String(tag || 'landmark').toLowerCase(), b, `Which ${map === 'us' ? 'state' : 'country'} is home to ${b}?`); (cities || []).forEach(ct => add(map, ct, place, '🏙️ city', ct, `Which ${map === 'us' ? 'state' : 'country'} is ${ct} in?`)); });
-    (X.elim || []).forEach(([map, q, ans, , cat]) => { const b = bold(q); add(map === 'us' ? 'us' : 'world', b || q, ans, '❓ ' + String(cat || 'trivia').toLowerCase(), (b || q).replace(/<[^>]+>/g, '').replace(/^Name (a|an|one|any) /i, 'a ').replace(/\?$/, ''), q.replace(/<[^>]+>/g, ''), null, b ? q : null); });
+    (X.cityClue || []).forEach(([map, place, q, cities, lv, tag]) => { SRC = 'landmark'; LVL = lv || 2; const b = bold(q); if (b) add(map, b, place, '🗽 ' + String(tag || 'landmark').toLowerCase(), b, `Which ${map === 'us' ? 'state' : 'country'} is home to ${b}?`); (cities || []).forEach(ct => add(map, ct, place, '🏙️ city', ct, `Which ${map === 'us' ? 'state' : 'country'} is ${ct} in?`)); });
+    (X.elim || []).forEach(([map, q, ans, lv, cat]) => { SRC = 'elim'; LVL = lv || 2; const b = bold(q); add(map === 'us' ? 'us' : 'world', b || q, ans, '❓ ' + String(cat || 'trivia').toLowerCase(), (b || q).replace(/<[^>]+>/g, '').replace(/^Name (a|an|one|any) /i, 'a ').replace(/\?$/, ''), q.replace(/<[^>]+>/g, ''), null, b ? q : null); });
+    SRC = 'adj'; LVL = 2;
+    // Washington, D.C. isn't a state, but people ask about its neighbors
+    add('us', 'DC', ['Maryland', 'Virginia'], '🧭 neighbor', 'borders Washington, D.C.', 'Which state borders Washington, D.C.?', 'border');
+    add('us', 'District of Columbia', ['Maryland', 'Virginia'], '🧭 neighbor', 'borders Washington, D.C.', 'Which state borders Washington, D.C.?', 'border');
+    add('us', 'Washington DC', ['Maryland', 'Virginia'], '🧭 neighbor', 'borders Washington, D.C.', 'Which state borders Washington, D.C.?', 'border');
     Object.entries(F.usAdj).forEach(([p, ns]) => ns.length && add('us', p, ns, '🧭 neighbor', `borders ${p}`, `Which state borders ${p}?`, 'border'));
     Object.entries(F.wAdj).forEach(([p, ns]) => ns.length && add('world', p, ns, '🧭 neighbor', `borders ${p}`, `Which country borders ${p}?`, 'border'));
     // how rare each word is across all facts (the rarest word of a key must always be present)
@@ -117,6 +127,79 @@ window.AskEngine = (function () {
         const combo = used.length >= 2 && used.every(f => f.size > 1);
         const pts = combo ? 150 : easy ? 70 : 100;
         return { kind: 'right', used, pts, combo, easy, wrongBits: bad.filter(f => f.size <= 2).slice(0, 2) };
+    }
+    // ---------- UNKRILLION-STYLE GRADING: does the answer fit the prompt, and how rare is the prompt? ----------
+    const NEG = /\b(other than|besides|apart from|aside from|except(?: for)?|excluding|not counting|but not|that isn't|that is not|isn't|not)\s+((?:[a-z.']+\s?){1,4})/g;
+    function excluded(qRaw, pool) {
+        const out = new Set(), n = ' ' + norm(qRaw) + ' ';
+        let m; NEG.lastIndex = 0;
+        while ((m = NEG.exec(n))) { const after = m[2]; pool.forEach(p => { const k = norm(p); if ((' ' + after + ' ').startsWith(' ' + k + ' ') || (' ' + after).startsWith(' ' + k)) out.add(p); }); }
+        return out;
+    }
+    // how obvious a fact is: 10 = everyone says it, 30 = solid, 60 = rare, 85 = deep cut
+    function prior(f) {
+        if (f.src === 'capital' || f.src === 'biggest') return 10;
+        if (f.src === 'clue') return f.lvl <= 1 ? 10 : f.lvl === 2 ? 30 : 60;
+        if (f.src === 'sent') return f.lvl <= 1 ? 30 : f.lvl === 2 ? 60 : 85;
+        if (f.src === 'landmark') return f.lvl <= 1 ? 10 : f.lvl === 2 ? 30 : 60;
+        if (f.src === 'multi') return f.lvl >= 3 ? 60 : 30;
+        if (f.src === 'elim') return f.size >= 8 ? 30 : f.lvl >= 2 ? 60 : 30;
+        if (f.src === 'adj') return 30;
+        if (f.src === 'city') return 30;
+        return 30;
+    }
+    const STEP = [10, 30, 60, 85, 100];
+    const bump = v => STEP[Math.min(STEP.length - 1, STEP.indexOf(v) + 1)];
+    function why(f, T) { return whyRaw(f, T).replace(/\.\.$/, '.'); }
+    function whyRaw(f, T) {
+        const L = f.label.replace(/^(capital|biggest city): /, '');
+        if (f.src === 'capital') return `${L} is the capital of ${T}.`;
+        if (f.src === 'biggest') return `${L} is the biggest city in ${T}.`;
+        if (/city/.test(f.cat)) return `${L} is in ${T}.`;
+        if (/nickname/.test(f.cat)) return `${T} is nicknamed the ${L}.`;
+        if (/landmark/.test(f.cat)) return `${L} is in ${T}.`;
+        if (/food/.test(f.cat)) return `${T} is famous for ${L}.`;
+        if (/sports team/.test(f.cat)) return `The ${L} play in ${T}.`;
+        if (/company/.test(f.cat)) return `${L} comes from ${T}.`;
+        if (/famous person/.test(f.cat)) return `${L} ${f.map === 'us' ? 'was born in' : 'is from'} ${T}.`;
+        if (/animal/.test(f.cat)) return `${T} is home to ${L}.`;
+        if (/soccer/.test(f.cat)) return `${L} is a club from ${T}.`;
+        if (f.rel === 'border') return /^a /.test(L) ? `${T} is ${L}.` : `${T} ${L}.`;
+        if (/^a |^an /.test(L)) return `${T} is ${L}.`;
+        if (f.ask) return `${T} is the answer to “${f.ask.replace(/<[^>]+>/g, '')}”`;
+        return `${T} fits “${L}”.`;
+    }
+    function assess(prompt, target, map) {
+        const qRaw = String(prompt || '').trim();
+        if (content(qRaw).length < 1) return { kind: 'empty' };
+        if (giveaway(qRaw, target)) return { kind: 'giveaway' };
+        const pool = map === 'us' ? STATES.filter(p => p !== 'Puerto Rico' && p !== 'District of Columbia') : COUNTRIES;
+        const ex = excluded(qRaw, pool);
+        if (ex.has(target)) return { kind: 'nofit', why: `You ruled out ${target} yourself!` };
+        const q = content(qRaw), nq = norm(qRaw);
+        const hasBorder = BORDER_WORDS.test(nq) || toks(qRaw).some(t => tokEq(t, 'borders') || tokEq(t, 'border'));
+        let matched = facts.filter(f => f.map === map && (!f.rel || hasBorder) && keyMatches(q, f)
+            && !(f.key.every(k => (placeToks[target] || []).some(p => tokEq(k, p)))) && !(f.key.every(k => [...ex].some(x => (placeToks[x] || []).includes(k)))));
+        const core = f => f.key.filter(t => !/^(bo[ua]?rd|neighbo)/.test(t));
+        matched = matched.filter(f => !matched.some(g => g !== f && core(g).length > core(f).length && core(f).every(k => g.key.includes(k))));
+        const seen = new Set(); matched = matched.filter(f => { const k = f.label.toLowerCase() + '|' + f.ans.has(target); if (seen.has(k)) return false; seen.add(k); return true; });
+        const good = matched.filter(f => f.ans.has(target)), bad = matched.filter(f => !f.ans.has(target));
+        if (!good.length) {
+            const sure = bad.filter(f => f.size <= 4 && !f.ctx.length);
+            if (sure.length) { const fits = [...new Set(sure.flatMap(f => [...f.ans]))].filter(p => pool.includes(p)).slice(0, 4); return { kind: 'nofit', fits, bad: sure.slice(0, 2), why: why(sure[0], fits[0] || '') }; }
+            return { kind: 'unknown', bad };
+        }
+        // the same words can be several facts ("Austin" = a capital AND a city): count the most obvious reading
+        const byKey = {}; good.forEach(f => { const k = f.key.filter(t => !/^(bo[ua]?rd|neighbo)/.test(t)).sort().join(' '), p = prior(f); if (!byKey[k] || p < byKey[k].p) byKey[k] = { f, p }; });
+        const ranked = Object.values(byKey).sort((a, b) => b.p - a.p);
+        let pts = ranked[0].p;
+        const distinct = ranked.filter((r, i, arr) => arr.findIndex(o => o.f.cat === r.f.cat && o.f.label === r.f.label) === i);
+        if (distinct.length >= 2 && distinct[1].p >= 30) pts = bump(pts);
+        // narrowing it down with several clues is a sign of a sharp prompt
+        let cands = new Set(pool); good.forEach(f => { cands = new Set([...cands].filter(a => f.ans.has(a))); }); ex.forEach(x => cands.delete(x));
+        if (cands.size === 1 && good.every(f => f.size > 1) && good.length >= 1 && pts < 60) pts = bump(pts);
+        const sig = ranked.map(r => r.f.cat + ':' + r.f.label).sort().slice(0, 3).join(' + ').toLowerCase();
+        return { kind: 'fits', pts, facts: ranked.map(r => r.f), sig, why: why(ranked[0].f, target), unique: cands.size === 1 };
     }
     // a few example questions for a place (unique facts first, capitals last)
     function examples(target, map, n = 3, seed = 1) {
@@ -200,5 +283,5 @@ window.AskEngine = (function () {
         if (out.kind === 'vague' && !out.others.length) out = { kind: 'right', web: true, page: firstPage[target], query, pts: 90 };
         return (webCache[key] = out);
     }
-    return { judge, webCheck, examples, factCount, facts, STATES, COUNTRIES, norm };
+    return { judge, assess, webCheck, examples, factCount, facts, STATES, COUNTRIES, norm, prior };
 })();
