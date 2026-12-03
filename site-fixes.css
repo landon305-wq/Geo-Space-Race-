@@ -77,3 +77,8 @@
 /* Home page ad: first thing below the menu, clearly labelled, away from game buttons */
 #home-about .home-ad { margin: 0 auto 34px; padding: 10px; min-height: 120px; border: 1px dashed rgba(56, 189, 248, 0.3); border-radius: 12px; max-width: 100%; overflow: hidden; }
 #home-about .home-ad-label { display: block; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
+
+/* REVERSE TRIVIA button on the home screen */
+#home-screen #show-ask-btn { display: block; margin-top: 10px; text-decoration: none; text-align: center; color: #04111f; background: linear-gradient(135deg, #4ade80, #a3e635 45%, #facc15); border: none; box-shadow: 0 0 20px rgba(74, 222, 128, 0.4); }
+#home-screen #show-ask-btn span { display: block; font-family: 'Rajdhani', sans-serif; font-size: 0.8rem; font-weight: 700; letter-spacing: 0; color: rgba(4, 17, 31, 0.78); margin-top: 1px; }
+#home-screen #show-ask-btn .race-new { font-style: normal; font-size: 0.62rem; letter-spacing: 1.5px; vertical-align: middle; background: #04111f; color: #fde047; padding: 2px 6px; border-radius: 6px; margin-left: 4px; }
