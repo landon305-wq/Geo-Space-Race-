@@ -63,16 +63,28 @@
     function feedback(kind, html) { const fb = $('fb'); fb.className = 'fb show ' + kind; fb.innerHTML = html; }
     const chip = (f, ok = true) => `<span class="chip ${ok ? 'ok' : 'no'}">${esc(f.cat)}: ${esc(f.label)}</span>`;
     function exampleList(name, n) { const ex = E.examples(name, MAPOF(mode), n, idx * 7 + 3); return ex.length ? `<ul class="ex">${ex.map(f => `<li>${esc(f.ask)}</li>`).join('')}</ul>` : ''; }
-    function check() {
+    let busy = false;
+    async function check() {
+        if (busy) return;
         if (solved) return next();
         const q = $('qBox').value.trim(), name = deck[idx]; if (!q) { $('qBox').focus(); return; }
-        tries++; const r = E.judge(q, name, MAPOF(mode)); const where = mode === 'us' ? 'state' : 'country';
+        tries++; let r = E.judge(q, name, MAPOF(mode)); const where = mode === 'us' ? 'state' : 'country';
+        // not in the fact bank (or the bank thinks it's about somewhere else): look it up on Wikipedia
+        if ((r.kind === 'unknown' || r.kind === 'elsewhere') && E.webCheck) {
+            busy = true; $('submitBtn').disabled = true; feedback('', '<div class="big">🌐 That clue isn\'t in my fact bank. Checking Wikipedia…</div>');
+            const w = await E.webCheck(q, name, MAPOF(mode)); busy = false; $('submitBtn').disabled = false;
+            if (deck[idx] !== name || solved) return;
+            if (w.kind === 'right') r = { kind: 'right', pts: w.pts, used: [{ cat: '🌐 Wikipedia', label: w.page }], web: true };
+            else if (w.kind === 'vague' && r.kind === 'unknown') r = Object.assign(w, { used: [{ cat: '🌐 Wikipedia', label: w.page }] });
+            else if (w.kind === 'elsewhere' && r.kind === 'unknown') r = w;
+            else if (r.kind === 'unknown') r.webTried = w.kind !== 'offline';
+        }
         if (r.kind === 'right') {
             let pts = r.pts; if (hinted) pts = Math.round(pts / 2);
             solved = true; score += pts; log.push({ name, q, pts });
             (r.combo ? SND.combo : SND.good)();
-            const title = r.combo ? '🕵️ DETECTIVE COMBO!' : r.easy ? '✅ Correct! (capitals are the easy way: try something juicier for 100)' : '✅ NICE QUESTION!';
-            feedback('good', `<div class="big">${title} +${pts}${hinted ? ' (hint used: half points)' : ''}</div>Your question points only to <b>${esc(name)}</b> using:<div class="chips">${r.used.map(f => chip(f)).join('')}</div>`
+            const title = r.web ? '🌐 VERIFIED ON WIKIPEDIA!' : r.combo ? '🕵️ DETECTIVE COMBO!' : r.easy ? '✅ Correct! (capitals are the easy way: try something juicier for 100)' : '✅ NICE QUESTION!';
+            feedback('good', `<div class="big">${title} +${pts}${hinted ? ' (hint used: half points)' : ''}</div>${r.web ? `My fact bank didn't know that one, so I looked it up. The Wikipedia article <b>${esc(r.used[0].label)}</b> points to <b>${esc(name)}</b>.` : `Your question points only to <b>${esc(name)}</b> using:<div class="chips">${r.used.map(f => chip(f)).join('')}</div>`}`
                 + (r.wrongBits && r.wrongBits.length ? `<div class="sub" style="margin-top:6px">Heads up: ${r.wrongBits.map(f => esc(f.label)).join(', ')} is about somewhere else.</div>` : '')
                 + `<div class="sub" style="margin-top:8px">Other ways to ask:</div>${exampleList(name, 2)}`);
             $('qBox').disabled = true; ['hintBtn', 'skipBtn'].forEach(id => $(id).disabled = true); $('submitBtn').textContent = 'NEXT ▶';
@@ -80,10 +92,11 @@
         }
         $('qBox').classList.remove('shake'); void $('qBox').offsetWidth; $('qBox').classList.add('shake');
         if (r.kind === 'giveaway') { SND.bad(); feedback('bad', `<div class="big">🙈 No peeking!</div>Your question can't say <b>${esc(name)}</b> itself. Describe it instead: a city, a landmark, a neighbor, a famous person…`); return; }
-        if (r.kind === 'vague') { SND.warn(); const o = r.others; feedback('warn', `<div class="big">🤔 Too vague: that could also be ${o.length <= 6 ? o.map(esc).join(', ') : o.slice(0, 6).map(esc).join(', ') + ` and ${o.length - 6} more`}.</div>`
+        if (r.kind === 'vague') { SND.warn(); const o = r.others || []; feedback('warn', `<div class="big">🤔 Too vague: that could also be ${o.length <= 6 ? o.map(esc).join(', ') : o.slice(0, 6).map(esc).join(', ') + ` and ${o.length - 6} more`}.</div>`
             + (r.used.length ? `So far you used:<div class="chips">${r.used.map(f => chip(f)).join('')}</div>` : '') + `Add another clue that only fits <b>${esc(name)}</b>, then check again.`); return; }
-        if (r.kind === 'elsewhere') { SND.bad(); feedback('bad', `<div class="big">🧭 That fits ${r.fits.length === 1 ? esc(r.fits[0]) : r.fits.map(esc).join(', ') + (r.more ? ` and ${r.more} more` : '')}, but not ${esc(name)}.</div><div class="chips">${r.bad.map(f => chip(f, false)).join('')}</div>Try a different clue (no penalty).`); return; }
-        SND.warn(); feedback('warn', `<div class="big">🔎 I couldn't find a fact I know in that question.</div>Try a capital, a big city, a famous landmark, a sports team, a food, a famous person, a nickname, or a ${where} it borders. Spelling can be a little off.`);
+        if (r.kind === 'elsewhere') { SND.bad(); feedback('bad', `<div class="big">🧭 That fits ${r.fits.length === 1 ? esc(r.fits[0]) : r.fits.map(esc).join(', ') + (r.more ? ` and ${r.more} more` : '')}, but not ${esc(name)}.</div>`
+            + (r.web ? `I looked it up: the Wikipedia article <b>${esc(r.page || '')}</b> points to ${esc(r.guess)}.<br>` : `<div class="chips">${r.bad.map(f => chip(f, false)).join('')}</div>`) + `Try a different clue (no penalty).`); return; }
+        SND.warn(); feedback('warn', `<div class="big">🔎 I couldn't find a fact I know in that question${r.webTried ? ', and Wikipedia didn\'t clearly point to ' + esc(name) + ' either' : ''}.</div>Try a capital, a big city, a famous landmark, a sports team, a food, a famous person, a nickname, or a ${where} it borders. Spelling can be a little off.`);
     }
     function hint() {
         if (solved || hinted) return; hinted = true; SND.click();

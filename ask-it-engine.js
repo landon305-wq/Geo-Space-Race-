@@ -130,5 +130,75 @@ window.AskEngine = (function () {
         return out;
     }
     const factCount = (target, map) => facts.filter(f => f.map === map && f.ans.has(target)).length;
-    return { judge, examples, factCount, facts, STATES, COUNTRIES, norm };
+
+    // ---------- ONLINE CHECK: when the fact bank doesn't know a clue, ask Wikipedia ----------
+    // We search Wikipedia for the question's key words, read the intro of the top articles, and count which
+    // states / countries they talk about. If the answer is clearly the one they point to, the question counts.
+    const DEMONYMS = { 'United States': 'American', Canada: 'Canadian', Mexico: 'Mexican', 'United Kingdom': 'British|English|Scottish|Welsh|Britain|England|Scotland|Wales', Ireland: 'Irish', France: 'French', Germany: 'German',
+        Italy: 'Italian', Spain: 'Spanish', Portugal: 'Portuguese', Netherlands: 'Dutch|Holland', Belgium: 'Belgian', Switzerland: 'Swiss', Austria: 'Austrian', Sweden: 'Swedish', Norway: 'Norwegian', Denmark: 'Danish',
+        Finland: 'Finnish', Iceland: 'Icelandic', Poland: 'Polish', Czechia: 'Czech', Slovakia: 'Slovak', Hungary: 'Hungarian', Romania: 'Romanian', Bulgaria: 'Bulgarian', Greece: 'Greek', Turkey: 'Turkish', Russia: 'Russian|Soviet',
+        Ukraine: 'Ukrainian', China: 'Chinese', Japan: 'Japanese', 'South Korea': 'South Korean|Korean', 'North Korea': 'North Korean', India: 'Indian', Pakistan: 'Pakistani', Indonesia: 'Indonesian', Thailand: 'Thai', Vietnam: 'Vietnamese',
+        Philippines: 'Filipino|Philippine', Malaysia: 'Malaysian', Australia: 'Australian', 'New Zealand': 'New Zealander|Kiwi', Brazil: 'Brazilian', Argentina: 'Argentine|Argentinian', Chile: 'Chilean', Peru: 'Peruvian', Colombia: 'Colombian',
+        Venezuela: 'Venezuelan', Cuba: 'Cuban', Jamaica: 'Jamaican', Egypt: 'Egyptian', Morocco: 'Moroccan', Nigeria: 'Nigerian', Kenya: 'Kenyan', Ethiopia: 'Ethiopian', 'South Africa': 'South African', Israel: 'Israeli', Iran: 'Iranian|Persian',
+        Iraq: 'Iraqi', 'Saudi Arabia': 'Saudi', Afghanistan: 'Afghan', Nepal: 'Nepalese|Nepali', Mongolia: 'Mongolian', Croatia: 'Croatian', Serbia: 'Serbian', Ghana: 'Ghanaian', Tanzania: 'Tanzanian', Uganda: 'Ugandan',
+        Senegal: 'Senegalese', Algeria: 'Algerian', Tunisia: 'Tunisian', Lebanon: 'Lebanese', Syria: 'Syrian', Jordan: 'Jordanian', Qatar: 'Qatari', 'United Arab Emirates': 'Emirati|UAE|Dubai', Bolivia: 'Bolivian', Ecuador: 'Ecuadorian',
+        Uruguay: 'Uruguayan', Paraguay: 'Paraguayan', Haiti: 'Haitian', Bangladesh: 'Bangladeshi', 'Sri Lanka': 'Sri Lankan', Myanmar: 'Burmese|Burma', Cambodia: 'Cambodian|Khmer', Laos: 'Laotian|Lao', Singapore: 'Singaporean',
+        Taiwan: 'Taiwanese', Kazakhstan: 'Kazakh', Uzbekistan: 'Uzbek', Georgia: 'Georgian', Armenia: 'Armenian', Azerbaijan: 'Azerbaijani', Belarus: 'Belarusian', Lithuania: 'Lithuanian', Latvia: 'Latvian', Estonia: 'Estonian',
+        Slovenia: 'Slovenian|Slovene', Bosnia: 'Bosnian', Albania: 'Albanian', 'North Macedonia': 'Macedonian', Montenegro: 'Montenegrin', Cyprus: 'Cypriot', Malta: 'Maltese', Luxembourg: 'Luxembourgish', Libya: 'Libyan', Sudan: 'Sudanese',
+        Somalia: 'Somali', Zimbabwe: 'Zimbabwean', Zambia: 'Zambian', Angola: 'Angolan', Mozambique: 'Mozambican', Madagascar: 'Malagasy', Cameroon: 'Cameroonian', 'Costa Rica': 'Costa Rican', Panama: 'Panamanian', Guatemala: 'Guatemalan',
+        Honduras: 'Honduran', Nicaragua: 'Nicaraguan', 'El Salvador': 'Salvadoran', 'Dominican Republic': 'Dominican', Fiji: 'Fijian', 'Papua New Guinea': 'Papua New Guinean', Yemen: 'Yemeni', Oman: 'Omani', Kuwait: 'Kuwaiti', Bahrain: 'Bahraini' };
+    const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const placeRe = {};
+    function mentionRe(place, map) {
+        const k = map + ':' + place; if (placeRe[k]) return placeRe[k];
+        const names = [place]; if (map === 'world' && DEMONYMS[place]) names.push(...DEMONYMS[place].split('|'));
+        const deacc = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+        let alt = names.map(n => reEsc(deacc(n))).join('|');
+        let pre = '';
+        if (map === 'us' && place === 'Virginia') pre = '(?<!West )';
+        if (map === 'us' && place === 'Washington') pre = '(?<!George )(?<!Booker T\\. )';
+        if (map === 'world' && place === 'Georgia') pre = '(?<!Atlanta, )';
+        if (map === 'us' && place === 'Kansas') alt = 'Kansas(?! City, Missouri)';
+        return (placeRe[k] = new RegExp(pre + '\\b(?:' + alt + ')\\b' + (place === 'Washington' ? '(?!,? D\\.?C)' : '') + (place === 'New York' ? '' : ''), 'g'));
+    }
+    const webCache = {};
+    async function webCheck(question, target, map, timeoutMs = 7000) {
+        const words = toks(question).filter(t => !STOP.has(t) && !/^(capital|city|biggest|famous|state|country)$/.test(t));
+        const own = new Set((placeToks[target] || []));
+        const kw = words.filter(t => !own.has(t));
+        if (!kw.length || kw.join('').length < 4) return { kind: 'unknown', web: true, reason: 'few-words' };
+        const query = kw.join(' ');
+        const key = map + '|' + query + '|' + target;
+        if (webCache[key]) return webCache[key];
+        const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrlimit=5&gsrnamespace=0'
+            + '&prop=extracts&exintro=1&explaintext=1&exlimit=5&exchars=1200&gsrsearch=' + encodeURIComponent(query);
+        let pages;
+        try {
+            const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+            const res = await fetch(url, ctl ? { signal: ctl.signal } : undefined); if (timer) clearTimeout(timer);
+            const data = await res.json(); pages = ((data.query && data.query.pages) || []).sort((a, b) => a.index - b.index);
+        } catch (e) { return { kind: 'offline', web: true }; }
+        if (!pages.length) return (webCache[key] = { kind: 'unknown', web: true, query });
+        const pool = map === 'us' ? STATES.filter(p => p !== 'Puerto Rico' && p !== 'District of Columbia') : COUNTRIES;
+        const W = [3, 2, 1.5, 1, 0.8], score = {}, firstPage = {};
+        pages.forEach((pg, r) => {
+            if (pool.includes(pg.title)) return;   // an article that IS a state/country page says nothing about the clue
+            const text = (pg.title + '. ' + (pg.extract || '')).normalize('NFD').replace(/[̀-ͯ]/g, '');
+            pool.forEach(pl => { const re = mentionRe(pl, map); re.lastIndex = 0; const m = text.match(re); if (!m) return;
+                const pos = text.search(re); const w = W[r] || 0.5;
+                score[pl] = (score[pl] || 0) + w * (pos < 260 ? 2 : 1) + 0.3 * w * Math.min(2, m.length - 1);
+                if (!firstPage[pl]) firstPage[pl] = pg.title; });
+        });
+        const ranked = Object.entries(score).sort((a, b) => b[1] - a[1]);
+        const t = score[target] || 0, top = ranked.length ? ranked[0][1] : 0, second = ranked.length > 1 ? (ranked[0][0] === target ? ranked[1][1] : ranked[0][1]) : 0;
+        let out;
+        if (t >= 3 && t >= top && t >= 1.6 * second) out = { kind: 'right', web: true, page: firstPage[target], query, pts: 90 };
+        else if (t > 0 && t >= 0.6 * top) out = { kind: 'vague', web: true, others: ranked.filter(([p, v]) => p !== target && v >= 0.6 * t).map(e => e[0]).slice(0, 5), page: firstPage[target], query, used: [] };
+        else if (top > 0) out = { kind: 'elsewhere', web: true, guess: ranked[0][0], fits: ranked.slice(0, 3).map(e => e[0]), more: 0, bad: [], page: firstPage[ranked[0][0]], query };
+        else out = { kind: 'unknown', web: true, query };
+        if (out.kind === 'vague' && !out.others.length) out = { kind: 'right', web: true, page: firstPage[target], query, pts: 90 };
+        return (webCache[key] = out);
+    }
+    return { judge, webCheck, examples, factCount, facts, STATES, COUNTRIES, norm };
 })();
