@@ -347,3 +347,23 @@
     .prac-card h2 { font-size: 1.25rem; }
     .prac-res-score { font-size: 2.1rem; }
 }
+
+/* ---------- typing modes + map name labels ---------- */
+.prac-type.hard .prac-type-name em { color: #fbbf24; }
+.prac-type-name em.new { color: #4ade80; }
+.prac-type.typing.active { border-color: #4ade80; background: rgba(74, 222, 128, 0.12); box-shadow: 0 0 16px rgba(74, 222, 128, 0.45); }
+.prac-type-form { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 4px auto 6px; width: min(560px, 96%); }
+.prac-type-form.hidden { display: none; }
+.prac-type-form input { flex: 1; min-width: 0; font: 700 1.15rem 'Rajdhani', 'Segoe UI', sans-serif; padding: 10px 14px; border-radius: 10px; border: 2px solid #38bdf8; background: #0b1220; color: #f8fafc; outline: none; box-shadow: 0 0 12px rgba(56, 189, 248, 0.3); }
+.prac-type-form input:focus { border-color: #facc15; box-shadow: 0 0 16px rgba(250, 204, 21, 0.45); }
+.prac-type-form input:disabled { opacity: 0.6; }
+.prac-type-form .prac-small-btn { white-space: nowrap; }
+.prac-tap-hint.good { color: #86efac; }
+.prac-tap-hint.bad { color: #fca5a5; }
+.prac-close { color: #fde68a; font-size: 0.9em; }
+.shake { animation: pracShake 0.35s; }
+@keyframes pracShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(4px); } }
+.prac-label { pointer-events: none; }
+.prac-label span { display: block; transform: translate(-50%, -50%); white-space: nowrap; font: 700 11px/1 'Rajdhani', 'Segoe UI', sans-serif; color: #f1f5f9; letter-spacing: 0.2px;
+    text-shadow: 0 0 3px #020617, 0 0 3px #020617, 1px 1px 0 #020617, -1px -1px 0 #020617; }
+@media (max-width: 600px) { .prac-type-form input { font-size: 1rem; padding: 9px 10px; } .prac-type-form .prac-small-btn { padding: 8px 9px; font-size: 0.75rem; } }

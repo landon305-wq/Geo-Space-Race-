@@ -115,6 +115,7 @@ window.practiceGame = (function () {
     let pFound = new Set();
     let pSelected = null, pWrongEntry = null, pMissedEntry = null;
     let pRunning = false;
+    let pLives = 1, pMissed = new Set(), pLock = false, pLabels = [];
     let pLastResult = null;
     let pAudio = null;
     let pBuilding = null;
@@ -128,8 +129,12 @@ window.practiceGame = (function () {
 
     const $ = id => document.getElementById(id);
     function validType(region, type) {
-        return type === 'places' || type === 'capitals';
+        return ['places', 'capitals', 'typing', 'typecap'].includes(type);
     }
+    const isTyping = () => pType === 'typing' || pType === 'typecap';
+    const capsAsked = (type = pType) => type === 'capitals' || type === 'typecap';
+    const startLives = () => pType === 'places' ? 1 : 3;
+    const US_CODES = { Alabama:'AL',Alaska:'AK',Arizona:'AZ',Arkansas:'AR',California:'CA',Colorado:'CO',Connecticut:'CT',Delaware:'DE',Florida:'FL',Georgia:'GA',Hawaii:'HI',Idaho:'ID',Illinois:'IL',Indiana:'IN',Iowa:'IA',Kansas:'KS',Kentucky:'KY',Louisiana:'LA',Maine:'ME',Maryland:'MD',Massachusetts:'MA',Michigan:'MI',Minnesota:'MN',Mississippi:'MS',Missouri:'MO',Montana:'MT',Nebraska:'NE',Nevada:'NV','New Hampshire':'NH','New Jersey':'NJ','New Mexico':'NM','New York':'NY','North Carolina':'NC','North Dakota':'ND',Ohio:'OH',Oklahoma:'OK',Oregon:'OR',Pennsylvania:'PA','Rhode Island':'RI','South Carolina':'SC','South Dakota':'SD',Tennessee:'TN',Texas:'TX',Utah:'UT',Vermont:'VT',Virginia:'VA',Washington:'WA','West Virginia':'WV',Wisconsin:'WI',Wyoming:'WY' };
     const norm = s => String(s || '').trim().toLowerCase();
     const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
     const isHard = () => pType === 'capitals';
@@ -137,11 +142,11 @@ window.practiceGame = (function () {
     function getBest(region = pRegion, type = pType) { return Number(localStorage.getItem(BEST_KEY(region, type))) || 0; }
     function setBest(v, region = pRegion, type = pType) { try { localStorage.setItem(BEST_KEY(region, type), String(v)); } catch (e) {} }
     function totalFor(region, type) {
-        if (type === 'capitals') return Object.keys(CAPITALS[region]).length;
+        if (capsAsked(type)) return Object.keys(CAPITALS[region]).length;
         return { usa: 50, europe: 47, world: 197 }[region];
     }
     function typeLabel(region = pRegion, type = pType) {
-        return type === 'capitals' ? 'CAPITALS' : REGIONS[region].unit.toUpperCase();
+        return type === 'capitals' ? 'CAPITALS' : type === 'typing' ? 'TYPE THE NAME' : type === 'typecap' ? 'TYPE THE CAPITAL' : REGIONS[region].unit.toUpperCase();
     }
     // what one thing in this run is called ("state", "river", "sea or ocean"...)
     function oneName(region = pRegion, type = pType) {
@@ -221,6 +226,11 @@ window.practiceGame = (function () {
                 </header>
                 <div class="prac-prompt" id="prac-prompt">Choose a practice mode</div>
                 <div class="prac-tap-hint" id="prac-tap-hint">Tap a ${'place'} once to select it, then tap it again to lock it in.</div>
+                <form class="prac-type-form hidden" id="prac-type-form" autocomplete="off">
+                    <input id="prac-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Type your answer…" maxlength="60">
+                    <button type="submit" class="space-btn prac-small-btn" id="prac-enter">⏎ ENTER</button>
+                    <button type="button" class="space-btn secondary-btn prac-small-btn" id="prac-skip">🤷 SKIP</button>
+                </form>
                 <div class="prac-progress">
                     <span class="prac-life" id="prac-life">❤️ 1 LIFE</span>
                     <div class="prac-bar"><div class="prac-bar-fill" id="prac-bar-fill"></div></div>
@@ -249,15 +259,25 @@ window.practiceGame = (function () {
                             <span class="prac-type-best" id="prac-type-places-best">Best: 0 / 50</span>
                         </button>
                         <button type="button" class="prac-type hard" data-type="capitals">
-                            <span class="prac-type-name">🏛️ CAPITALS <em>💀 HARD</em></span>
+                            <span class="prac-type-name">🏛️ CAPITALS <em>🏆 RANKED</em></span>
                             <span class="prac-type-sub" id="prac-type-capitals-sub">Find the state for each capital</span>
                             <span class="prac-type-best" id="prac-type-capitals-best">Best: 0 / 50 · 🏆 Leaderboard</span>
                         </button>
+                        <button type="button" class="prac-type typing" data-type="typing">
+                            <span class="prac-type-name">✍️ TYPE THE NAME <em class="new">NEW</em></span>
+                            <span class="prac-type-sub" id="prac-type-typing-sub">A state lights up. Type its name!</span>
+                            <span class="prac-type-best" id="prac-type-typing-best">Best: 0 / 50</span>
+                        </button>
+                        <button type="button" class="prac-type typing" data-type="typecap">
+                            <span class="prac-type-name">✍️ TYPE THE CAPITAL <em class="new">NEW</em></span>
+                            <span class="prac-type-sub" id="prac-type-typecap-sub">Type the capital of each state</span>
+                            <span class="prac-type-best" id="prac-type-typecap-best">Best: 0 / 50</span>
+                        </button>
                     </div>
                     <ul class="prac-rules">
-                        <li>❤️ <b>One life</b>: one wrong answer ends the run</li>
-                        <li>🚫 <b>No names</b> on the map</li>
-                        <li>👆👆 Tap once to select, <b>tap again</b> to lock it in</li>
+                        <li id="prac-rule-lives">❤️ <b>One life</b>: one wrong answer ends the run</li>
+                        <li id="prac-rule-names">🚫 <b>No names</b> on the map</li>
+                        <li id="prac-rule-tap">👆👆 Tap once to select, <b>tap again</b> to lock it in</li>
                         <li id="prac-rule-board">🏆 Capitals runs go on the <b>online leaderboard</b></li>
                     </ul>
                     <button id="prac-start-btn" class="space-btn">🚀 START PRACTICE</button>
@@ -322,6 +342,8 @@ window.practiceGame = (function () {
         $('prac-setup-lb-btn').onclick = () => openLeaderboard(pRegion);
         $('prac-res-lb-btn').onclick = () => openLeaderboard(pRegion);
         $('prac-lb-close').onclick = () => $('prac-lb').classList.add('hidden');
+        $('prac-type-form').onsubmit = e => { e.preventDefault(); submitTyped(); };
+        $('prac-skip').onclick = () => { if (pRunning && !pLock) { beep('bad'); loseLife(null, 'skip'); } };
         $('prac-lb-rename').onclick = async () => {
             if (!window.GeoLeaderboard) return;
             await window.GeoLeaderboard.changeCallsign();
@@ -385,12 +407,20 @@ window.practiceGame = (function () {
         $('prac-type-capitals-sub').textContent = `Find the ${r.one} for each capital city`;
         $('prac-type-places-best').textContent = `Best: ${getBest(pRegion, 'places')} / ${totalFor(pRegion, 'places')}`;
         $('prac-type-capitals-best').textContent = `Best: ${getBest(pRegion, 'capitals')} / ${totalFor(pRegion, 'capitals')} · 🏆 Leaderboard`;
+        $('prac-type-typing-sub').textContent = `A ${r.one} lights up on the map. Type its name!`;
+        $('prac-type-typecap-sub').textContent = `A ${r.one} lights up. Type its capital city!`;
+        $('prac-type-typing-best').textContent = `Best: ${getBest(pRegion, 'typing')} / ${totalFor(pRegion, 'typing')}`;
+        $('prac-type-typecap-best').textContent = `Best: ${getBest(pRegion, 'typecap')} / ${totalFor(pRegion, 'typecap')}`;
+        const lv = startLives();
+        $('prac-rule-lives').innerHTML = lv === 1 ? '❤️ <b>One life</b>: one wrong answer ends the run' : '❤️❤️❤️ <b>Three lives</b>: a miss shows you the answer and costs one life';
+        $('prac-rule-names').innerHTML = pType === 'capitals' ? '🏷️ Every ' + r.one + ' is <b>named</b> on the map: you just need the capital' : isTyping() ? '✏️ <b>Spelling doesn\'t have to be perfect</b>: close typos still count' : '🚫 <b>No names</b> on the map';
+        $('prac-rule-tap').innerHTML = isTyping() ? '⌨️ Type your answer and press <b>Enter</b>. Stuck? Hit Skip (costs a life)' : '👆👆 Tap once to select, <b>tap again</b> to lock it in';
         $('prac-rule-board').innerHTML = isHard()
             ? '🏆 This run goes on the <b>online leaderboard</b>'
             : '🏆 Pick <b>Capitals</b> to play for the online leaderboard';
-        $('prac-start-btn').textContent = isHard() ? '💀 START CAPITALS (HARD)' : `🚀 START ${r.unit.toUpperCase()} PRACTICE`;
+        $('prac-start-btn').textContent = isHard() ? '🏛️ START CAPITALS' : isTyping() ? '✍️ START TYPING' : `🚀 START ${r.unit.toUpperCase()} PRACTICE`;
         $('prac-start-btn').classList.toggle('hard', isHard());
-        $('prac-title').textContent = `${r.label} · ${typeLabel()}${isHard() ? ' 💀' : ''}`;
+        $('prac-title').textContent = `${r.label} · ${typeLabel()}`;
     }
 
     function showSetup() {
@@ -411,11 +441,15 @@ window.practiceGame = (function () {
     const STYLE_SELECTED = { color: '#fde68a', weight: 2.5, fillColor: '#f59e0b', fillOpacity: 0.95 };
     const STYLE_WRONG = { color: '#fca5a5', weight: 2.5, fillColor: '#b91c1c', fillOpacity: 0.95 };
     const STYLE_MISSED = { color: '#ffffff', weight: 3, fillColor: '#d97706', fillOpacity: 0.95 };
+    const STYLE_GAVEUP = { color: '#fca5a5', weight: 1.4, fillColor: '#7f1d1d', fillOpacity: 0.85 };
+    const STYLE_TARGET = { color: '#ffffff', weight: 3, fillColor: '#facc15', fillOpacity: 1 };
 
     function entryStyle(entry) {
         if (entry === pWrongEntry) return STYLE_WRONG;
         if (entry === pMissedEntry) return STYLE_MISSED;
         if (pFound.has(entry)) return STYLE_FOUND;
+        if (pMissed.has(entry)) return STYLE_GAVEUP;
+        if (pRunning && isTyping() && entry === pTarget) return STYLE_TARGET;
         if (pRunning && pSelected === entry) return STYLE_SELECTED;
         return STYLE_BASE;
     }
@@ -633,20 +667,26 @@ window.practiceGame = (function () {
         }
 
         const caps = CAPITALS[pRegion] || {};
-        pDeck = shuffle(pEntries.filter(e => !isHard() || caps[e.name]));
+        pDeck = shuffle(pEntries.filter(e => !capsAsked() || caps[e.name]));
         pIdx = 0;
         pFound = new Set();
         pSelected = pWrongEntry = pMissedEntry = null;
         pLastResult = null;
-        pRunning = true;
+        pRunning = true; pLock = false;
+        pLives = startLives(); pMissed = new Set();
         $('prac-life').classList.remove('lost');
-        $('prac-life').textContent = '❤️ 1 LIFE';
+        updateLives();
+        $('prac-type-form').classList.toggle('hidden', !isTyping());
+        if (isTyping()) setFeedback('⌨️ Type your answer and press <b>Enter</b>. Small typos are OK!', '');
+        setLabels(pType === 'capitals');
         fitMap();
         paintAll();
         nextTarget();
     }
 
     function promptHTML(entry) {
+        if (pType === 'typing') return `✍️ Name the glowing ${REGIONS[pRegion].one}`;
+        if (pType === 'typecap') return `✍️ What is the capital of <b>${esc(entry.name)}</b>?`;
         if (isHard()) {
             const cap = CAPITALS[pRegion][entry.name];
             return `🏛️ <b>${esc(cap)}</b> is the capital of which ${REGIONS[pRegion].one}?`;
@@ -662,8 +702,18 @@ window.practiceGame = (function () {
         if (pIdx > 0) $('prac-prompt').classList.add('flash-good');
         setHint();
         updateHud();
+        if (isTyping()) {
+            paintAll(); focusTarget(pTarget);
+            const inp = $('prac-input'); inp.value = ''; inp.disabled = false; inp.placeholder = pType === 'typing' ? `Type the ${REGIONS[pRegion].one}'s name…` : 'Type the capital city…';
+            if (!matchMedia('(pointer: coarse)').matches || pIdx === 0) inp.focus();
+        }
     }
 
+    function updateLives() {
+        const L = $('prac-life'); const max = startLives();
+        L.textContent = max === 1 ? (pLives ? '❤️ 1 LIFE' : '💔 0 LIVES') : '❤️'.repeat(pLives) + '🖤'.repeat(max - pLives);
+        L.classList.toggle('lost', pLives <= 0);
+    }
     function updateHud() {
         const total = pDeck.length || totalFor(pRegion, pType);
         $('prac-count').textContent = `${pFound.size} / ${total}`;
@@ -672,6 +722,7 @@ window.practiceGame = (function () {
 
     function setHint() {
         const h = $('prac-tap-hint');
+        if (isTyping()) return;   // typing modes use the hint line for ✅ / ❌ feedback
         if (pSelected) {
             h.innerHTML = '👆 <b>Tap it again</b> to lock it in, or tap a different one';
             h.classList.add('armed');
@@ -682,7 +733,7 @@ window.practiceGame = (function () {
     }
 
     function handleClick(entry) {
-        if (!pRunning || !entry || pFound.has(entry)) return;
+        if (!pRunning || pLock || isTyping() || !entry || pFound.has(entry) || pMissed.has(entry)) return;
         if (pSelected !== entry) {
             const prev = pSelected;
             pSelected = entry;
@@ -702,19 +753,109 @@ window.practiceGame = (function () {
             if (pIdx >= pDeck.length) { updateHud(); return finishRun(true); }
             nextTarget();
         } else {
-            pWrongEntry = entry;
-            pMissedEntry = pTarget;
-            pRunning = false;
-            paint(entry);
-            paint(pTarget);
             beep('bad');
-            $('prac-life').textContent = '💔 0 LIVES';
-            $('prac-life').classList.add('lost');
-            $('prac-tap-hint').innerHTML = '❌ Wrong! The right answer is flashing on the map.';
-            $('prac-tap-hint').classList.remove('armed');
-            showCorrectOnMap(pTarget);
-            setTimeout(() => finishRun(false), REVEAL_DELAY_MS);
+            loseLife(entry);
         }
+    }
+
+    // a wrong answer (or a skip): lose a life, show the right answer, then move on or end the run
+    function loseLife(wrongEntry, why) {
+        pLives--; updateLives();
+        pWrongEntry = wrongEntry || null; pMissedEntry = pTarget;
+        paint(wrongEntry); paint(pTarget);
+        const hint = $('prac-tap-hint');
+        const ans = capsAsked() ? `${esc(CAPITALS[pRegion][pTarget.name])} (${esc(pTarget.name)})` : esc(pTarget.name);
+        const msg = why === 'skip' ? `🤷 Skipped! It was <b>${ans}</b>` : `❌ Wrong! It was <b>${ans}</b>`;
+        hint.classList.remove('hidden', 'armed'); hint.innerHTML = msg;
+        if (isTyping()) { $('prac-input').disabled = true; setFeedback(msg, 'bad'); }
+        showCorrectOnMap(pTarget);
+        if (pLives <= 0) { pRunning = false; setTimeout(() => finishRun(false), REVEAL_DELAY_MS); return; }
+        pLock = true;
+        setTimeout(() => {
+            if (!pRunning) return;
+            pLock = false;
+            const prevWrong = pWrongEntry;
+            pMissed.add(pTarget); pWrongEntry = null; pMissedEntry = null;
+            paint(prevWrong); paint(pTarget);
+            if (isTyping()) setFeedback('⌨️ Type your answer and press <b>Enter</b>', '');
+            pIdx++;
+            if (pIdx >= pDeck.length) { updateHud(); return finishRun(true); }
+            nextTarget();
+        }, REVEAL_DELAY_MS);
+    }
+
+    // ---------- TYPING MODES: generous spell check ----------
+    function setFeedback(html, kind) { const h = $('prac-tap-hint'); h.classList.remove('hidden'); h.innerHTML = html; h.classList.toggle('good', kind === 'good'); h.classList.toggle('bad', kind === 'bad'); }
+    function ldist(a, b) { const m = a.length, n = b.length; const d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+        for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); }
+        return d[m][n]; }
+    const tol = len => len <= 3 ? 0 : len <= 5 ? 1 : len <= 9 ? 2 : len <= 14 ? 3 : 4;
+    function judge(text) {
+        const SR = window.SRAnswers; const cap = capsAsked();
+        const want = cap ? CAPITALS[pRegion][pTarget.name] : pTarget.name;
+        const pool = cap ? (pRegion === 'usa' ? 'stateCapitals' : 'countryCapitals') : (pRegion === 'usa' ? 'states' : 'countries');
+        const nrm = SR ? SR.norm : (x => norm(x).normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+        const n = nrm(text); if (!n) return { kind: 'empty' };
+        // every acceptable spelling of the right answer
+        const wants = String(want).split(' / ').concat([want]);
+        if (SR) {
+            const canon = wants.map(w => SR.match(w, pool)).filter(Boolean);
+            const got = SR.match(text, pool);
+            if (got && canon.includes(got)) return { kind: 'right', close: !wants.some(w => nrm(w) === n) };
+            const near = SR.nearAnswer(text, pool, canon);
+            if (near) return { kind: 'right', close: true };
+            if (got) return { kind: 'wrong', got };
+        }
+        for (const w of wants) { const k = nrm(w); if (k === n) return { kind: 'right' }; if (ldist(n, k) <= tol(k.length)) return { kind: 'right', close: true }; if (n.length >= 4 && k.startsWith(n) && n.length >= k.length * 0.6) return { kind: 'right', close: true }; }
+        // a real name of some other place = wrong; anything else = "didn't recognize that", try again
+        const others = cap ? Object.values(CAPITALS[pRegion]) : pEntries.map(e => e.name);
+        const other = others.find(o => { const k = nrm(o); return k === n || ldist(n, k) <= Math.max(0, tol(k.length) - 1); });
+        return other ? { kind: 'wrong', got: other } : { kind: 'unknown' };
+    }
+    function submitTyped() {
+        if (!pRunning || pLock || !isTyping()) return;
+        const inp = $('prac-input'); const text = inp.value; const r = judge(text);
+        if (r.kind === 'empty') return;
+        if (r.kind === 'unknown') { beep('ok'); setFeedback(`🤔 I don't recognize "<b>${esc(text.slice(0, 40))}</b>". Check the spelling and try again (no life lost)`, ''); inp.select(); inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); return; }
+        if (r.kind === 'right') {
+            const ans = capsAsked() ? CAPITALS[pRegion][pTarget.name] : pTarget.name;
+            setFeedback(`✅ <b>${esc(ans)}</b>${r.close ? ' <span class="prac-close">(close enough!)</span>' : ''}`, 'good');
+            pFound.add(pTarget); paint(pTarget); beep('good'); pIdx++;
+            if (pIdx >= pDeck.length) { updateHud(); return finishRun(true); }
+            nextTarget(); return;
+        }
+        beep('bad'); loseLife(null);
+    }
+    function focusTarget(entry) {
+        if (!pMap || !entry) return;
+        const b = entryBounds(entry); if (!b) return;
+        const view = pMap.getBounds();
+        const px = pMap.latLngToContainerPoint(b.getNorthEast()).distanceTo(pMap.latLngToContainerPoint(b.getSouthWest()));
+        if (px < 22 || !view.contains(b)) pMap.flyToBounds(b, { padding: [90, 90], maxZoom: pKind === 'world' ? 5 : 6, duration: 0.7 });
+    }
+
+    // ---------- NAME LABELS (capitals mode) ----------
+    function setLabels(on) {
+        pLabels.forEach(l => l.marker.remove()); pLabels = [];
+        if (pMap && pMap._pracLabelZoom) { pMap.off('zoomend', pMap._pracLabelZoom); pMap._pracLabelZoom = null; }
+        if (!on || !pMap) return;
+        pEntries.forEach(entry => {
+            let best = null, bestA = -1;
+            entry.parts.forEach(pt => { const lb = pt.layer.getBounds ? pt.layer.getBounds() : null; if (!lb || !lb.isValid()) return; const a = (lb.getNorth() - lb.getSouth()) * (lb.getEast() - lb.getWest()); if (a > bestA) { bestA = a; best = lb; } });
+            if (!best) return;
+            const short = pRegion === 'usa' ? (US_CODES[entry.name] || entry.name) : entry.name;
+            const marker = L.marker(best.getCenter(), { interactive: false, keyboard: false, icon: L.divIcon({ className: 'prac-label', html: `<span>${esc(entry.name)}</span>`, iconSize: null }) }).addTo(pMap);
+            pLabels.push({ marker, bounds: best, entry, full: entry.name, short });
+        });
+        const upd = () => pLabels.forEach(l => {
+            const w = pMap.latLngToContainerPoint(l.bounds.getNorthEast()).x - pMap.latLngToContainerPoint(l.bounds.getSouthWest()).x;
+            const el = l.marker.getElement(); if (!el) return; const span = el.firstChild;
+            const fullW = l.full.length * 6.2, shortW = l.short.length * 6.2;
+            if (w >= fullW * 0.85) { span.textContent = l.full; el.style.display = ''; }
+            else if (w >= shortW * 0.9 || (pRegion === 'usa' && w >= 8)) { span.textContent = l.short === l.full ? l.full : l.short; el.style.display = (l.short === l.full && w < fullW * 0.5) ? 'none' : ''; }
+            else el.style.display = 'none';
+        });
+        pMap._pracLabelZoom = upd; pMap.on('zoomend', upd); upd();
     }
 
     function showCorrectOnMap(entry) {
@@ -748,6 +889,7 @@ window.practiceGame = (function () {
             const lb = board(pRegion);
             if (lb) lb.recordScore(score);
         }
+        if (isTyping()) { $('prac-input').disabled = true; }
         paintAll();
         showResults();
     }
@@ -770,16 +912,24 @@ window.practiceGame = (function () {
         const r = pLastResult;
         if (!r) return;
         const reg = REGIONS[pRegion];
-        $('prac-res-kicker').textContent = `${reg.label} · ${typeLabel()}${isHard() ? ' · 💀 HARD' : ' PRACTICE'}`;
-        $('prac-res-title').textContent = r.won ? '🌙 PERFECT RUN!' : '💥 MISSION OVER';
+        const perfect = r.won && r.score === r.total;
+        $('prac-res-kicker').textContent = `${reg.label} · ${typeLabel()}${isHard() ? ' · 🏆 RANKED' : ' PRACTICE'}`;
+        $('prac-res-title').textContent = perfect ? '🌙 PERFECT RUN!' : r.won ? '🏁 MISSION COMPLETE' : '💥 MISSION OVER';
         $('prac-res-score').textContent = `${r.score} / ${r.total}`;
         $('prac-res-score').classList.toggle('won', r.won);
 
         let detail = '';
-        if (r.won) {
-            detail = isHard()
+        if (r.won && !perfect) {
+            detail = `You made it through every ${oneName()} with <b>${pLives}</b> ${pLives === 1 ? 'life' : 'lives'} left. Missed ${r.total - r.score}.`;
+        } else if (r.won) {
+            detail = isTyping()
+                ? `You typed <b>every ${capsAsked() ? 'capital' : oneName()}</b> without a single miss!`
+                : isHard()
                 ? `You named the ${reg.one} for <b>every capital</b> with no mistakes. That's a Moon landing on the leaderboard!`
                 : `You found <b>every ${oneName()}</b> without a single mistake!`;
+        } else if (isTyping() && r.missed) {
+            const cap = capsAsked() ? CAPITALS[pRegion][r.missed.name] : null;
+            detail = cap ? `The capital of <span class="good">${esc(r.missed.name)}</span> is <span class="good">${esc(cap)}</span>.` : `That one was <span class="good">${esc(r.missed.name)}</span>.`;
         } else if (r.wrong && r.missed) {
             const capList = CAPITALS[pRegion] || {};
             const cap = capList[r.missed.name];
