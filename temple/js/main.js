@@ -1,0 +1,335 @@
+// Temple of Trials — game flow
+(function(){
+const W=G.W,H=G.H, CH=G.CHAR, $=id=>document.getElementById(id);
+const COLORS=['#e63946','#1fa2ff','#3bd16f','#ffcf33'];
+const SKILL={easy:0.35,normal:0.62,hard:0.9};
+const canvas=$('c'); G.initCanvas(canvas); G.bindPointer(canvas);
+if(G.touch) document.body.classList.add('touch');
+
+// ---------- config ----------
+function defaultCfg(){ const pr=CH.presets.slice(); const me=CH.random(); me.name='Player 1';
+  return {slots:[{type:'human',...me},{type:'normal',...pr[1]},{type:'normal',...pr[2]},{type:'normal',...pr[3]}],len:'std',watch:'skip'}; }
+let cfg; try{ cfg=JSON.parse(localStorage.getItem('tot_cfg')); }catch(e){} if(!cfg||!cfg.slots||cfg.slots.length!==4) cfg=defaultCfg();
+const saveCfg=()=>{ try{ localStorage.setItem('tot_cfg',JSON.stringify(cfg)); }catch(e){} };
+
+// ---------- async flow helpers ----------
+let waits=[], flowId=0, time=0;
+const sleep=s=>new Promise(res=>waits.push({t:s,res,id:flowId}));
+const untilPress=(max=1e9,minT=0.25)=>new Promise(res=>waits.push({t:max,press:true,min:minT,res,id:flowId}));
+const tween=(dur,fn)=>new Promise(res=>waits.push({t:dur,dur,fn,res,id:flowId}));
+function tickWaits(dt,inp){ const cur=waits; waits=[]; for(const w of cur){ if(w.id!==flowId) continue; w.t-=dt; if(w.min!==undefined) w.min-=dt;
+    if(w.fn) w.fn(G.clamp(1-w.t/w.dur,0,1));
+    if(w.t<=0||(w.press&&inp.press&&w.min<=0)){ w.res(); } else waits.push(w); } }
+const abortFlow=()=>{ flowId++; waits=[]; };
+
+// ---------- screens ----------
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); }
+function setTouch(mode){ const b=document.body.classList; ['t-a','t-dpad','t-lr'].forEach(c=>b.remove(c)); if(mode==='tap') b.add('t-a'); if(mode==='dpad') b.add('t-dpad'); if(mode==='lr') b.add('t-lr'); }
+document.querySelectorAll('#touch [data-k]').forEach(el=>{ const k=el.dataset.k;
+  const dn=e=>{ e.preventDefault(); el.classList.add('on'); G.press(k); }; const up=e=>{ e.preventDefault(); el.classList.remove('on'); G.release(k); };
+  el.addEventListener('pointerdown',dn); el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up); el.addEventListener('pointerleave',up); });
+$('bSound').onclick=()=>{ G.audioUnlock(); G.setMute(!G.muted); hudIcons(); };
+$('bMusic').onclick=()=>{ G.audioUnlock(); G.setMusic(!G.musicOn); hudIcons(); };
+$('bFull').onclick=()=>{ const d=document; if(!d.fullscreenElement){ (d.documentElement.requestFullscreen||d.documentElement.webkitRequestFullscreen||(()=>{})).call(d.documentElement); try{ screen.orientation.lock('landscape').catch(()=>{}); }catch(e){} } else (d.exitFullscreen||d.webkitExitFullscreen).call(d); };
+$('bMenu').onclick=()=>{ if(G.scene===titleScene) return; if(confirm('Quit to the main menu? Current game progress will be lost.')) toTitle(); };
+function hudIcons(){ $('bSound').textContent=G.muted?'🔇':'🔊'; $('bMusic').style.opacity=G.musicOn?1:0.4; } hudIcons();
+document.addEventListener('fullscreenchange',()=>setTimeout(G.refit,100));
+
+// ---------- title scene ----------
+const titleBoard=new G.Board('std');
+const parade=CH.presets.map((p,i)=>({look:p,x:-100-i*130}));
+const titleScene={ touch:null,
+  update(dt){ parade.forEach(p=>{ p.x+=70*dt; if(p.x>W+80) p.x-=W+300; }); },
+  draw(c,t){ titleBoard.draw(c,560+Math.sin(t*0.2)*80,t,[],-1); c.fillStyle='rgba(20,10,5,.35)'; c.fillRect(0,0,W,H);
+    const y=G.cssScale&&document.body.classList.contains('portrait')?120:100;
+    c.save(); c.translate(480,y); c.rotate(Math.sin(t*1.5)*0.015);
+    G.txt(c,'TEMPLE',0,-34,84,'#ffcf33',undefined,{ow:14,oc:'#3a1a00'}); G.txt(c,'OF TRIALS',0,40,58,'#fff6d5',undefined,{ow:12,oc:'#3a1a00'}); c.restore();
+    G.txt(c,'A party board game · 30 minigames · 1–4 players',480,y+96,20,'#ffe7b0',undefined,{font:G.BODY,weight:'900'});
+    parade.forEach((p,i)=>CH.draw(c,p.x,505,74,p.look,t+i,{pose:'run'}));
+  } };
+function toTitle(){ abortFlow(); G.scene=titleScene; setTouch(null); show('title'); G.music('board'); }
+
+// ---------- setup screen ----------
+const SLOTTYPES=[['human','🙂 Human'],['easy','🤖 CPU Easy'],['normal','🤖 CPU Normal'],['hard','🤖 CPU Hard'],['off','— Empty —']];
+function renderSlots(){ const el=$('slots'); el.innerHTML='';
+  cfg.slots.forEach((s,i)=>{ const d=document.createElement('div'); d.className='slot'+(s.type==='off'?' off':''); d.style.borderColor=COLORS[i];
+    d.innerHTML=`<canvas width="220" height="240"></canvas><div class="nm">${esc(s.name)}</div><select>${SLOTTYPES.filter(o=>!(i<1&&o[0]==='off')).map(o=>`<option value="${o[0]}" ${o[0]===s.type?'selected':''}>${o[1]}</option>`).join('')}</select><button class="btn small alt">✏ Customize</button>`;
+    const cv=d.querySelector('canvas'); s._cv=cv;
+    d.querySelector('select').onchange=e=>{ s.type=e.target.value; if(cfg.slots.filter(x=>x.type!=='off').length<2){ s.type='normal'; e.target.value='normal'; } d.className='slot'+(s.type==='off'?' off':''); saveCfg(); };
+    d.querySelector('button').onclick=()=>openCreator(i);
+    el.appendChild(d); }); }
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function drawSlotPreviews(t){ if(!$('setup').classList.contains('on')) return; cfg.slots.forEach((s,i)=>{ const cv=s._cv; if(!cv) return; const c=cv.getContext('2d'); c.clearRect(0,0,220,240); CH.draw(c,110,220,180,s,t+i,{pose:'idle'}); }); }
+$('tPlay').onclick=()=>{ G.audioUnlock(); renderSlots(); $('optLen').value=cfg.len; $('optWatch').value=cfg.watch; show('setup'); };
+$('sBack').onclick=()=>show('title');
+$('optLen').onchange=e=>{ cfg.len=e.target.value; saveCfg(); }; $('optWatch').onchange=e=>{ cfg.watch=e.target.value; saveCfg(); };
+$('sGo').onclick=()=>{ G.audioUnlock(); saveCfg(); show(null); startGame(); };
+$('tHelp').onclick=()=>{ const L=$('legend'); L.innerHTML=Object.entries(G.SPACE).map(([k,v])=>`<div><span class="dot" style="background:${v.col}"></span><b>${v.name}</b> — ${v.info||(k==='start'?'Where it all begins':'')}</div>`).join(''); show('help'); };
+$('hBack').onclick=()=>show('title');
+
+// ---------- creator ----------
+let edIdx=0, edPose=0; const POSES=['idle','run','win','jump','climb'];
+function swatches(el,arr,prop){ el.innerHTML=''; arr.forEach(col=>{ const s=document.createElement('span'); s.style.background=col; s.onclick=()=>{ cfg.slots[edIdx][prop]=col; refreshCreator(); }; el.appendChild(s); }); }
+function refreshCreator(){ const s=cfg.slots[edIdx];
+  [['swSkin','skin'],['swOutfit','outfit'],['swHat','hatColor']].forEach(([id,p])=>[...$(id).children].forEach(sp=>sp.classList.toggle('on',sp.style.background&&rgbHex(sp.style.background)===String(s[p]).toLowerCase())));
+  $('vHat').textContent=CH.hatNames[s.hat]; $('vEyes').textContent=CH.eyeNames[s.eyes]; $('vAcc').textContent=CH.accNames[s.acc]; }
+function rgbHex(rgb){ const m=rgb.match(/\d+/g); return m?'#'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join(''):rgb; }
+function openCreator(i){ edIdx=i; const s=cfg.slots[i]; $('cName').value=s.name; swatches($('swSkin'),CH.skins,'skin'); swatches($('swOutfit'),CH.outfits,'outfit'); swatches($('swHat'),CH.outfits,'hatColor'); refreshCreator(); show('creator'); }
+document.querySelectorAll('#creator .arrow').forEach(b=>b.onclick=()=>{ const p=b.dataset.p, arr=p==='hat'?CH.hats:p==='eyes'?CH.eyes:CH.accs, s=cfg.slots[edIdx]; const i=arr.indexOf(s[p]); s[p]=arr[(i+(+b.dataset.d)+arr.length)%arr.length]; G.sfx.blip(); refreshCreator(); });
+$('cName').oninput=e=>{ cfg.slots[edIdx].name=e.target.value.trim()||('Player '+(edIdx+1)); };
+$('cRand').onclick=()=>{ const n=cfg.slots[edIdx].name, ty=cfg.slots[edIdx].type; Object.assign(cfg.slots[edIdx],CH.random(),{name:n,type:ty}); G.sfx.magic(); refreshCreator(); };
+$('cPose').onclick=()=>{ edPose=(edPose+1)%POSES.length; };
+$('cDone').onclick=()=>{ saveCfg(); renderSlots(); show(creatorReturn||'setup'); creatorReturn=null; };
+let creatorReturn=null;
+function drawCreator(t){ if(!$('creator').classList.contains('on')) return; const c=$('cprev').getContext('2d'); c.clearRect(0,0,520,600); c.fillStyle='rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(260,540,150,30,0,0,7); c.fill(); CH.draw(c,260,540,440,cfg.slots[edIdx],t,{pose:POSES[edPose]}); }
+
+// ---------- free play ----------
+$('tFree').onclick=()=>{ G.audioUnlock(); const L=$('glist'); L.innerHTML='';
+  G.GAMES.forEach((g,i)=>{ const b=document.createElement('button'); b.className='gcard'; b.innerHTML=`<span class="num">#${i+1}</span><b>${g.name}</b><small>${g.controls}</small>`; b.onclick=()=>freePlay(g); L.appendChild(b); }); show('freeplay'); };
+$('fBack').onclick=()=>show('title'); $('fSetup').onclick=()=>{ $('tPlay').onclick(); };
+async function freePlay(g){ show(null); abortFlow(); const my=flowId; const ps=makePlayers(); G.music('mini'); await runMinigame(g,ps,ps.map((p,i)=>i),{free:true}); if(my!==flowId) return; G.scene=titleScene; setTouch(null); G.music('board'); $('tFree').onclick(); }
+
+function makePlayers(){ return cfg.slots.map((s,i)=>({...s,slot:i})).filter(s=>s.type!=='off').map((s,k)=>({name:s.name,look:{skin:s.skin,outfit:s.outfit,hat:s.hat,eyes:s.eyes,acc:s.acc,hatColor:s.hatColor},cpu:s.type!=='human',skill:SKILL[s.type]||0.6,color:COLORS[s.slot],pos:0,coins:10,items:[],wins:0,stars:0})); }
+
+// ---------- minigame runner ----------
+const medal=['🥇','🥈','🥉','4th'];
+function rankScores(game,list){ // list: [{pi,score}]
+  const better=(a,b)=>game.lower?a<b:a>b; list.forEach(e=>{ e.rank=1+list.filter(o=>better(o.score,e.score)).length; }); return list.slice().sort((a,b)=>a.rank-b.rank); }
+function simulate(game,s,skill,r){ G.silent=true; const dt=1/30; let guard=0; while(!s.done&&s.t<game.dur&&guard++<5000){ s.t+=dt; game.update(s,dt,Object.assign(G.emptyInput(),game.ai(s,skill,r)||{})); } G.silent=false; G.particles.length=0; G.floaters.length=0; return game.score(s); }
+function runMinigame(game,players,pidx,opts={}){
+  return new Promise(async resolve=>{ const my=flowId; const seed=(Math.random()*1e9)|0;
+    const M={phase:'intro',game,players,pidx,cur:-1,s:null,scores:{},msg:'',btn:new G.Buttons(),opts}; _mini=M;
+    G.scene={ touch:null, update(dt,inp){ M.btn.update(inp); if(M.phase==='play') playTick(dt,inp); }, draw(c,t){ drawMini(c,t,M); } };
+    setTouch(null); G.music('mini');
+    // intro card
+    let go=false, practice=false; const humans=pidx.filter(i=>!players[i].cpu);
+    M.btn.set([{x:300,y:440,w:170,h:56,label:'▶ START',cb:()=>{go=true;}},...(humans.length?[{x:490,y:440,w:170,h:56,label:'Practice',color:'#3bd16f',cb:()=>{practice=true;}}]:[])]); M.btn.sel=0;
+    let waited=0; while(!go){ await sleep(0.03); waited+=0.03; if(my!==flowId) return; if(!humans.length&&waited>1.5) go=true;
+      if(practice){ practice=false; M.btn.set([]); const pi=humans[0]; await playOne(M,pi,G.makeRng(seed^0x5f5f),true); if(my!==flowId) return; M.phase='intro'; setTouch(null);
+        M.btn.set([{x:300,y:440,w:170,h:56,label:'▶ START',cb:()=>{go=true;}},{x:490,y:440,w:170,h:56,label:'Practice',color:'#3bd16f',cb:()=>{practice=true;}}]); M.btn.sel=0; } }
+    M.btn.set([]);
+    // each player's turn
+    for(const pi of pidx){ const p=players[pi];
+      if(p.cpu&&cfg.watch!=='watch'){ const s=game.init(G.makeRng(seed)); s.t=0; M.scores[pi]=simulate(game,s,p.skill,G.makeRng((Math.random()*1e9)|0)); continue; }
+      await playOne(M,pi,G.makeRng(seed),false); if(my!==flowId) return; }
+    // results
+    const list=rankScores(game,pidx.map(pi=>({pi,score:M.scores[pi]})));
+    const coinTable= pidx.length===2?[8,2]:pidx.length===3?[10,5,2]:[10,6,3,1];
+    list.forEach(e=>{ e.coins=opts.duel||opts.free?0:coinTable[e.rank-1]; });
+    M.results=list; M.phase='results'; M.rt=0; setTouch(null); G.sfx.fanfare();
+    await sleep(0.8); if(my!==flowId) return; await untilPress(12,0); if(my!==flowId) return;
+    resolve(list); });
+}
+async function playOne(M,pi,rng,practice){ const my=flowId; const p=M.players[pi], g=M.game;
+  M.cur=pi; M.practice=practice; M.s=g.init(rng); M.s.t=0; M.airng=G.makeRng((Math.random()*1e9)|0);
+  M.phase='ready'; M.cd=3; M.counting=false; setTouch(p.cpu?null:g.touch==='point'?null:g.touch);
+  if(!p.cpu){ await untilPress(30,0.3); if(my!==flowId) return; } M.counting=true;
+  for(let i=3;i>0;i--){ M.cd=i; G.sfx.count(); await sleep(p.cpu?0.35:0.7); if(my!==flowId) return; }
+  M.cd=0; G.sfx.go(); M.phase='play'; M.lastTick=99;
+  await new Promise(res=>{ M.onEnd=res; }); if(my!==flowId) return;
+  const sc=g.score(M.s); if(!practice) M.scores[pi]=sc; M.lastScore=sc; M.phase='after'; setTouch(null); G.sfx.good();
+  await sleep(0.6); await untilPress(practice?6:3,0); }
+function playTick(dt,inp){ const M=curMini(); if(!M) return; const g=M.game, s=M.s, p=M.players[M.cur];
+  if(p.cpu){ if(inp.press||inp.esc){ M.phase='sim'; s.t=Math.min(s.t,g.dur); simulate(g,s,p.skill,M.airng); M.onEnd(); return; } }
+  else if(M.practice&&inp.esc){ s.done=true; }
+  s.t+=dt; const ip=p.cpu?Object.assign(G.emptyInput(),g.ai(s,p.skill,M.airng)||{}):inp; g.update(s,dt,ip);
+  const left=g.dur-s.t; if(left<3.5&&Math.ceil(left)!==M.lastTick&&left>0){ M.lastTick=Math.ceil(left); G.sfx.tick(); }
+  if(s.done||s.t>=g.dur){ M.phase='end'; M.onEnd(); } }
+let _mini=null; const curMini=()=>_mini;
+function drawMini(c,t,M){ _mini=M; const g=M.game;
+  if(M.phase==='intro'){ G.stoneBg(c,t); G.torch(c,70,220,t); G.torch(c,890,220,t);
+    G.rr(c,120,40,720,470,26,'rgba(42,26,12,.92)','#c9a26b',5);
+    G.txt(c,M.opts.duel?'⚔ DUEL! ⚔':M.opts.free?'FREE PLAY':'MINIGAME #'+(G.GAMES.indexOf(g)+1),480,82,22,'#ffb627');
+    G.txt(c,g.name,480,130,52,'#ffcf33',undefined,{ow:10});
+    G.wrapText(c,g.desc,480,190,600,30,22,'#fff6e0');
+    G.rr(c,270,300,420,44,12,'rgba(255,255,255,.08)'); G.txt(c,'🎮 '+g.controls,480,322,22,'#9ff0ff');
+    G.txt(c,(g.lower?'Lowest':'Highest')+' score wins',480,366,18,'#ffe7b0',undefined,{font:G.BODY,weight:'900'});
+    M.pidx.forEach((pi,k)=>{ const p=M.players[pi], x=480+(k-(M.pidx.length-1)/2)*110; CH.draw(c,x,430,44,p.look,t+k,{pose:'idle'}); G.txt(c,p.name,x,444,13,p.color,undefined,{font:G.BODY,weight:'900'}); });
+    c.save(); c.translate(0,0); M.btn.list.forEach(b=>b.y=470); M.btn.draw(c,t); c.restore(); return; }
+  if(M.phase==='results'){ G.stoneBg(c,t,['#4a2a5a','#1a0a20']); G.txt(c,M.opts.duel?'DUEL RESULTS':'RESULTS',480,60,46,'#ffcf33'); G.txt(c,g.name,480,102,22,'#ffe7b0');
+    M.results.forEach((e,k)=>{ const p=M.players[e.pi], y=160+k*82, a=G.clamp((time-(M.rt0||(M.rt0=time))-k*0.15)*4,0,1); c.globalAlpha=a; const x=120+(1-a)*-200;
+      G.rr(c,x,y-34,720,68,16,e.rank===1?'rgba(255,207,51,.35)':'rgba(0,0,0,.35)',p.color,3); G.txt(c,medal[e.rank-1],x+44,y,e.rank<4?34:22,'#fff');
+      CH.draw(c,x+110,y+30,58,p.look,t+k,{pose:e.rank===1?'win':e.rank===M.results.length?'sad':'idle'}); G.txt(c,p.name,x+160,y,28,'#fff','left');
+      G.txt(c,g.fmt(e.score),x+520,y,24,'#9ff0ff','right'); if(e.coins){ G.coinIcon(c,x+600,y,13); G.txt(c,'+'+e.coins,x+620,y,26,'#ffcf33','left'); } }); c.globalAlpha=1;
+    G.txt(c,G.touch?'Tap to continue':'Press Ⓐ / Space to continue',480,505,20,'rgba(255,255,255,'+(0.5+0.5*Math.sin(t*4))+')'); return; }
+  const p=M.players[M.cur]; const s=M.s;
+  g.draw(c,s,p.look,t); G.drawParticles(c,1/60); G.drawFloaters(c,1/60);
+  // HUD
+  G.rr(c,8,8,260,40,12,'rgba(20,10,5,.75)'); CH.draw(c,32,46,30,p.look,t,{pose:'idle'}); G.txt(c,p.name+(p.cpu?' (CPU)':'')+(M.practice?' · PRACTICE':''),56,28,18,p.color,'left');
+  if(g.live) { G.rr(c,376,8,300,40,12,'rgba(20,10,5,.75)'); G.txt(c,g.live(s),526,28,20,'#fff'); }
+  const left=Math.max(0,g.dur-s.t); G.rr(c,276,8,90,40,12,left<4?'rgba(160,20,20,.85)':'rgba(20,10,5,.75)'); G.txt(c,'⏱ '+Math.ceil(left),321,28,22,'#fff');
+  if(M.phase==='ready'){ c.fillStyle='rgba(0,0,0,.55)'; c.fillRect(0,0,W,H);
+    if(M.cd===3&&!p.cpu&&!M.counting){ G.txt(c,p.name+"'s turn!",480,200,54,p.color,undefined,{ow:10}); G.txt(c,'🎮 '+g.controls,480,270,24,'#9ff0ff'); G.txt(c,G.touch?'Tap when ready':'Press Ⓐ / Space when ready',480,330,24,'rgba(255,255,255,'+(0.6+0.4*Math.sin(t*5))+')'); }
+    else G.txt(c,String(M.cd),480,270,140,'#ffcf33',undefined,{ow:16}); }
+  if(M.phase==='play'&&p.cpu) G.txt(c,'CPU playing — '+(G.touch?'tap':'press Ⓐ')+' to skip',480,H-18,16,'rgba(255,255,255,.7)');
+  if(M.phase==='play'&&M.practice) G.txt(c,'Practice — press Esc/P to stop',480,H-18,16,'rgba(255,255,255,.7)');
+  if(M.phase==='play'&&s.t<0.6) G.txt(c,'GO!',480,260,110,'#3bd16f',undefined,{ow:14});
+  if(M.phase==='after'||M.phase==='end'||M.phase==='sim'){ c.fillStyle='rgba(0,0,0,.5)'; c.fillRect(0,0,W,H); G.txt(c,s.done&&!(g.dur-s.t<0.05)?'FINISHED!':"TIME'S UP!",480,210,60,'#ffcf33',undefined,{ow:12}); if(M.lastScore!==undefined&&M.phase==='after') G.txt(c,p.name+': '+g.fmt(M.lastScore),480,290,38,'#fff'); }
+}
+// ready-screen countdown flag
+const _po=playOne;
+
+// ---------- the board game ----------
+let B=null;
+function bannerMsg(text,sub,col='#ffcf33'){ B.banner={text,sub,col,t0:time}; }
+async function say(text,sub,col,dur=1.6){ bannerMsg(text,sub,col); await untilPress(dur,0.35); B.banner=null; }
+async function startGame(){ abortFlow(); const my=flowId;
+  const players=makePlayers(); const board=new G.Board(cfg.len);
+  B={board,players,round:0,cam:board.base-300,camT:board.top-60,focus:-1,banner:null,dice:null,btn:new G.Buttons(),card:null,played:[],log:[]};
+  G.scene=boardScene; setTouch(null); G.music('board');
+  // flyover
+  B.cam=board.top-80; await say('TEMPLE OF TRIALS','Race to the Sun Idol at the top!','#ffcf33',2.2); if(my!==flowId) return;
+  await tween(1.6,u=>{ B.cam=G.lerp(board.top-80,board.base-330,G.ease(u)); }); if(my!==flowId) return;
+  await say(players.length+' explorers enter the temple!','First to the top wins','#fff',1.8); if(my!==flowId) return;
+  let winner=null;
+  while(!winner){ B.round++;
+    await say('ROUND '+B.round,'Minigame time!','#ffcf33',1.3); if(my!==flowId) return;
+    // pick game via roulette
+    if(B.played.length>=G.GAMES.length) B.played=[];
+    const pool=G.GAMES.filter(g=>!B.played.includes(g.id)); const pick=pool[(Math.random()*pool.length)|0]; B.played.push(pick.id);
+    await roulette(pick); if(my!==flowId) return;
+    const res=await runMinigame(pick,players,players.map((p,i)=>i)); if(my!==flowId) return;
+    G.scene=boardScene; setTouch(null); G.music('board');
+    res.forEach(e=>{ players[e.pi].coins+=e.coins; if(e.rank===1) players[e.pi].wins++; });
+    // turns in finishing order
+    for(const e of res){ const pi=e.pi; await takeTurn(pi,e.rank); if(my!==flowId) return; const wi=players.findIndex(q=>q.pos>=board.N-1); if(wi>=0){ winner=wi; break; } }
+  }
+  await victory(winner);
+}
+async function roulette(pick){ const my=flowId; const names=G.GAMES.map(g=>g.name); let idx=(Math.random()*names.length)|0; const target=G.GAMES.indexOf(pick);
+  B.roul={idx,off:0,names}; const total=names.length*2+((target-idx+names.length)%names.length); let pos=0; const dur=2.6; G.sfx.whoosh();
+  let last=-1; await tween(dur,u=>{ pos=total*(1-Math.pow(1-u,3)); B.roul.idx=(idx+Math.floor(pos))%names.length; B.roul.off=pos%1; if(Math.floor(pos)!==last){ last=Math.floor(pos); G.sfx.tick(); } });
+  if(my!==flowId) return; B.roul.idx=target; B.roul.off=0; B.roul.done=true; G.sfx.perfect(); await sleep(1); B.roul=null; }
+function rollDiceSpec(rank,n){ if(n===1) return [6]; if(rank===1) return [6,6]; if(rank===2) return n===2?[6]:[6,3]; return [6]; }
+async function takeTurn(pi,rank){ const my=flowId; const P=B.players, p=P[pi], bd=B.board;
+  B.focus=pi; await panTo(bd.pos(p.pos).y); if(my!==flowId) return;
+  let dice=rollDiceSpec(rank,P.length), bonus=0;
+  bannerMsg(p.name+"'s turn",['1st place','2nd place','3rd place','4th place'][rank-1]+' · '+dice.map(d=>'d'+d).join(' + '),p.color);
+  // items
+  const usable=p.items.filter(it=>it!=='charm'); let use=null;
+  if(usable.length){ if(p.cpu){ const lead=Math.max(...P.map(q=>q.pos)); if(p.items.includes('mirror')&&lead-p.pos>=8) use='mirror'; else if(p.items.includes('sandals')&&Math.random()<0.8) use='sandals'; else if(p.items.includes('die')&&Math.random()<0.8) use='die'; await sleep(0.9); }
+    else { use=await choose([{label:'🎲 ROLL!',v:null},...[...new Set(usable)].map(it=>({label:G.ITEMS[it].ic+' '+G.ITEMS[it].name,v:it}))]); }
+    if(my!==flowId) return; }
+  B.banner=null;
+  if(use){ p.items.splice(p.items.indexOf(use),1); G.sfx.magic();
+    if(use==='die'){ bonus=4; await say(p.name+' uses the Golden Die!','+4 to the roll','#ffcf33',1.3); }
+    if(use==='sandals'){ dice=dice.concat([6]); await say('Turbo Sandals!','Rolling an extra die','#3bd16f',1.3); }
+    if(use==='mirror'){ let li=-1; P.forEach((q,i)=>{ if(i!==pi&&(li<0||q.pos>P[li].pos)) li=i; }); if(li>=0&&P[li].pos>p.pos){ const a=p.pos; p.pos=P[li].pos; P[li].pos=a; await say('SWAP MIRROR!',p.name+' swaps places with '+P[li].name+'!','#9ff0ff',1.8); await panTo(bd.pos(p.pos).y); } else await say('The mirror shows only yourself…','Nobody is ahead!','#ccc',1.4); }
+    if(my!==flowId) return; }
+  // roll
+  B.dice={sides:dice,vals:dice.map(s=>1+((Math.random()*s)|0)),rolling:true,bonus}; G.sfx.roll();
+  const t0=time; let stop=false; const rollTick=setInterval(()=>{ if(B&&B.dice&&B.dice.rolling) B.dice.vals=B.dice.sides.map(s=>1+((Math.random()*s)|0)); },60);
+  if(p.cpu) await sleep(1.0); else { B.dice.prompt=true; await untilPress(8,0.3); }
+  clearInterval(rollTick); if(my!==flowId) return;
+  B.dice.rolling=false; B.dice.prompt=false; B.dice.vals=B.dice.sides.map(s=>1+((Math.random()*s)|0)); G.sfx.thud();
+  const total=B.dice.vals.reduce((a,b)=>a+b,0)+bonus; B.dice.total=total; await sleep(0.9); if(my!==flowId) return;
+  await moveBy(pi,total); B.dice=null; if(my!==flowId) return;
+  if(p.pos>=bd.N-1) return;
+  await resolveSpace(pi);
+}
+function panTo(y){ const from=B.cam, to=camFor(y); if(Math.abs(from-to)<4) return sleep(0.05); return tween(0.5,u=>{ B.cam=G.lerp(from,to,G.ease(u)); }); }
+function camFor(y){ return G.clamp(y-300,B.board.top-120,B.board.base-330); }
+async function moveBy(pi,n,quiet){ const my=flowId; const p=B.players[pi], bd=B.board; const dir=n>=0?1:-1;
+  for(let k=0;k<Math.abs(n);k++){ const np=p.pos+dir; if(np<0||np>bd.N-1) break; const a=bd.pos(p.pos), b=bd.pos(np); p.dir=b.x<a.x?-1:1; p.pose='jump';
+    await tween(dir>0?0.24:0.16,u=>{ p.drawAt={x:G.lerp(a.x,b.x,u),y:G.lerp(a.y,b.y,u)-Math.sin(u*Math.PI)*28}; B.cam=G.lerp(B.cam,camFor(p.drawAt.y),0.12); }); if(my!==flowId) return;
+    p.pos=np; p.drawAt=null; p.pose='idle'; G.sfx.step(); if(B.dice&&dir>0) B.dice.left=Math.abs(n)-k-1;
+    if(np===bd.N-1) break; }
+  p.pose='idle'; }
+async function slideTo(pi,target,kind){ const my=flowId; const p=B.players[pi], bd=B.board, a=bd.pos(p.pos), b=bd.pos(target); kind==='vine'?G.sfx.vine():G.sfx.snake();
+  p.pose=kind==='vine'?'climb':'jump'; await tween(1.2,u=>{ const e=G.ease(u); p.drawAt={x:G.lerp(a.x,b.x,e)+Math.sin(u*Math.PI*3)*(kind==='snake'?20:6),y:G.lerp(a.y,b.y,e)}; B.cam=camFor(p.drawAt.y); });
+  if(my!==flowId) return; p.pos=target; p.drawAt=null; p.pose='idle'; }
+async function giveItem(p,it){ if(p.items.length>=2){ p.coins+=5; await say('Bag full!',p.name+' gets 5 coins instead','#ffcf33',1.4); return; } p.items.push(it); G.sfx.magic(); await say(p.name+' got '+G.ITEMS[it].ic+' '+G.ITEMS[it].name+'!',G.ITEMS[it].desc,'#9ff0ff',1.8); }
+function protect(p){ const i=p.items.indexOf('charm'); if(i>=0){ p.items.splice(i,1); return true; } return false; }
+const EVENTS=['wind','crumble','bless','curse','switch','rally','quake','item','thief','echo','duel','wind','bless','item'];
+async function resolveSpace(pi){ const my=flowId; const P=B.players, p=P[pi], bd=B.board, sp=bd.sp[p.pos]; const ty=sp.type;
+  const coins=(n)=>{ p.coins=Math.max(0,p.coins+n); if(n>0) G.sfx.coin(); else G.sfx.lose(); };
+  if(ty==='gold'){ coins(3); await say('+3 coins!','Gold space','#ffcf33',1.2); }
+  else if(ty==='trap'){ if(protect(p)){ await say('🍀 Lucky Charm!','The trap fizzles out','#3bd16f',1.5); return; } const r=Math.random(); G.sfx.hit(); p.pose='sad';
+    if(r<0.5){ const l=Math.min(p.coins,4); coins(-l); await say('SPIKE TRAP!',p.name+' drops '+l+' coins','#e63946',1.6); }
+    else { await say('DART TRAP!','Knocked back 3 spaces','#e63946',1.4); await moveBy(pi,-3); } p.pose='idle'; }
+  else if(ty==='vine'){ await say('A VINE!','Climb up to a higher tier!','#3bd16f',1.2); if(my!==flowId) return; await slideTo(pi,bd.links[p.pos],'vine'); }
+  else if(ty==='snake'){ if(protect(p)){ await say('🍀 Lucky Charm!','The snake slithers away','#3bd16f',1.5); return; } await say('SSSNAKE!','Slide back down…','#e63946',1.2); if(my!==flowId) return; await slideTo(pi,bd.links[p.pos],'snake'); }
+  else if(ty==='shrine'){ await say('Ancient Shrine','The spirits grant you a gift','#3bd1ff',1.2); if(my!==flowId) return; await giveItem(p,['die','sandals','charm','mirror'][(Math.random()*4)|0]); }
+  else if(ty==='shop') await shop(pi);
+  else if(ty==='duel') await duel(pi);
+  else if(ty==='glyph'){ const ev=EVENTS[(Math.random()*EVENTS.length)|0]; await glyphEvent(pi,ev); }
+}
+async function shop(pi){ const p=B.players[pi]; const its=Object.keys(G.ITEMS);
+  await say('Merchant Tent','"Treasures for sale, explorer!"','#ff8c1a',1.2);
+  if(p.items.length>=2){ await say('Your bag is full!','Come back later','#ccc',1.2); return; }
+  let buy=null;
+  if(p.cpu){ const lead=Math.max(...B.players.map(q=>q.pos)); const pref=lead-p.pos>=10?['mirror','sandals','die','charm']:['sandals','die','charm']; buy=pref.find(it=>p.coins>=G.ITEMS[it].price+2)||null; await sleep(0.7); }
+  else buy=await choose([...its.map(it=>({label:G.ITEMS[it].ic+' '+G.ITEMS[it].price+'¢',v:it,disabled:p.coins<G.ITEMS[it].price})),{label:'Leave',v:null}],its.map(it=>G.ITEMS[it].name+': '+G.ITEMS[it].desc));
+  if(buy){ p.coins-=G.ITEMS[buy].price; await giveItem(p,buy); } else await say('"Come again!"','','#ff8c1a',0.9); }
+async function duel(pi){ const my=flowId; const P=B.players; const opts=P.map((q,i)=>i).filter(i=>i!==pi); if(!opts.length) return; const op=opts[(Math.random()*opts.length)|0];
+  await say('⚔ DUEL! ⚔',P[pi].name+' challenges '+P[op].name+'! Winner takes 6 coins','#ff5fa2',2); if(my!==flowId) return;
+  const g=G.GAMES[(Math.random()*G.GAMES.length)|0]; const res=await runMinigame(g,P,[pi,op],{duel:true}); if(my!==flowId) return; G.scene=boardScene; setTouch(null); G.music('board');
+  if(res[0].rank===res[1].rank){ await say('A tie!','Nobody wins the duel','#fff',1.5); return; } const w=P[res[0].pi], l=P[res[1].pi]; const amt=Math.min(6,l.coins); l.coins-=amt; w.coins+=amt; G.sfx.coin(); await say(w.name+' wins the duel!','Takes '+amt+' coins from '+l.name,'#ffcf33',2); }
+async function glyphEvent(pi,ev){ const my=flowId; const P=B.players, p=P[pi], bd=B.board;
+  const card={wind:['Ancient Wind','A mystic gust carries you 3 spaces forward!'],crumble:['Crumbling Floor','The floor gives way! Back 3 spaces.'],bless:['Idol Blessing','The idol smiles on you. +8 coins!'],curse:['Cursed Mask','A cursed mask! Lose 5 coins.'],switch:['Switcheroo','Swap places with a random explorer!'],rally:['Treasure Rain','Coins rain down! Everyone gets +3.'],quake:['Temple Quake','The ground shakes! Everyone else falls back 2.'],item:['Lost Satchel','You found an item!'],thief:['Thief Monkey','A monkey steals 5 coins from the richest rival and gives them to you!'],echo:['Echo Chamber','Your footsteps echo… roll a bonus die!'],duel:['Challenge Glyph','A duel is declared!']}[ev];
+  B.card={title:card[0],text:card[1],t0:time}; G.sfx.magic(); await untilPress(2.6,0.6); B.card=null; if(my!==flowId) return;
+  if(ev==='wind'){ await moveBy(pi,Math.min(3,bd.N-1-p.pos)); }
+  else if(ev==='crumble'){ if(protect(p)) await say('🍀 Lucky Charm!','You hop to safety','#3bd16f',1.4); else await moveBy(pi,-3); }
+  else if(ev==='bless'){ p.coins+=8; G.sfx.coin(); }
+  else if(ev==='curse'){ if(protect(p)) await say('🍀 Lucky Charm!','The curse is broken','#3bd16f',1.4); else { p.coins=Math.max(0,p.coins-5); G.sfx.lose(); } }
+  else if(ev==='switch'){ const o=P.map((q,i)=>i).filter(i=>i!==pi); const k=o[(Math.random()*o.length)|0]; const a=p.pos; p.pos=P[k].pos; P[k].pos=a; G.sfx.whoosh(); await say('Swapped with '+P[k].name+'!','',P[k].color,1.5); await panTo(bd.pos(p.pos).y); }
+  else if(ev==='rally'){ P.forEach(q=>q.coins+=3); G.sfx.coin(); }
+  else if(ev==='quake'){ G.sfx.thud(); for(let i=0;i<P.length;i++){ if(i===pi) continue; if(protect(P[i])) continue; P[i].pos=Math.max(0,P[i].pos-2); } await say('RUMBLE!','Everyone else slides back','#e63946',1.4); }
+  else if(ev==='item') await giveItem(p,['die','sandals','charm','mirror'][(Math.random()*4)|0]);
+  else if(ev==='thief'){ let ri=-1; P.forEach((q,i)=>{ if(i!==pi&&(ri<0||q.coins>P[ri].coins)) ri=i; }); if(ri>=0){ const amt=Math.min(5,P[ri].coins); P[ri].coins-=amt; p.coins+=amt; G.sfx.coin(); await say('🐒 Stole '+amt+' coins!','from '+P[ri].name,'#ffcf33',1.5); } }
+  else if(ev==='echo'){ B.dice={sides:[6],vals:[1+((Math.random()*6)|0)],rolling:false,bonus:0}; B.dice.total=B.dice.vals[0]; G.sfx.roll(); await sleep(1); await moveBy(pi,Math.min(B.dice.total,bd.N-1-p.pos)); B.dice=null; }
+  else if(ev==='duel') await duel(pi);
+}
+function choose(opts,info){ return new Promise(res=>{ const n=opts.length, w=Math.min(190,(W-60)/n-12); const x0=480-(n*(w+12)-12)/2;
+  B.btn.set(opts.map((o,i)=>({x:x0+i*(w+12),y:395,w,h:56,label:o.label,size:o.label.length>12?17:21,disabled:o.disabled,cb:()=>{ B.btn.set([]); B.info=null; res(o.v); }}))); B.btn.sel=opts.findIndex(o=>!o.disabled); B.info=info||null; }); }
+async function victory(wi){ const my=flowId; const P=B.players, w=P[wi]; B.focus=wi; G.music('win'); G.sfx.fanfare();
+  await tween(1.2,u=>{ B.cam=G.lerp(B.cam,camFor(B.board.top),u); }); if(my!==flowId) return;
+  w.pose='win'; await say('🏆 '+w.name+' WINS! 🏆','The Sun Idol is theirs!',w.color,3); if(my!==flowId) return;
+  const order=P.map((p,i)=>i).sort((a,b)=>a===wi?-1:b===wi?1:(P[b].pos-P[a].pos)||(P[b].coins-P[a].coins));
+  G.scene={ touch:null, btn:new G.Buttons(), update(dt,inp){ this.btn.update(inp); if(Math.random()<0.3) G.burst(Math.random()*W,-10,3,['#ffcf33','#e63946','#3bd1ff','#3bd16f'][(Math.random()*4)|0],120,2.5,6); },
+    draw(c,t){ G.stoneBg(c,t,['#5a2a6a','#1a0a20']); G.circle(c,480,150,120,'rgba(255,220,100,.18)'); G.idol(c,480,170,2.2,t); G.txt(c,w.name+' conquered the temple!',480,48,40,'#ffcf33',undefined,{ow:9});
+      order.forEach((pi,k)=>{ const p=P[pi]; const x=k===0?480:[0,250,710,130][k]||130+k*200, y=k===0?360:[0,400,400,420][k]; CH.draw(c,x,y,k===0?150:96,p.look,t+k,{pose:k===0?'win':'idle'});
+        G.txt(c,medal[k]+' '+p.name,x,y+24,k===0?28:20,p.color); G.txt(c,'🏅'+p.wins+' minigame wins · '+p.coins+'¢',x,y+48,15,'#ffe7b0',undefined,{font:G.BODY,weight:'900'}); });
+      this.btn.draw(c,t); G.drawParticles(c,1/60); } };
+  G.scene.btn.set([{x:260,y:470,w:200,h:56,label:'↻ Play Again',cb:()=>{ startGame(); }},{x:500,y:470,w:200,h:56,label:'☰ Main Menu',color:'#3bd16f',cb:()=>toTitle()}]); }
+
+const boardScene={ touch:null,
+  update(dt,inp){ if(B&&B.btn) B.btn.update(inp); },
+  draw(c,t){ if(!B) return; const bd=B.board; bd.draw(c,B.cam,t,B.players,B.focus);
+    // top bar
+    G.rr(c,8,8,150,40,12,'rgba(20,10,5,.8)'); G.txt(c,'Round '+B.round,83,28,22,'#ffcf33');
+    // player panels
+    const n=B.players.length, pw=Math.min(230,(W-20)/n-8);
+    B.players.forEach((p,i)=>{ const x=10+i*(pw+8)+((W-20)-(n*(pw+8)-8))/2, y=H-74; G.rr(c,x,y,pw,66,14,i===B.focus?'rgba(80,50,20,.95)':'rgba(20,10,5,.82)',p.color,i===B.focus?4:2);
+      CH.draw(c,x+30,y+62,52,p.look,t+i,{pose:'idle'}); G.txt(c,p.name.slice(0,12)+(p.cpu?' 🤖':''),x+60,y+18,17,'#fff','left');
+      G.coinIcon(c,x+70,y+44,9); G.txt(c,String(p.coins),x+84,y+44,18,'#ffcf33','left'); G.txt(c,'▲'+p.pos+'/'+(bd.N-1),x+pw-10,y+44,16,'#9ff0ff','right');
+      p.items.forEach((it,k)=>{ c.font='18px sans-serif'; c.textAlign='left'; c.fillText(G.ITEMS[it].ic,x+(pw<200?60:118)+k*22,y+(pw<200?62:46)); }); });
+    if(B.roul){ const R=B.roul; c.fillStyle='rgba(0,0,0,.55)'; c.fillRect(0,0,W,H); G.txt(c,'NEXT TRIAL…',480,100,30,'#ffe7b0'); G.rr(c,230,160,500,200,20,'#2a1a0c','#c9a26b',5);
+      c.save(); c.beginPath(); c.rect(234,164,492,192); c.clip(); for(let k=-2;k<=2;k++){ const nm=R.names[(R.idx+k+R.names.length*3)%R.names.length]; const y=260+(k-R.off)*-56*-1-R.off*0; const yy=260+(k)*56-R.off*56; const a=1-Math.abs(yy-260)/170; c.globalAlpha=Math.max(0.15,a); G.txt(c,nm,480,yy,k===0?38:28,k===0?'#ffcf33':'#fff'); } c.restore(); c.globalAlpha=1;
+      c.strokeStyle='#ffcf33'; c.lineWidth=3; c.strokeRect(250,232,460,56); if(R.done) G.txt(c,'★',480,400,40,'#ffcf33'); }
+    if(B.dice){ const D=B.dice; const n=D.vals.length; D.vals.forEach((v,k)=>{ const x=480+(k-(n-1)/2)*96, y=200+(D.rolling?Math.sin(time*30+k)*6:0); c.save(); c.translate(x,y); c.rotate(D.rolling?Math.sin(time*20+k)*0.3:0);
+        G.rr(c,-38,-38,76,76,14,D.sides[k]===3?'#9ff0ff':'#fff6e0','#2a1a0c',4); drawPips(c,v); c.restore(); });
+      if(D.bonus) G.txt(c,'+'+D.bonus,480+n*50+30,200,34,'#ffcf33');
+      if(D.prompt) G.txt(c,G.touch?'TAP to stop!':'Press Ⓐ / Space to stop!',480,280,26,'#fff');
+      if(!D.rolling&&D.total!==undefined) G.txt(c,(D.left!==undefined?D.left:D.total)+'',480,120,64,'#ffcf33',undefined,{ow:10}); }
+    if(B.card){ const a=Math.min(1,(time-B.card.t0)*3); c.save(); c.translate(480,250); c.scale(Math.abs(Math.cos((1-a)*Math.PI/2))||0.01,1);
+      G.rr(c,-190,-150,380,300,22,'#3a1a5a','#ffcf33',5); G.rr(c,-174,-134,348,268,16,'#4a2a6a'); G.glyphIcon(c,'urdl'[Math.floor(B.card.t0)%4],0,-80,60); G.txt(c,B.card.title,0,-10,32,'#ffcf33'); G.wrapText(c,B.card.text,0,40,310,26,19,'#fff'); c.restore(); }
+    if(B.banner){ const b=B.banner, a=Math.min(1,(time-b.t0)*5); c.save(); c.globalAlpha=a; G.rr(c,140,90-(1-a)*30,680,b.sub?100:70,20,'rgba(20,10,5,.88)',b.col,4); G.txt(c,b.text,480,124-(1-a)*30,b.text.length>24?30:40,b.col,undefined,{ow:8}); if(b.sub) G.txt(c,b.sub,480,166-(1-a)*30,19,'#fff6e0',undefined,{font:G.BODY,weight:'900'}); c.restore(); }
+    if(B.btn.list.length){ c.fillStyle='rgba(0,0,0,.35)'; c.fillRect(0,330,W,140); if(B.info){ const sel=B.btn.list[B.btn.sel]; const k=B.btn.sel; if(B.info[k]) G.txt(c,B.info[k],480,370,19,'#9ff0ff',undefined,{font:G.BODY,weight:'900'}); } B.btn.draw(c,t); }
+  } };
+function drawPips(c,v){ const P={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],6:[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]]}[v]||[]; P.forEach(([x,y])=>G.circle(c,x*20,y*20,7,'#2a1a0c')); }
+
+// ---------- main loop ----------
+G.scene=titleScene; let last=performance.now();
+function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; time+=dt; const inp=G.readInput();
+  if(G.scene.update) G.scene.update(dt,inp); tickWaits(dt,inp);
+  G.begin(); const c=G.ctx; c.clearRect(0,0,W,H); G.scene.draw(c,time);
+  if(G.scene===boardScene||G.scene===titleScene){ G.drawParticles(c,dt); G.drawFloaters(c,dt); } else if(!_mini||G.scene.btn){ }
+  drawSlotPreviews(time); drawCreator(time);
+  requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+G.music('board');
+document.addEventListener('pointerdown',()=>{ G.audioUnlock(); },{once:true});
+// debug/test hooks
+G.debug={ cfg:()=>cfg, B:()=>B, startGame, runMinigame, makePlayers, setCfg:c=>{ cfg=c; saveCfg(); }, mini:()=>_mini, show, toTitle };
+})();
