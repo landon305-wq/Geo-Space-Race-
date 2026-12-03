@@ -329,7 +329,11 @@ window.AskEngine = (function () {
                 if (got.length >= need && (words.length < 3 || got.includes(rarest) || got.length === words.length)) {
                     let tied = isMain || titleMentions;
                     if (!tied) { const span = sents.slice(Math.max(0, i - 1), i + 2).join(' '); re.lastIndex = 0; tied = re.test(span); }
-                    if (tied && (!best || got.length > best.got)) best = { got: got.length, sent: sents[i].trim(), at: pos / Math.max(1, clean.length), i };
+                    if (tied && (!best || got.length > best.got)) {
+                        const c1 = words.filter(w => stoks[i].some(t => stemEq(t, w))).length, c2 = stoks[i + 1] ? words.filter(w => stoks[i + 1].some(t => stemEq(t, w))).length : -1;
+                        const sent = (c2 > c1 ? sents[i + 1] : c2 === c1 && c1 < got.length ? sents[i] + ' ' + sents[i + 1] : sents[i]).trim();
+                        best = { got: got.length, sent, at: pos / Math.max(1, clean.length), i };
+                    }
                     if (best && best.got === words.length) break;
                 }
                 pos += sents[i].length + 1;
@@ -344,7 +348,17 @@ window.AskEngine = (function () {
             const b = scan(h.title + '. ' + h.extract, false, h.title);
             if (b) { out = { kind: 'fits', where: 'other', page: h.title, sent: b.sent, pts: words.length >= 2 ? 85 : 60 }; break; }
         }
-        if (out.kind === 'fits') { const s = out.sent.replace(/\s+/g, ' '); const w = s.split(' '); out.snip = w.length > 24 ? w.slice(0, 24).join(' ') + '…' : s; out.sig = 'wiki:' + out.page.toLowerCase() + ':' + words.slice().sort().join(' '); }
+        if (out.kind !== 'fits') {   // the fact may be further down a related article: read the best two in full
+            const rel = hits.filter(h => !(main && h.title === main.title) && words.some(w => toks(h.title).some(t => stemEq(t, w)))).slice(0, 2);
+            for (const h of rel) {
+                let full = null; try { const d = await wikiJSON('prop=extracts&explaintext=1&exsectionformat=plain&titles=' + encodeURIComponent(h.title), ms); full = d && d.query && d.query.pages && d.query.pages[0]; } catch (e) {}
+                const b = full && full.extract && scan(full.title + '. ' + full.extract, false, full.title);
+                if (b) { out = { kind: 'fits', where: 'other', page: full.title, sent: b.sent, pts: words.length >= 2 ? 85 : 60 }; break; }
+            }
+        }
+        if (out.kind === 'fits') { const s = out.sent.replace(/\s+/g, ' '), w = s.split(' ');
+            let k = w.findIndex(x => words.some(q => stemEq(toks(x)[0] || '', q))); if (k < 0) k = 0;
+            const a0 = Math.max(0, Math.min(k - 6, w.length - 24)); out.snip = (a0 > 0 ? '…' : '') + w.slice(a0, a0 + 24).join(' ') + (a0 + 24 < w.length ? '…' : ''); out.sig = 'wiki:' + out.page.toLowerCase() + ':' + words.slice().sort().join(' '); }
         return (wikiCache[key] = out);
     }
     return { judge, assess, webCheck, verify, examples, factCount, facts, STATES, COUNTRIES, norm, prior, content };
