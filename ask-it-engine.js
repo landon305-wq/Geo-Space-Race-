@@ -163,7 +163,7 @@ window.AskEngine = (function () {
     }
     const webCache = {};
     async function webCheck(question, target, map, timeoutMs = 7000) {
-        const words = toks(question).filter(t => !STOP.has(t) && !/^(capital|city|biggest|famous|state|country)$/.test(t));
+        const words = toks(question).filter(t => !STOP.has(t) && !/^(capital|city|biggest|famous|state|country|invent|invented|invents|inventor|make|makes|made|making|headquarter|headquarters|headquartered|based|born|come|comes|came|play|plays|played|playing|start|started|first|world|worlds|well|most|best|top|use|used|uses|eat|eaten|ate|create|created|creates|found|founded|built|build|happen|happened|held|hold)$/.test(t));
         const own = new Set((placeToks[target] || []));
         const kw = words.filter(t => !own.has(t));
         if (!kw.length || kw.join('').length < 4) return { kind: 'unknown', web: true, reason: 'few-words' };
