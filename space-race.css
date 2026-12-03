@@ -494,6 +494,8 @@ body {
 .sr-easy-btn { width: 100%; margin-top: 8px; border-color: rgba(74,222,128,.45); color: #bbf7d0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .sr-easy-btn small { font-family: 'Rajdhani', sans-serif; letter-spacing: .5px; font-size: .8rem; color: var(--muted); text-transform: none; font-weight: 600; }
 .sr-easy-btn:hover:not(:disabled) { border-color: #4ade80; box-shadow: 0 0 14px rgba(74,222,128,.3); }
+#sr-quick-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+#sr-quick-btn small { font-family: 'Rajdhani', sans-serif; letter-spacing: .5px; font-size: .78rem; color: #fde68a; text-transform: none; font-weight: 700; }
 
 /* 🎵 victory sounds in the shop / hangar */
 .sr-gar-sound { position: relative; }

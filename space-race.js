@@ -1585,10 +1585,10 @@
     function payout(place) {
         const humans = raceMode === 'room' ? racers.filter(rc => rc.kind === 'you' || rc.kind === 'friend').length : 1;
         const misses = answerLog.filter(e => !e.ok).length;
-        const res = SRGarage.raceEnded({ place, dnf: !!me.dnf, humans, misses, official: isOfficial, day: DAY, finish: me.finish, target: TARGET, easy: raceMode === 'easy' });
+        const res = SRGarage.raceEnded({ place, dnf: !!me.dnf, humans, misses, official: isOfficial, day: DAY, finish: me.finish, target: TARGET, easy: raceMode === 'easy', quick: raceMode === 'room' && !!Room.quick });
         const un = SRGarage.newUnlocksSinceStart();
         const el = $('sr-res-cash');
-        el.innerHTML = `<div class="sr-cash-earn">💰 +${SRGarage.money(res.base)}<span>${me.dnf ? 'last place' : ordinal(place) + ' place'}${res.easy ? ' · easy mode -50%' : ''}</span></div>`
+        el.innerHTML = `<div class="sr-cash-earn">💰 +${SRGarage.money(res.base)}<span>${me.dnf ? 'last place' : ordinal(place) + ' place'}${res.easy ? ' · easy mode -50%' : res.quick ? ' · ⚡ online +50%' : ''}</span></div>`
             + (res.bonus ? `<div class="sr-cash-earn bonus">🎁 +${SRGarage.money(res.bonus)}<span>first race today</span></div>` : '')
             + `<div class="sr-cash-total">Wallet: <b>${SRGarage.money(res.cash)}</b></div>`
             + (un.length ? `<div class="sr-cash-unlock">${un.some(i => i.legend) ? '★ LEGENDARY' : '🏅'} UNLOCKED: ${un.map(i => `<b>${esc(i.name)}</b>`).join(', ')}! <a href="#" id="sr-res-hangar">Equip in the Hangar</a></div>` : '');

@@ -138,6 +138,7 @@
         const before = allItems().filter(owns).map(i => i.id);
         let base = info.dnf ? LAST_PAY : (PAYOUT[info.place - 1] || LAST_PAY);
         if (info.easy) base = Math.round(base * 0.5);   // 🟢 easy mode pays half
+        else if (info.quick) base = Math.round(base * 1.5);   // ⚡ online quick matches pay 50% more
         let bonus = 0;
         if (G.bonusDay !== info.day) { G.bonusDay = info.day; bonus = DAILY_BONUS; }
         const total = base + bonus;
@@ -149,7 +150,7 @@
         if (!info.dnf && !info.easy && info.target === 15 && !(G.usedThisRace > 0) && isFinite(info.finish) && info.finish > 0 && (!G.bestNoBoost || info.finish < G.bestNoBoost)) G.bestNoBoost = Math.round(info.finish);
         shuffleNow(); save();
         const unlocked = allItems().filter(i => owns(i) && !before.includes(i.id) && i.challenge);
-        return { base, bonus, total, cash: G.cash, unlocked, easy: !!info.easy };
+        return { base, bonus, total, cash: G.cash, unlocked, easy: !!info.easy, quick: !!info.quick && !info.easy };
     }
     // stats from space-race.js are recorded right before raceEnded(); unlocks that come from them
     // are caught by comparing against what was owned when the race started
