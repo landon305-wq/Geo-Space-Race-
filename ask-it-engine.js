@@ -283,5 +283,69 @@ window.AskEngine = (function () {
         if (out.kind === 'vague' && !out.others.length) out = { kind: 'right', web: true, page: firstPage[target], query, pts: 90 };
         return (webCache[key] = out);
     }
-    return { judge, assess, webCheck, examples, factCount, facts, STATES, COUNTRIES, norm, prior };
+    // ---------- VERIFY: does Wikipedia back up this clue about THIS place? ----------
+    // Reads the answer's own article (and the top search results for the clue + the answer) and looks for one spot
+    // where the clue's key words show up together. It only ever says "fits" or "couldn't check", never "wrong".
+    const PAGE = { us: { Georgia: 'Georgia (U.S. state)', Washington: 'Washington (state)', 'New York': 'New York (state)' },
+        world: { Georgia: 'Georgia (country)', Micronesia: 'Federated States of Micronesia', Palestine: 'State of Palestine', Gambia: 'The Gambia', Bahamas: 'The Bahamas', 'Timor-Leste': 'East Timor',
+            "Côte d'Ivoire": 'Ivory Coast', 'Republic of the Congo': 'Republic of the Congo', 'Democratic Republic of the Congo': 'Democratic Republic of the Congo', Ireland: 'Republic of Ireland' } };
+    const FILLER = /^(capital|city|biggest|famous|state|country|nation|known|home|located|place|also|first|world|worlds|well|best|top|thing|things|kind|type|really|lot|lots|many|much|some|only|between|near|around|has|have|had|got|its|it's|alot|called|named|where|when|whose|which|what|who|one|ones|did|does|do|was|were|been|being|very|more|less|most|least|other|another|there|here|their|them|they|people|person|used|use|uses|made|make|makes|come|comes|came|from|this|that|these|those|name|answer|question)$/;
+    const wikiCache = {};
+    async function wikiJSON(params, ms) {
+        const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&' + params;
+        const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), ms) : null;
+        try { const r = await fetch(url, ctl ? { signal: ctl.signal } : undefined); return await r.json(); } finally { if (tm) clearTimeout(tm); }
+    }
+    const stemEq = (t, w) => tokEq(t, w) || (w.length >= 5 && t.length >= 4 && (t.startsWith(w.slice(0, Math.max(4, w.length - 3))) || w.startsWith(t.slice(0, Math.max(4, t.length - 3)))) && t[0] === w[0]);
+    async function verify(text, target, map, ms = 8000) {
+        const own = new Set(placeToks[target] || []);
+        let words = toks(text).filter(t => !STOP.has(t) && !FILLER.test(t) && !own.has(t) && (t.length >= 3 || /^\d+$/.test(t)));
+        words = [...new Set(words)];
+        if (!words.length) return { kind: 'unknown', reason: 'no-words' };
+        const key = map + '|' + target + '|' + words.join(' ');
+        if (wikiCache[key]) return wikiCache[key];
+        const title = (PAGE[map] && PAGE[map][target]) || target;
+        const searchName = map === 'us' ? target + (target === 'Washington' || target === 'New York' || target === 'Georgia' ? ' state' : '') : target;
+        let main = null, hits = [];
+        try {
+            const [a, b] = await Promise.all([
+                wikiJSON('prop=extracts&explaintext=1&exsectionformat=plain&titles=' + encodeURIComponent(title), ms).catch(() => null),
+                wikiJSON('generator=search&gsrnamespace=0&gsrlimit=6&prop=extracts&exintro=1&explaintext=1&exlimit=6&gsrsearch=' + encodeURIComponent(words.join(' ') + ' ' + searchName), ms).catch(() => null)]);
+            if (!a && !b) return { kind: 'offline' };
+            main = a && a.query && a.query.pages && a.query.pages[0] && a.query.pages[0].extract ? a.query.pages[0] : null;
+            hits = ((b && b.query && b.query.pages) || []).filter(p => p.extract).sort((x, y) => x.index - y.index);
+        } catch (e) { return { kind: 'offline' }; }
+        const re = mentionRe(target, map);
+        const need = words.length <= 2 ? words.length : words.length <= 4 ? words.length - 1 : Math.ceil(words.length * 0.7);
+        const rarest = words.slice().sort((x, y) => (df[x] || 0) - (df[y] || 0) || y.length - x.length)[0];
+        function scan(pageText, isMain, pageTitle) {
+            const clean = pageText.normalize('NFD').replace(/[̀-ͯ]/g, '');
+            const sents = clean.split(/(?<=[.!?])\s+|\n+/).filter(s => s.trim().length > 3);
+            const stoks = sents.map(s => toks(s));
+            const titleMentions = (() => { re.lastIndex = 0; return re.test(pageTitle.normalize('NFD').replace(/[̀-ͯ]/g, '')); })();
+            let best = null, pos = 0;
+            for (let i = 0; i < sents.length; i++) {
+                const win = stoks[i].concat(stoks[i + 1] || []), got = words.filter(w => win.some(t => stemEq(t, w)));
+                if (got.length >= need && (words.length < 3 || got.includes(rarest) || got.length === words.length)) {
+                    let tied = isMain || titleMentions;
+                    if (!tied) { const span = sents.slice(Math.max(0, i - 1), i + 2).join(' '); re.lastIndex = 0; tied = re.test(span); }
+                    if (tied && (!best || got.length > best.got)) best = { got: got.length, sent: sents[i].trim(), at: pos / Math.max(1, clean.length), i };
+                    if (best && best.got === words.length) break;
+                }
+                pos += sents[i].length + 1;
+            }
+            return best;
+        }
+        let out = { kind: 'unknown', words };
+        if (main) { const b = scan(main.extract, true, main.title);
+            if (b) { const lead = b.i < 8 || b.at < 0.06; out = { kind: 'fits', where: 'main', page: main.title, sent: b.sent, lead, pts: lead ? 30 : words.length >= 2 ? 60 : 30 }; } }
+        if (out.kind !== 'fits') for (const h of hits) {
+            if (main && h.title === main.title) continue;
+            const b = scan(h.title + '. ' + h.extract, false, h.title);
+            if (b) { out = { kind: 'fits', where: 'other', page: h.title, sent: b.sent, pts: words.length >= 2 ? 85 : 60 }; break; }
+        }
+        if (out.kind === 'fits') { const s = out.sent.replace(/\s+/g, ' '); const w = s.split(' '); out.snip = w.length > 24 ? w.slice(0, 24).join(' ') + '…' : s; out.sig = 'wiki:' + out.page.toLowerCase() + ':' + words.slice().sort().join(' '); }
+        return (wikiCache[key] = out);
+    }
+    return { judge, assess, webCheck, verify, examples, factCount, facts, STATES, COUNTRIES, norm, prior, content };
 })();

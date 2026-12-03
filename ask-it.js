@@ -139,17 +139,34 @@
     function paintTimer() { $('tLbl').textContent = Math.max(0, left); $('ring').style.strokeDashoffset = String(157.1 * (1 - Math.max(0, left) / SECS)); $('ring').style.stroke = left <= 10 ? '#f87171' : '#38bdf8'; }
 
     // ---------- grading ----------
+    const BUMP = { 10: 30, 15: 30, 30: 60, 60: 85, 85: 100, 100: 100 };
+    const listYes = ps => { let y = [...new Set(ps.map(p => p.yes))]; y = y.filter(a => !y.some(b => b !== a && b.includes(a.replace(/^is /, '')))); return y.length <= 1 ? y.join('') : y.slice(0, -1).join(', ') + ' and ' + y[y.length - 1]; };
+    function fitNote(fit, map) { const n = fit.length, u = map === 'us' ? (n === 1 ? 'state' : 'states') : (n === 1 ? 'country' : 'countries');
+        return n === 1 ? ` It's the only ${u} that fits!` : n <= 5 ? ` ${n} ${u} fit: ${fit.join(', ')}.` : ` ${n} ${u} fit.`; }
     async function grade(text) {
-        const map = mapOf(cur); let r = E.assess(text, cur, map);
-        if (r.kind === 'unknown' || r.kind === 'nofit') {
-            msg('🌐 Checking that clue on Wikipedia…');
-            let w = { kind: 'offline' };
-            try { w = await withTimeout(E.webCheck(text, cur, map), 8000); } catch (e) {}
-            if (w.kind === 'right') r = { kind: 'fits', pts: 85, why: `Wikipedia${w.page ? `'s "${w.page}" article` : ''} points to ${cur}. A deep cut!`, sig: 'wiki:' + String(w.page || text).toLowerCase() };
-            else if (w.kind === 'vague' && r.kind === 'unknown') r = { kind: 'fits', pts: 60, why: `Wikipedia${w.page ? `'s "${w.page}" article` : ''} links that to ${cur} (along with a few other places).`, sig: 'wiki:' + String(w.page || text).toLowerCase() };
-            else if (w.kind === 'elsewhere' && r.kind === 'unknown') r = { kind: 'nofit', why: `Wikipedia${w.page ? `'s "${w.page}" article` : ''} points somewhere else${w.guess ? ': ' + w.guess : ''}.` };
+        const map = mapOf(cur), base = E.assess(text, cur, map);
+        if (base.kind === 'giveaway') return base;
+        if (base.kind === 'nofit' && /ruled out/.test(base.why || '')) return Object.assign(base, { full: true });
+        let R = { preds: [] };
+        try { R = await window.AskRules.check(text, cur, map); } catch (e) {}
+        if (R.preds.length) {
+            if (!R.ok) return { kind: 'nofit', full: true, why: `${cur} ${R.bad[0].no}.` };
+            let pts = window.AskRules.points(R), why = `${cur} ${listYes(R.preds)}.` + fitNote(R.fit, map), sig = 'rule:' + R.preds.map(p => p.yes).sort().join('+');
+            if (E.content(R.rest).filter(w => w.length >= 3 || /^\d+$/.test(w)).length) {
+                const a = E.assess(R.rest, cur, map);
+                if (a.kind === 'nofit') return a;
+                if (a.kind === 'fits') { pts = BUMP[Math.max(pts, a.pts)]; why = a.why + ' ' + `${cur} ${listYes(R.preds)}.`; sig += '+' + a.sig; }
+                else { msg('🌐 Checking the rest of your clue on Wikipedia…'); const v = await E.verify(R.rest, cur, map);
+                    if (v.kind === 'fits') { pts = BUMP[Math.max(pts, v.pts)]; why += ` Wikipedia (${v.page}): “${v.snip}”`; sig += '+' + v.sig; }
+                    else why += ' (I couldn\'t check the rest of your clue, so it scores on the part I could.)'; }
+            }
+            return { kind: 'fits', pts, why, sig };
         }
-        return r;
+        if (base.kind === 'empty' || base.kind === 'fits' || base.kind === 'nofit') return base;
+        msg('🌐 Checking that clue on Wikipedia…');
+        const v = await E.verify(text, cur, map);
+        if (v.kind === 'fits') return { kind: 'fits', pts: v.pts, why: `Wikipedia (${v.page}): “${v.snip}”`, sig: v.sig };
+        return { kind: v.kind === 'offline' ? 'offline' : 'unknown' };
     }
     async function submit(timeUp) {
         if (locked || busy) return;
@@ -168,8 +185,9 @@
         let m;
         if (r.kind === 'giveaway') m = `🙈 You can't say <b>${esc(cur)}</b> itself. Describe it instead!`;
         else if (r.kind === 'empty') m = `✏️ Write a clue that ${esc(cur)} is the answer to.`;
-        else if (r.kind === 'nofit') m = `🧭 That doesn't fit ${esc(cur)}. ${r.why ? esc(r.why) : ''}`;
-        else m = `🔎 I couldn't confirm that, even on Wikipedia. Try another angle: a city, landmark, team, food, famous person, neighbor or bit of history.`;
+        else if (r.kind === 'nofit') m = r.full ? `🧭 ${esc(r.why)}` : `🧭 That doesn't fit ${esc(cur)}. ${r.why ? esc(r.why) : ''}`;
+        else if (r.kind === 'offline') m = `📡 Couldn't reach Wikipedia to check that. Try a clue about a city, landmark, neighbor, or the name's letters.`;
+        else m = `🔎 I couldn't confirm that about ${esc(cur)}: it's not in my fact bank and Wikipedia doesn't back it up. Try wording it differently.`;
         if (timeUp || left <= 0) return finishRound({ pts: 0, text, why: m.replace(/<[^>]+>/g, '') });
         SND.warn(); msg(m + ` <span class="sub">(${left}s left, try again)</span>`, true);
         $('qBox').classList.remove('shake'); void $('qBox').offsetWidth; $('qBox').classList.add('shake'); $('qBox').focus();
@@ -222,5 +240,5 @@
     $('endBtn').onclick = () => { clearInterval(timer); results(); };
     document.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('revealBox').classList.contains('hidden') && document.activeElement !== $('qBox')) { e.preventDefault(); $('nextBtn').click(); } });
     refreshStart(); show('startCard');
-    window.ReverseTrivia = { startDaily, startUnlimited, state: () => ({ mode, cur, idx, score, log, left }), dailySet, setLeft: v => { left = v; }, crowdAdjust };
+    window.ReverseTrivia = { grade: async (t, c) => { const old = cur; cur = c; try { return await grade(t); } finally { cur = old; } }, startDaily, startUnlimited, state: () => ({ mode, cur, idx, score, log, left }), dailySet, setLeft: v => { left = v; }, crowdAdjust };
 })();
