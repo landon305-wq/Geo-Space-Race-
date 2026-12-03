@@ -7,23 +7,23 @@ const SP = G.SPACE = {
   gold:{col:'#ffcf33',ic:'$',name:'Gold',info:'+3 coins'},
   trap:{col:'#e63946',ic:'!',name:'Trap',info:'Lose coins or get knocked back'},
   glyph:{col:'#9b5de5',ic:'?',name:'Glyph',info:'Draw a mystery glyph card'},
-  vine:{col:'#3bb273',ic:'⇡',name:'Vine',info:'Climb the vine up to a higher tier!'},
-  snake:{col:'#2d5a27',ic:'~',name:'Snake',info:'Slide down the snake!'},
+  springF:{col:'#3bd16f',ic:'⇈',name:'Spring',info:'BOING! Launches you forward'},
+  springB:{col:'#ff6b3d',ic:'⇊',name:'Back Spring',info:'BOING! Launches you backward (a Lucky Charm blocks it)'},
   shrine:{col:'#3bd1ff',ic:'◆',name:'Shrine',info:'Receive a free item'},
   shop:{col:'#ff8c1a',ic:'⚱',name:'Shop',info:'Buy items with coins — you can stop in just by walking past!'},
   duel:{col:'#ff5fa2',ic:'⚔',name:'Duel',info:'Challenge a rival to a 1-on-1 minigame for coins!'},
-  goal:{col:'#ffd23f',ic:'☀',name:'Sun Idol',info:'Reach it to win!'},
+  goal:{col:'#ffd23f',ic:'☀',name:'Sun Idol',info:'Reach the top, then roll 8 or higher to claim it. Every miss lowers your number by 1!'},
   gate:{col:'#8a8a9a',ic:'#',name:'Stone Gate',info:'Roll at least the number on the gate to pass, or you stop in front of it'}
 };
 G.ITEMS = {
-  die:{name:'Golden Die',ic:'🎲',price:6,desc:'+4 to your roll'},
-  sandals:{name:'Double Dice',ic:'👟',price:8,desc:'Roll one extra die'},
-  triple:{name:'Triple Dice',ic:'🎰',price:14,desc:'Roll two extra dice'},
-  key:{name:'Gate Key',ic:'🗝️',price:6,desc:'Opens any stone gate automatically'},
-  charm:{name:'Lucky Charm',ic:'🍀',price:5,desc:'Blocks one snake, trap or setback'},
-  glove:{name:'Thief Glove',ic:'🧤',price:10,desc:'Steal 8 coins from a rival of your choice'},
-  warp:{name:'Warp Idol',ic:'🗿',price:12,desc:'Teleport 4–9 spaces ahead'},
-  mirror:{name:'Swap Mirror',ic:'🪞',price:12,desc:'Swap places with the leader'}
+  die:{name:'Golden Die',ic:'🎲',price:5,desc:'+3 to your roll'},
+  sandals:{name:'Double Dice',ic:'👟',price:9,desc:'Roll one extra die'},
+  triple:{name:'Triple Dice',ic:'🎰',price:16,desc:'Roll two extra dice'},
+  key:{name:'Gate Key',ic:'🗝️',price:6,desc:'Opens any stone gate (not the Sun Idol)'},
+  charm:{name:'Lucky Charm',ic:'🍀',price:4,desc:'Blocks one back spring, trap or setback'},
+  glove:{name:'Thief Glove',ic:'🧤',price:7,desc:'Steal up to 10 coins from a rival you pick'},
+  warp:{name:'Warp Idol',ic:'🗿',price:10,desc:'Teleport 4–8 spaces ahead instead of rolling'},
+  mirror:{name:'Swap Mirror',ic:'🪞',price:20,desc:'Swap places with the leader'}
 };
 G.MAXITEMS=3;
 const TH=4; // tier height
@@ -41,13 +41,13 @@ G.Board = function(size){
   for(let i=1;i<N-1;i++) if(sp[i].type==='shop') sp[i].type='gold';
   (size==='short'?[0.17,0.6]:[0.13,0.42,0.68,0.9]).forEach(f=>{ let i=Math.round(N*f); while(sp[i].type==='shrine') i++; sp[i].type='shop'; });
   this.links={};
-  const free=i=>i>0&&i<N-1&&!['shrine','vine','snake','shop'].includes(sp[i].type)&&!this.links[i]&&!sp[i].land&&!sp[i].gate;
-  const near=(i,dir)=>{ while(!free(i)) i+=dir; return i; };
-  const mkLink=(fromF,jump,type)=>{ let a=near(Math.round(N*fromF),1); let b=G.clamp(a+jump,1,N-2); while(this.links[b]||sp[b].land||['shrine','vine','snake','shop'].includes(sp[b].type)) b+=type==='vine'?-1:1; sp[a].type=type; sp[b].type='stone'; sp[b].land=true; this.links[a]=b; };
-  mkLink(0.1,9,'vine'); mkLink(0.44,8,'vine'); mkLink(0.66,7,'vine');
-  mkLink(0.36,-9,'snake'); mkLink(0.6,-8,'snake'); mkLink(0.88,-9,'snake');
-  const gates = size==='short'?[[0.35,5],[0.7,7]]:[[0.3,4],[0.55,6],[0.82,8]];
-  gates.forEach(([f,n])=>{ let i=Math.round(N*f); while(!free(i)||!free(i+1)) i++; sp[i].gate=n; });
+  const free=i=>i>0&&i<N-2&&!['shrine','springF','springB','shop'].includes(sp[i].type)&&!this.links[i]&&!sp[i].land&&!sp[i].gate;
+  const near=(i,dir)=>{ for(let d=0;d<N;d++){ if(free(i+d*dir)) return i+d*dir; if(free(i-d*dir)) return i-d*dir; } return 1; };
+  const mkLink=(fromF,jump,type)=>{ let a=near(Math.round(N*fromF),1); let b=G.clamp(a+jump,1,N-2); let guard=0; while((this.links[b]||sp[b].land||b===a||['shrine','springF','springB','shop'].includes(sp[b].type))&&guard++<N) b=G.clamp(b+(type==='springF'?-1:1),1,N-2); sp[a].type=type; sp[b].type='stone'; sp[b].land=true; this.links[a]=b; };
+  mkLink(0.1,6,'springF'); mkLink(0.44,5,'springF'); mkLink(0.66,5,'springF');
+  mkLink(0.36,-6,'springB'); mkLink(0.6,-5,'springB'); mkLink(0.88,-6,'springB');
+  const gates = size==='short'?[[0.3,4],[0.55,5],[0.78,6]]:[[0.22,4],[0.42,5],[0.62,6],[0.82,7]];
+  gates.forEach(([f,n])=>{ const i0=Math.round(N*f); for(let d=0;d<N;d++){ for(const i of [i0+d,i0-d]){ if(free(i)&&free(i+1)){ sp[i].gate=n; return; } } } });
   this.sp=sp;
   const R=G.makeRng(777); this.palms=[]; for(let i=0;i<46;i++){ const a=R()*Math.PI*2, d=R.range(48,66); this.palms.push({x:Math.cos(a)*d,z:Math.sin(a)*d,h:R.range(9,14),lean:R.range(-0.3,0.3),ph:R()*6}); }
   this.rocks=[]; for(let i=0;i<20;i++){ const a=R()*Math.PI*2,d=R.range(40,58); this.rocks.push({x:Math.cos(a)*d,z:Math.sin(a)*d,s:R.range(1,2.5)}); }
@@ -98,8 +98,10 @@ G.Board.prototype.draw=function(c,cam,t,players,focus,opts={}){
   for(let k=0;k<T;k++){ const S=B.S[k], y=(k+1)*TH; for(const [sx,sz] of [[1,1],[-1,1],[-1,-1],[1,-1]]) add(k,sx*(S-0.8),y,sz*(S-0.8),(p)=>G.torch(c,p.x,p.y,t,Math.min(1.6,22/p.z))); }
   for(let i=0;i<B.N-2;i++){ const a=B.sp[i], b=B.sp[i+1]; if(a.tier!==b.tier){ for(let s=0;s<5;s++){ const u=(s+0.5)/5; const x=G.lerp(a.x,b.x,u), z=G.lerp(a.z,b.z,u), y=G.lerp(a.y,b.y,u); add(a.tier,x,y,z,()=>{ const w=1.6; poly(c,[[x-w,y,z-w],[x+w,y,z-w],[x+w,y,z+w],[x-w,y,z+w]],'#9a7b52','rgba(40,20,5,.5)',1); }); } } }
   B.sp.forEach((s,i)=>{ const T2=SP[s.type];
-    if(s.type==='goal'){ add(T,0,s.y,0,(p)=>{ disc(c,0,s.y,0,4,'#e8c060','#7a5a20'); G.idol(c,p.x,p.y,Math.min(3,60/p.z),t); }); return; }
-    add(s.tier,s.x,s.y,s.z,(p)=>{ disc(c,s.x,s.y,s.z,1.95,T2.col,'#4a3420'); if(T2.ic) G.txt(c,T2.ic,p.x,p.y,Math.max(9,26*18/p.z),'#fff',undefined,{ow:3});
+    if(s.type==='goal'){ add(T,0,s.y,0,(p)=>{ disc(c,0,s.y,0,4,'#e8c060','#7a5a20'); G.idol(c,p.x,p.y,Math.min(3,60/p.z),t); const m=proj(0,s.y+9,0); if(m){ const sz=Math.max(11,1.9*F/m.z); G.rr(c,m.x-sz*1.3,m.y-sz*0.75,sz*2.6,sz*1.5,sz*0.35,'#ffcf33','#5a3a00',2); G.txt(c,(opts.summitNeed||8)+'+',m.x,m.y+1,sz*1.1,'#5a2a00',undefined,{outline:false}); } }); return; }
+    add(s.tier,s.x,s.y,s.z,(p)=>{ disc(c,s.x,s.y,s.z,1.95,T2.col,'#4a3420');
+      if(s.type==='springF'||s.type==='springB'){ const bob=Math.abs(Math.sin(t*4+i))*0.5; const top=proj(s.x,s.y+1.4+bob,s.z); if(top){ const sz=Math.max(6,0.9*F/top.z); c.strokeStyle='#d8dde3'; c.lineWidth=Math.max(2,sz*0.25); c.beginPath(); for(let k=0;k<=8;k++){ const yy=G.lerp(p.y,top.y,k/8); c.lineTo(p.x+(k%2?sz:-sz),yy); } c.stroke(); G.rr(c,top.x-sz*1.3,top.y-sz*0.5,sz*2.6,sz*0.7,3,T2.col,'#2a1a0c',1.5); } return; }
+      if(T2.ic) G.txt(c,T2.ic,p.x,p.y,Math.max(9,26*18/p.z),'#fff',undefined,{ow:3});
       if(i%5===0&&i>0&&p.z<60) G.txt(c,String(i),p.x,p.y+Math.max(10,40*12/p.z),Math.max(9,13*18/p.z),'#ffe7b0'); });
     if(s.gate){ const n=B.sp[i+1]; const gx=(s.x+n.x)/2, gz=(s.z+n.z)/2, dx=n.x-s.x, dz=n.z-s.z, l=Math.hypot(dx,dz)||1; const px=-dz/l*2.6, pz=dx/l*2.6;
       add(s.tier,gx,s.y,gz,()=>{ const open=opts.gateFlash===i; for(const sg of[-1,1]){ const x=gx+px*sg, z=gz+pz*sg; const a=proj(x,s.y,z), b=proj(x,s.y+5,z); if(a&&b){ c.strokeStyle='#7d7468'; c.lineWidth=Math.max(3,1.5*F/a.z); c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.stroke(); } }
@@ -107,13 +109,6 @@ G.Board.prototype.draw=function(c,cam,t,players,focus,opts={}){
         const drop=open?4.6:0; const b1=proj(gx-px,s.y+0.3+drop,gz-pz), b2=proj(gx+px,s.y+0.3+drop,gz+pz), t1=proj(gx-px,s.y+4.8,gz-pz), t2=proj(gx+px,s.y+4.8,gz+pz);
         if(b1&&b2&&t1&&t2){ c.fillStyle='rgba(110,100,90,.93)'; c.beginPath(); c.moveTo(b1.x,b1.y); c.lineTo(b2.x,b2.y); c.lineTo(t2.x,t2.y); c.lineTo(t1.x,t1.y); c.closePath(); c.fill(); c.strokeStyle='rgba(40,30,20,.6)'; c.lineWidth=2; c.stroke(); }
         const m=proj(gx,s.y+3,gz); if(m){ const sz=Math.max(10,1.7*F/m.z); G.rr(c,m.x-sz,m.y-sz*0.7,sz*2,sz*1.4,sz*0.3,'#ffcf33','#5a3a00',2); G.txt(c,s.gate+'+',m.x,m.y+1,sz,'#5a2a00',undefined,{outline:false}); } }); } });
-  for(const a in B.links){ const A=B.sp[a], Bb=B.sp[B.links[a]]; const lo=A.y<Bb.y?A:Bb; const vine=A.type==='vine';
-    add(lo.tier,lo.x*1.03,lo.y,lo.z*1.03,()=>{ const pts=[]; for(let k=0;k<=18;k++){ const u=k/18; const out=1+Math.sin(u*Math.PI)*0.16; let x=G.lerp(A.x,Bb.x,u)*out, z=G.lerp(A.z,Bb.z,u)*out, y=G.lerp(A.y,Bb.y,u)+Math.sin(u*Math.PI)*3;
-        if(!vine){ const w=Math.sin(u*Math.PI*5+t*2)*0.8; x+=w*Math.cos(u*9); z+=w*Math.sin(u*9); } const p=proj(x,y+0.6,z); if(p) pts.push(p); }
-      if(pts.length<2) return; c.lineCap='round'; c.strokeStyle=vine?'#2d7a2d':'#3b6b2b'; c.lineWidth=Math.max(4,1.2*F/pts[0].z); c.beginPath(); pts.forEach((q,i)=>i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)); c.stroke();
-      if(vine) pts.forEach((q,i)=>{ if(i%3===1){ c.fillStyle='#3bb273'; c.beginPath(); c.ellipse(q.x+6,q.y,9,4,0.6,0,7); c.fill(); } });
-      else { c.strokeStyle='#c8d86b'; c.lineWidth=2; c.setLineDash([5,9]); c.stroke(); c.setLineDash([]); const h=pts[0]; G.circle(c,h.x,h.y-6,Math.max(6,1.1*F/h.z),'#3b6b2b'); G.circle(c,h.x-3,h.y-8,2.5,'#ff3030'); G.circle(c,h.x+3,h.y-8,2.5,'#ff3030'); }
-      c.lineCap='butt'; }); }
   const groups={}; players.forEach((p,i)=>{ if(!p.drawAt) (groups[p.pos]=groups[p.pos]||[]).push(i); });
   players.forEach((p,i)=>{ let w; if(p.drawAt) w=p.drawAt; else { const s=B.pos(p.pos), gp=groups[p.pos], k=gp.indexOf(i), n=gp.length; const ox=(k-(n-1)/2)*1.7; w={x:s.x+V.r.x*ox,y:s.y,z:s.z+V.r.z*ox}; }
     const tier=p.drawAt?(p.drawTier!==undefined?p.drawTier:tierAt(B,w)):B.sp[G.clamp(p.pos,0,B.N-1)].tier;
