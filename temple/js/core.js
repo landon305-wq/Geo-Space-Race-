@@ -42,7 +42,7 @@ G.initCanvas = function(el){
 G.begin = function(){ ctx.setTransform(scale,0,0,scale,0,0); };
 
 // ---------- Input ----------
-const keys = {}, edge = {};
+const keys = {}, edge = {}, rawK = {}, rawE = {};
 const KEYMAP = { ' ':'a', 'Enter':'a', 'z':'a', 'Z':'a', 'x':'a', 'X':'a',
   'ArrowLeft':'l','a':'l','A':'l','ArrowRight':'r','d':'r','D':'r','ArrowUp':'u','w':'u','W':'u','ArrowDown':'d','s':'d','S':'d',
   'Escape':'esc','p':'esc','P':'esc' };
@@ -53,11 +53,12 @@ function release(k){ keys[k]=false; }
 G.press = press; G.release = release;
 addEventListener('keydown', e=>{
   if(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='SELECT')) return;
+  rawK[e.code]=true; if(!e.repeat) rawE[e.code]=true;
   const k = KEYMAP[e.key]; if(!k) return;
   e.preventDefault(); if(!e.repeat) press(k);
 });
-addEventListener('keyup', e=>{ const k=KEYMAP[e.key]; if(k) release(k); });
-addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; });
+addEventListener('keyup', e=>{ rawK[e.code]=false; const k=KEYMAP[e.key]; if(k) release(k); });
+addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; for(const k in rawK) rawK[k]=false; });
 G.bindPointer = function(el){
   const pos = e=>{ const r=el.getBoundingClientRect(); G.pointer.x=(e.clientX-r.left)/r.width*W; G.pointer.y=(e.clientY-r.top)/r.height*H; };
   el.addEventListener('pointerdown', e=>{ e.preventDefault(); pos(e); G.pointer.down=true; G.pointer.clicked=true; press('tap'); });
@@ -73,11 +74,15 @@ G.readInput = function(){
     left: !!keys.l, right: !!keys.r, up: !!keys.u, down: !!keys.d,
     pl: !!edge.l, pr: !!edge.r, pu: !!edge.u, pd: !!edge.d,
     click: p.clicked, x: p.x, y: p.y, mdown: p.down, moved: p.moved,
-    esc: !!edge.esc, keyA: !!edge.a
+    esc: !!edge.esc, keyA: !!edge.a, raw:{k:Object.assign({},rawK), e:Object.assign({},rawE)}
   };
+  for(const k in rawE) delete rawE[k];
   for(const k in edge) edge[k]=false; p.clicked=false; p.moved=false;
   return inp;
 };
+G.SETS={ wasd:{u:['KeyW'],d:['KeyS'],l:['KeyA'],r:['KeyD'],a:['Space','KeyF','KeyE','KeyQ']}, arrows:{u:['ArrowUp'],d:['ArrowDown'],l:['ArrowLeft'],r:['ArrowRight'],a:['Enter','NumpadEnter','ShiftRight','Slash','Numpad0','ControlRight']} };
+G.fromSet=function(raw,set){ const any=(m,l)=>l.some(c=>m[c]); const K=raw.k,E=raw.e;
+  return {press:any(E,set.a),held:any(K,set.a),left:any(K,set.l),right:any(K,set.r),up:any(K,set.u),down:any(K,set.d),pl:any(E,set.l),pr:any(E,set.r),pu:any(E,set.u),pd:any(E,set.d),click:false,x:G.W/2,y:G.H/2,mdown:false}; };
 G.emptyInput = ()=>({press:false,held:false,left:false,right:false,up:false,down:false,pl:false,pr:false,pu:false,pd:false,click:false,x:W/2,y:H/2,mdown:false});
 
 // ---------- Audio ----------
@@ -236,7 +241,7 @@ G.Buttons.prototype.draw=function(c,t){
   this.list.forEach((b,i)=>{
     const on=i===this.sel, pulse=on?Math.sin(t*6)*2:0;
     G.rr(c,b.x-pulse,b.y-pulse,b.w+pulse*2,b.h+pulse*2,12,b.disabled?'#5b4a3a':(on?(b.color||'#ffb627'):'#7a5230'),on?'#fff6d5':'#2a1a0c',on?4:3);
-    G.txt(c,b.label,b.x+b.w/2,b.y+b.h/2+1,b.size||22,b.disabled?'#a99':'#fff');
+    const L=String(b.label).split('\n'), sz=b.size||22; L.forEach((ln,k)=>G.txt(c,ln,b.x+b.w/2,b.y+b.h/2+1+(k-(L.length-1)/2)*sz*1.15,k?sz*0.95:sz,b.disabled?'#a99':(k?'#ffcf33':'#fff')));
   });
 };
 })();

@@ -40,11 +40,11 @@ const titleBoard=new G.Board('std');
 const parade=CH.presets.map((p,i)=>({look:p,x:-100-i*130}));
 const titleScene={ touch:null,
   update(dt){ parade.forEach(p=>{ p.x+=70*dt; if(p.x>W+80) p.x-=W+300; }); },
-  draw(c,t){ titleBoard.draw(c,560+Math.sin(t*0.2)*80,t,[],-1); c.fillStyle='rgba(20,10,5,.35)'; c.fillRect(0,0,W,H);
+  draw(c,t){ titleBoard.draw(c,{tx:0,ty:9,tz:0,yaw:t*0.07,pitch:0.42,dist:100},t,[],-1); c.fillStyle='rgba(20,10,5,.35)'; c.fillRect(0,0,W,H);
     const y=G.cssScale&&document.body.classList.contains('portrait')?120:100;
     c.save(); c.translate(480,y); c.rotate(Math.sin(t*1.5)*0.015);
     G.txt(c,'TEMPLE',0,-34,84,'#ffcf33',undefined,{ow:14,oc:'#3a1a00'}); G.txt(c,'OF TRIALS',0,40,58,'#fff6d5',undefined,{ow:12,oc:'#3a1a00'}); c.restore();
-    G.txt(c,'A party board game · 30 minigames · 1–4 players',480,y+96,20,'#ffe7b0',undefined,{font:G.BODY,weight:'900'});
+    G.txt(c,'3D party board game · 38 minigames · play online with friends',480,y+96,20,'#ffe7b0',undefined,{font:G.BODY,weight:'900'});
     parade.forEach((p,i)=>CH.draw(c,p.x,505,74,p.look,t+i,{pose:'run'}));
   } };
 function toTitle(){ abortFlow(); leaveOnline(); G.scene=titleScene; setTouch(null); show('title'); G.music('board'); }
@@ -85,9 +85,9 @@ function drawCreator(t){ if(!$('creator').classList.contains('on')) return; cons
 
 // ---------- free play ----------
 $('tFree').onclick=()=>{ G.audioUnlock(); const L=$('glist'); L.innerHTML='';
-  G.GAMES.forEach((g,i)=>{ const b=document.createElement('button'); b.className='gcard'; b.innerHTML=`<span class="num">#${i+1}</span><b>${g.name}</b><small>${g.controls}</small>`; b.onclick=()=>freePlay(g); L.appendChild(b); }); show('freeplay'); };
+  G.ALLGAMES().forEach((g,i)=>{ const b=document.createElement('button'); b.className='gcard'+(g.ffa?' ffa':''); b.innerHTML=`<span class="num">${g.ffa?'4P':'#'+(i+1)}</span><b>${g.ffa?'★ ':''}${g.name}</b><small>${g.ffa?'Everyone at once · ':''}${g.controls}</small>`; b.onclick=()=>freePlay(g); L.appendChild(b); }); show('freeplay'); };
 $('fBack').onclick=()=>show('title'); $('fSetup').onclick=()=>{ $('tPlay').onclick(); };
-async function freePlay(g){ show(null); abortFlow(); const my=flowId; const ps=makePlayers(); G.music('mini'); await runMinigame(g,ps,ps.map((p,i)=>i),{free:true}); if(my!==flowId) return; G.scene=titleScene; setTouch(null); G.music('board'); $('tFree').onclick(); }
+async function freePlay(g){ show(null); abortFlow(); const my=flowId; const ps=makePlayers(); G.music('mini'); await runGame(g,ps,ps.map((p,i)=>i),{free:true}); if(my!==flowId) return; G.scene=titleScene; setTouch(null); G.music('board'); $('tFree').onclick(); }
 
 function makePlayers(){ return cfg.slots.map((s,i)=>({...s,slot:i})).filter(s=>s.type!=='off').map((s,k)=>({name:s.name,look:{skin:s.skin,outfit:s.outfit,hat:s.hat,eyes:s.eyes,acc:s.acc,hatColor:s.hatColor},cpu:s.type!=='human',skill:SKILL[s.type]||0.6,color:COLORS[s.slot],pos:0,coins:10,items:[],wins:0,stars:0})); }
 
@@ -147,9 +147,10 @@ function playTick(dt,inp){ const M=curMini(); if(!M) return; const g=M.game, s=M
   if(s.done||s.t>=g.dur){ M.phase='end'; M.onEnd(); } }
 let _mini=null; const curMini=()=>_mini;
 function drawMini(c,t,M){ _mini=M; const g=M.game;
+  if(M.ffa&&['ffacount','ffa','ffaend','ffadone'].includes(M.phase)) return drawFFA(c,t,M);
   if(M.phase==='intro'){ G.stoneBg(c,t); G.torch(c,70,220,t); G.torch(c,890,220,t);
     G.rr(c,120,40,720,470,26,'rgba(42,26,12,.92)','#c9a26b',5);
-    G.txt(c,M.opts.duel?'⚔ DUEL! ⚔':M.opts.free?'FREE PLAY':'MINIGAME #'+(G.GAMES.indexOf(g)+1),480,82,22,'#ffb627');
+    G.txt(c,M.opts.duel?'⚔ DUEL! ⚔':g.ffa?'★ '+M.pidx.length+'-PLAYER BRAWL ★ everyone at once!':M.opts.free?'FREE PLAY':'MINIGAME #'+(G.GAMES.indexOf(g)+1),480,82,22,g.ffa?'#ff5fa2':'#ffb627');
     G.txt(c,g.name,480,130,52,'#ffcf33',undefined,{ow:10});
     G.wrapText(c,g.desc,480,190,600,30,22,'#fff6e0');
     G.rr(c,270,300,420,44,12,'rgba(255,255,255,.08)'); G.txt(c,'🎮 '+g.controls,480,322,22,'#9ff0ff');
@@ -183,26 +184,82 @@ function drawMini(c,t,M){ _mini=M; const g=M.game;
 // ready-screen countdown flag
 const _po=playOne;
 
+
+// ---------- 4-player simultaneous minigames ----------
+G.ALLGAMES=()=>G.GAMES.concat(G.FFA);
+function runGame(g,players,pidx,opts){ return g.ffa?runFFA(g,players,pidx,opts):runMinigame(g,players,pidx,opts); }
+function runFFA(game,players,pidx,opts={}){
+  return new Promise(async resolve=>{ const my=flowId; const seed=(Math.random()*1e9)|0; const ON=!!(ONLINE&&ONLINE.host); const n=pidx.length;
+    const M={phase:'intro',game,players,pidx,ffa:true,cur:-1,scores:{},btn:new G.Buttons(),opts,seed,doneSet:[],remoteIn:{}}; _mini=M;
+    const locals=pidx.map((pi,k)=>k).filter(k=>!players[pidx[k]].cpu&&!players[pidx[k]].remote);
+    M.ctl=pidx.map(()=>null); if(locals.length===1) M.ctl[locals[0]]='all'; else if(locals.length>=2){ M.ctl[locals[0]]='wasd'; M.ctl[locals[1]]='arrows'; locals.slice(2).forEach(k=>M.ctl[k]='cpu'); }
+    M.me=locals.length===1?locals[0]:-1;
+    if(ON) NET.broadcast({type:'ffa',gi:G.FFA.indexOf(game),seed,pidx,opts:{duel:!!opts.duel}});
+    G.scene={ touch:null, update(dt,inp){ M.btn.update(inp); if(M.phase==='ffa') ffaTick(M,dt,inp); }, draw(c,t){ drawMini(c,t,M); } };
+    setTouch(null); G.music('mini');
+    let go=false; M.btn.set([{x:395,y:440,w:170,h:56,label:'▶ START',cb:()=>{go=true;}}]); M.btn.sel=0;
+    let waited=0; while(!go){ await sleep(0.03); waited+=0.03; if(my!==flowId) return; if((!locals.length&&waited>1.5)||(ON&&waited>30)) go=true; }
+    M.btn.set([]); M.r=G.makeRng(seed); M.ar=G.makeRng(seed^0x2545); M.s=game.init(M.r,n); M.s.t=0;
+    if(ON) NET.broadcast({type:'ffa_go',seed,s:M.s});
+    if(!pidx.some(pi=>!players[pi].cpu)&&cfg.watch!=='watch'&&!ON){ G.silent=true; const dt=1/30; let g2=0; const E=G.emptyInput();
+      while(!M.s.done&&M.s.t<game.dur&&g2++<20000){ M.s.t+=dt; game.update(M.s,dt,pidx.map((pi,k)=>Object.assign(G.emptyInput(),game.ai(M.s,k,players[pi].skill,M.ar)||{})),M.r); } G.silent=false; G.particles.length=0; G.floaters.length=0; }
+    else { M.phase='ffacount'; setTouch(locals.length===1?(game.touch||'dpad'):null);
+    for(let i=3;i>0;i--){ M.cd=i; G.sfx.count(); await sleep(0.7); if(my!==flowId) return; }
+    M.cd=0; G.sfx.go(); M.phase='ffa'; M.lastTick=99;
+    await new Promise(res=>{ M.onEnd=res; }); if(my!==flowId) return; }
+    const sc=game.scores(M.s); pidx.forEach((pi,k)=>M.scores[pi]=sc[k]);
+    if(ON) NET.broadcast({type:'ffa_st',seed,s:M.s,end:true});
+    M.phase='ffaend'; setTouch(null); G.sfx.fanfare(); await sleep(1.8); if(my!==flowId) return;
+    const list=rankScores(game,pidx.map(pi=>({pi,score:M.scores[pi]})));
+    const coinTable= pidx.length===2?[8,2]:pidx.length===3?[10,5,2]:[10,6,3,1];
+    list.forEach(e=>{ e.coins=opts.duel||opts.free?0:coinTable[e.rank-1]; });
+    M.results=list; M.phase='results'; M.rt0=0;
+    if(ON) NET.broadcast({type:'mini_res',seed,list:list.map(e=>({pi:e.pi,score:e.score,rank:e.rank,coins:e.coins}))});
+    await sleep(0.8); if(my!==flowId) return; await untilPress(12,0); if(my!==flowId) return;
+    resolve(list); }); }
+function ffaTick(M,dt,inp){ const g=M.game, s=M.s; s.t+=dt;
+  const inps=M.pidx.map((pi,k)=>{ const p=M.players[pi], c=M.ctl[k];
+    if(c==='all') return inp; if(c==='wasd'||c==='arrows') return G.fromSet(inp.raw,G.SETS[c]);
+    if(p.remote&&!p.cpu){ const ri=M.remoteIn[k]||{}; const o=Object.assign(G.emptyInput(),ri.held||{}); for(const e in (ri.edges||{})) if(ri.edges[e]) o[e]=true; ri.edges={}; return o; }
+    return Object.assign(G.emptyInput(),g.ai(s,k,p.cpu?p.skill:0.62,M.ar)||{}); });
+  g.update(s,dt,inps,M.r);
+  if(ONLINE&&ONLINE.host&&NET&&time-(M.lastSend||0)>0.05){ M.lastSend=time; NET.broadcast({type:'ffa_st',seed:M.seed,s}); }
+  const left=g.dur-s.t; if(left<3.5&&Math.ceil(left)!==M.lastTick&&left>0){ M.lastTick=Math.ceil(left); G.sfx.tick(); }
+  if(s.done||s.t>=g.dur){ M.phase='ffadone'; M.onEnd(); } }
+function ffaView(M){ const s=M.s; if(!M.client||!M.prevS||!s.p) return s; const u=G.clamp((time-M.sAt)/0.055,0,1);
+  return {...s,p:s.p.map((p,i)=>{ const q=M.prevS.p[i]; return q?{...p,x:G.lerp(q.x,p.x,u),y:G.lerp(q.y,p.y,u)}:p; })}; }
+function drawFFA(c,t,M){ const g=M.game, s=M.s; const looks=M.pidx.map(pi=>M.players[pi].look);
+  if(s) g.draw(c,ffaView(M),looks,t,M.me); else G.stoneBg(c,t); G.drawParticles(c,1/60); G.drawFloaters(c,1/60);
+  const sc=s?g.scores(s):M.pidx.map(()=>0); const n=M.pidx.length, cw=Math.min(180,(W-200)/n-8);
+  M.pidx.forEach((pi,k)=>{ const p=M.players[pi], x=10+k*(cw+8); G.rr(c,x,6,cw,40,12,'rgba(20,10,5,.8)',G.ffaUtil.PCOL[k],k===M.me?4:2); CH.draw(c,x+20,44,30,p.look,t+k,{pose:'idle'}); G.txt(c,p.name.slice(0,9),x+40,18,14,'#fff','left'); G.txt(c,g.fmt(sc[k]).replace(' survived',''),x+40,35,15,'#ffcf33','left'); });
+  const left=s?Math.max(0,g.dur-s.t):g.dur; G.rr(c,440,50,80,32,10,left<4?'rgba(160,20,20,.85)':'rgba(20,10,5,.8)'); G.txt(c,'⏱ '+Math.ceil(left),480,66,19,'#fff');
+  if(M.phase==='ffacount'){ c.fillStyle='rgba(0,0,0,.45)'; c.fillRect(0,0,W,H); G.txt(c,String(M.cd||''),480,250,140,'#ffcf33',undefined,{ow:16});
+    const ks=M.ctl.map((c2,k)=>c2==='wasd'?M.players[M.pidx[k]].name+': WASD + Space':c2==='arrows'?M.players[M.pidx[k]].name+': Arrows + Enter':c2==='cpu'?M.players[M.pidx[k]].name+': CPU (not enough controls)':null).filter(Boolean);
+    ks.forEach((k2,j)=>G.txt(c,k2,480,370+j*28,20,'#9ff0ff')); if(M.me>=0) G.txt(c,'You are '+['RED','BLUE','GREEN','YELLOW'][M.me]+'!',480,370,26,G.ffaUtil.PCOL[M.me]); }
+  if(M.phase==='ffa'&&s&&s.t<0.6) G.txt(c,'GO!',480,260,110,'#3bd16f',undefined,{ow:14});
+  if(M.phase==='ffaend'||M.phase==='ffadone'){ c.fillStyle='rgba(0,0,0,.4)'; c.fillRect(0,0,W,H); G.txt(c,'FINISH!',480,250,80,'#ffcf33',undefined,{ow:14}); } }
+
 // ---------- the board game ----------
 let B=null;
 function bannerMsg(text,sub,col='#ffcf33'){ B.banner={text,sub,col,t0:time}; }
 async function say(text,sub,col,dur=1.6){ bannerMsg(text,sub,col); await untilPress(dur,0.35); B.banner=null; }
 async function startGame(preset){ abortFlow(); const my=flowId;
   const players=preset||makePlayers(); const board=new G.Board(ONLINE&&ONLINE.host?ONLINE.len:cfg.len);
-  B={board,players,round:0,cam:board.base-300,camT:board.top-60,focus:-1,banner:null,dice:null,btn:new G.Buttons(),card:null,played:[],log:[]};
+  B={board,players,round:0,cam:board.camFor(null,true),camTarget:board.camFor(null,true),focus:-1,banner:null,dice:null,btn:new G.Buttons(),card:null,played:[],log:[]};
   G.scene=boardScene; setTouch(null); G.music('board');
   // flyover
-  B.cam=board.top-80; await say('TEMPLE OF TRIALS','Race to the Sun Idol at the top!','#ffcf33',2.2); if(my!==flowId) return;
-  await tween(1.6,u=>{ B.cam=G.lerp(board.top-80,board.base-330,G.ease(u)); }); if(my!==flowId) return;
+  B.camTarget={...board.camFor(null,true),yaw:2.2}; await say('TEMPLE OF TRIALS','Race to the Sun Idol at the top!','#ffcf33',2.6); if(my!==flowId) return;
+  B.camTarget=board.camFor(board.pos(0)); await sleep(1.4); if(my!==flowId) return;
   await say(players.length+' explorers enter the temple!','First to the top wins','#fff',1.8); if(my!==flowId) return;
   let winner=null;
   while(!winner){ B.round++;
     await say('ROUND '+B.round,'Minigame time!','#ffcf33',1.3); if(my!==flowId) return;
     // pick game via roulette
-    if(B.played.length>=G.GAMES.length) B.played=[];
-    const pool=G.GAMES.filter(g=>!B.played.includes(g.id)); const pick=pool[(Math.random()*pool.length)|0]; B.played.push(pick.id);
+    const ALL=G.ALLGAMES(); if(B.played.length>=ALL.length-4) B.played=[];
+    const wantFFA=Math.random()<0.4; let pool=ALL.filter(g=>!B.played.includes(g.id)&&!!g.ffa===wantFFA); if(!pool.length) pool=ALL.filter(g=>!B.played.includes(g.id));
+    const pick=(G.forceGame&&ALL.find(g=>g.id===G.forceGame))||pool[(Math.random()*pool.length)|0]; B.played.push(pick.id);
     await roulette(pick); if(my!==flowId) return;
-    const res=await runMinigame(pick,players,players.map((p,i)=>i)); if(my!==flowId) return;
+    const res=await runGame(pick,players,players.map((p,i)=>i)); if(my!==flowId) return;
     G.scene=boardScene; setTouch(null); G.music('board');
     res.forEach(e=>{ players[e.pi].coins+=e.coins; if(e.rank===1) players[e.pi].wins++; });
     // turns in finishing order
@@ -210,25 +267,34 @@ async function startGame(preset){ abortFlow(); const my=flowId;
   }
   await victory(winner);
 }
-async function roulette(pick){ const my=flowId; const names=G.GAMES.map(g=>g.name); let idx=(Math.random()*names.length)|0; const target=G.GAMES.indexOf(pick);
+async function roulette(pick){ const my=flowId; const ALL=G.ALLGAMES(); const names=ALL.map(g=>(g.ffa?'★ ':'')+g.name); let idx=(Math.random()*names.length)|0; const target=ALL.indexOf(pick);
   B.roul={idx,off:0,names}; const total=names.length*2+((target-idx+names.length)%names.length); let pos=0; const dur=2.6; G.sfx.whoosh();
   let last=-1; await tween(dur,u=>{ pos=total*(1-Math.pow(1-u,3)); B.roul.idx=(idx+Math.floor(pos))%names.length; B.roul.off=pos%1; if(Math.floor(pos)!==last){ last=Math.floor(pos); G.sfx.tick(); } });
   if(my!==flowId) return; B.roul.idx=target; B.roul.off=0; B.roul.done=true; G.sfx.perfect(); await sleep(1); B.roul=null; }
 function rollDiceSpec(rank,n){ if(n===1) return [6]; if(rank===1) return [6,6]; if(rank===2) return n===2?[6]:[6,3]; return [6]; }
 async function takeTurn(pi,rank){ const my=flowId; const P=B.players, p=P[pi], bd=B.board;
-  B.focus=pi; await panTo(bd.pos(p.pos).y); if(my!==flowId) return;
+  B.focus=pi; await panTo(bd.pos(p.pos)); if(my!==flowId) return;
   let dice=rollDiceSpec(rank,P.length), bonus=0;
   bannerMsg(p.name+"'s turn",['1st place','2nd place','3rd place','4th place'][rank-1]+' · '+dice.map(d=>'d'+d).join(' + '),p.color);
   // items
-  const usable=p.items.filter(it=>it!=='charm'); let use=null;
-  if(usable.length){ if(p.cpu){ const lead=Math.max(...P.map(q=>q.pos)); if(p.items.includes('mirror')&&lead-p.pos>=8) use='mirror'; else if(p.items.includes('sandals')&&Math.random()<0.8) use='sandals'; else if(p.items.includes('die')&&Math.random()<0.8) use='die'; await sleep(0.9); }
-    else { use=await choose([{label:'🎲 ROLL!',v:null},...[...new Set(usable)].map(it=>({label:G.ITEMS[it].ic+' '+G.ITEMS[it].name,v:it}))],null,p); }
+  const usable=p.items.filter(it=>!['charm','key'].includes(it)); let use=null;
+  if(usable.length){ if(p.cpu){ const lead=Math.max(...P.map(q=>q.pos)), rich=Math.max(...P.filter(q=>q!==p).map(q=>q.coins)), has=it=>p.items.includes(it), r=Math.random();
+      if(has('mirror')&&lead-p.pos>=8) use='mirror'; else if(has('triple')&&r<0.85) use='triple'; else if(has('sandals')&&r<0.8) use='sandals'; else if(has('warp')&&r<0.7) use='warp'; else if(has('die')&&r<0.8) use='die'; else if(has('glove')&&rich>=8&&r<0.8) use='glove'; await sleep(0.9); }
+    else { use=await choose([{label:'🎲 ROLL!',v:null},...[...new Set(usable)].map(it=>({label:G.ITEMS[it].ic+' '+G.ITEMS[it].name,v:it}))],[ 'Roll the dice',...[...new Set(usable)].map(it=>G.ITEMS[it].desc)],p); }
     if(my!==flowId) return; }
   B.banner=null;
   if(use){ p.items.splice(p.items.indexOf(use),1); G.sfx.magic();
     if(use==='die'){ bonus=4; await say(p.name+' uses the Golden Die!','+4 to the roll','#ffcf33',1.3); }
-    if(use==='sandals'){ dice=dice.concat([6]); await say('Turbo Sandals!','Rolling an extra die','#3bd16f',1.3); }
-    if(use==='mirror'){ let li=-1; P.forEach((q,i)=>{ if(i!==pi&&(li<0||q.pos>P[li].pos)) li=i; }); if(li>=0&&P[li].pos>p.pos){ const a=p.pos; p.pos=P[li].pos; P[li].pos=a; await say('SWAP MIRROR!',p.name+' swaps places with '+P[li].name+'!','#9ff0ff',1.8); await panTo(bd.pos(p.pos).y); } else await say('The mirror shows only yourself…','Nobody is ahead!','#ccc',1.4); }
+    if(use==='sandals'){ dice=dice.concat([6]); await say('Double Dice!','Rolling an extra die','#3bd16f',1.3); }
+    if(use==='triple'){ dice=dice.concat([6,6]); await say('TRIPLE DICE!','Rolling two extra dice!','#ff8c1a',1.3); }
+    if(use==='mirror'){ let li=-1; P.forEach((q,i)=>{ if(i!==pi&&(li<0||q.pos>P[li].pos)) li=i; }); if(li>=0&&P[li].pos>p.pos){ const a=p.pos; p.pos=P[li].pos; P[li].pos=a; await say('SWAP MIRROR!',p.name+' swaps places with '+P[li].name+'!','#9ff0ff',1.8); await panTo(bd.pos(p.pos)); } else await say('The mirror shows only yourself…','Nobody is ahead!','#ccc',1.4); }
+    if(use==='glove'){ const others=P.map((q,i)=>i).filter(i=>i!==pi); let ti;
+      if(p.cpu) ti=others.reduce((a,b)=>P[b].coins>P[a].coins?b:a,others[0]);
+      else ti=await choose(others.map(i=>({label:P[i].name.slice(0,10)+' '+P[i].coins+'¢',v:i})),others.map(i=>'Steal up to 8 coins from '+P[i].name),p);
+      if(my!==flowId) return; const amt=Math.min(8,P[ti].coins); P[ti].coins-=amt; p.coins+=amt; G.sfx.coin(); await say('🧤 Yoink!',p.name+' steals '+amt+' coins from '+P[ti].name,'#ffcf33',1.8); }
+    if(use==='warp'){ const n=4+((Math.random()*6)|0), np=Math.min(bd.N-1,p.pos+n); G.sfx.magic(); await say('🗿 WARP IDOL!','Teleporting '+n+' spaces ahead!','#9b5de5',1.3); if(my!==flowId) return;
+      p.pose='jump'; const a=bd.pos(p.pos); await tween(0.35,u=>{ p.drawAt={x:a.x,y:a.y+u*12,z:a.z}; }); p.pos=np; const b=bd.pos(np); await panTo(b); await tween(0.35,u=>{ p.drawAt={x:b.x,y:b.y+(1-u)*12,z:b.z}; }); p.drawAt=null; p.pose='idle'; G.sfx.thud();
+      if(my!==flowId) return; if(p.pos>=bd.N-1) return; await resolveSpace(pi); return; }
     if(my!==flowId) return; }
   // roll
   B.dice={sides:dice,vals:dice.map(s=>1+((Math.random()*s)|0)),rolling:true,bonus}; G.sfx.roll();
@@ -238,22 +304,32 @@ async function takeTurn(pi,rank){ const my=flowId; const P=B.players, p=P[pi], b
   clearInterval(rollTick); if(my!==flowId) return;
   B.dice.rolling=false; B.dice.prompt=false; B.dice.vals=B.dice.sides.map(s=>1+((Math.random()*s)|0)); G.sfx.thud();
   const total=B.dice.vals.reduce((a,b)=>a+b,0)+bonus; B.dice.total=total; await sleep(0.9); if(my!==flowId) return;
-  await moveBy(pi,total); B.dice=null; if(my!==flowId) return;
+  await moveBy(pi,total,total); B.dice=null; if(my!==flowId) return;
   if(p.pos>=bd.N-1) return;
   await resolveSpace(pi);
 }
-function panTo(y){ const from=B.cam, to=camFor(y); if(Math.abs(from-to)<4) return sleep(0.05); return tween(0.5,u=>{ B.cam=G.lerp(from,to,G.ease(u)); }); }
-function camFor(y){ return G.clamp(y-300,B.board.top-120,B.board.base-330); }
-async function moveBy(pi,n,quiet){ const my=flowId; const p=B.players[pi], bd=B.board; const dir=n>=0?1:-1;
-  for(let k=0;k<Math.abs(n);k++){ const np=p.pos+dir; if(np<0||np>bd.N-1) break; const a=bd.pos(p.pos), b=bd.pos(np); p.dir=b.x<a.x?-1:1; p.pose='jump';
-    await tween(dir>0?0.24:0.16,u=>{ p.drawAt={x:G.lerp(a.x,b.x,u),y:G.lerp(a.y,b.y,u)-Math.sin(u*Math.PI)*28}; B.cam=G.lerp(B.cam,camFor(p.drawAt.y),0.12); }); if(my!==flowId) return;
-    p.pos=np; p.drawAt=null; p.pose='idle'; G.sfx.step(); if(B.dice&&dir>0) B.dice.left=Math.abs(n)-k-1;
-    if(np===bd.N-1) break; }
+function panTo(pt){ B.camTarget=B.board.camFor(pt); return sleep(0.7); }
+function screenDir(a,b){ const p=G.proj3(B.cam,a.x,a.y,a.z), q=G.proj3(B.cam,b.x,b.y,b.z); return p&&q&&q.x<p.x?-1:1; }
+async function moveBy(pi,n,roll){ const my=flowId; const p=B.players[pi], bd=B.board; const dir=n>=0?1:-1;
+  for(let k=0;k<Math.abs(n);k++){ const np=p.pos+dir; if(np<0||np>bd.N-1) break;
+    const gate=dir>0?bd.sp[p.pos].gate:0;
+    if(gate){ const ki=p.items.indexOf('key');
+      if(ki>=0){ p.items.splice(ki,1); G.sfx.magic(); await say('🗝️ Gate Key!',p.name+' unlocks the '+gate+'+ gate','#ffcf33',1.4); }
+      else if(roll!==undefined&&roll<gate){ G.sfx.thud(); p.pose='sad'; await say('BLOCKED!','The gate needs '+gate+'+ · '+p.name+' rolled '+roll+'. Stuck here!','#e63946',2); p.pose='idle'; if(B.dice) B.dice.left=0; break; }
+      else { G.sfx.fanfare(); await say('THE GATE OPENS!',roll!==undefined?'Rolled '+roll+' — needed '+gate+'+':'A mystic force lifts the gate','#3bd16f',1.4); }
+      if(my!==flowId) return; B.gateFlash=p.pos; }
+    const a=bd.pos(p.pos), b=bd.pos(np); p.dir=screenDir(a,b); p.pose='jump';
+    await tween(dir>0?0.26:0.18,u=>{ p.drawAt={x:G.lerp(a.x,b.x,u),y:G.lerp(a.y,b.y,u)+Math.sin(u*Math.PI)*1.6,z:G.lerp(a.z,b.z,u)}; p.drawTier=Math.max(bd.sp[p.pos].tier,bd.sp[np].tier)-(b.y>a.y&&u<0.5?1:0); B.camTarget=bd.camFor(p.drawAt); }); if(my!==flowId) return;
+    p.pos=np; p.drawAt=null; p.drawTier=undefined; p.pose='idle'; G.sfx.step(); B.gateFlash=null; const left=Math.abs(n)-k-1; if(B.dice&&dir>0) B.dice.left=left;
+    if(np===bd.N-1) break;
+    if(dir>0&&left>0&&bd.sp[np].type==='shop'&&p.items.length<G.MAXITEMS&&p.coins>=5){ let visit;
+      if(p.cpu){ visit=p.coins>=8&&Math.random()<0.75; await sleep(0.3); } else visit=await choose([{label:'🛒 Visit Shop',v:true},{label:'Keep Moving ▶',v:false}],null,p);
+      if(my!==flowId) return; if(visit){ const d=B.dice; B.dice=null; await shop(pi); B.dice=d; if(my!==flowId) return; } } }
   p.pose='idle'; }
 async function slideTo(pi,target,kind){ const my=flowId; const p=B.players[pi], bd=B.board, a=bd.pos(p.pos), b=bd.pos(target); kind==='vine'?G.sfx.vine():G.sfx.snake();
-  p.pose=kind==='vine'?'climb':'jump'; await tween(1.2,u=>{ const e=G.ease(u); p.drawAt={x:G.lerp(a.x,b.x,e)+Math.sin(u*Math.PI*3)*(kind==='snake'?20:6),y:G.lerp(a.y,b.y,e)}; B.cam=camFor(p.drawAt.y); });
-  if(my!==flowId) return; p.pos=target; p.drawAt=null; p.pose='idle'; }
-async function giveItem(p,it){ if(p.items.length>=2){ p.coins+=5; await say('Bag full!',p.name+' gets 5 coins instead','#ffcf33',1.4); return; } p.items.push(it); G.sfx.magic(); await say(p.name+' got '+G.ITEMS[it].ic+' '+G.ITEMS[it].name+'!',G.ITEMS[it].desc,'#9ff0ff',1.8); }
+  p.pose=kind==='vine'?'climb':'jump'; await tween(1.4,u=>{ const e=G.ease(u), out=1+Math.sin(u*Math.PI)*0.16; p.drawAt={x:G.lerp(a.x,b.x,e)*out,y:G.lerp(a.y,b.y,e)+Math.sin(u*Math.PI)*3,z:G.lerp(a.z,b.z,e)*out}; p.drawTier=-1; B.camTarget=bd.camFor(p.drawAt); });
+  if(my!==flowId) return; p.pos=target; p.drawAt=null; p.drawTier=undefined; p.pose='idle'; }
+async function giveItem(p,it){ if(p.items.length>=G.MAXITEMS){ p.coins+=5; await say('Bag full!',p.name+' gets 5 coins instead','#ffcf33',1.4); return; } p.items.push(it); G.sfx.magic(); await say(p.name+' got '+G.ITEMS[it].ic+' '+G.ITEMS[it].name+'!',G.ITEMS[it].desc,'#9ff0ff',1.8); }
 function protect(p){ const i=p.items.indexOf('charm'); if(i>=0){ p.items.splice(i,1); return true; } return false; }
 const EVENTS=['wind','crumble','bless','curse','switch','rally','quake','item','thief','echo','duel','wind','bless','item'];
 async function resolveSpace(pi){ const my=flowId; const P=B.players, p=P[pi], bd=B.board, sp=bd.sp[p.pos]; const ty=sp.type;
@@ -264,18 +340,20 @@ async function resolveSpace(pi){ const my=flowId; const P=B.players, p=P[pi], bd
     else { await say('DART TRAP!','Knocked back 3 spaces','#e63946',1.4); await moveBy(pi,-3); } p.pose='idle'; }
   else if(ty==='vine'){ await say('A VINE!','Climb up to a higher tier!','#3bd16f',1.2); if(my!==flowId) return; await slideTo(pi,bd.links[p.pos],'vine'); }
   else if(ty==='snake'){ if(protect(p)){ await say('🍀 Lucky Charm!','The snake slithers away','#3bd16f',1.5); return; } await say('SSSNAKE!','Slide back down…','#e63946',1.2); if(my!==flowId) return; await slideTo(pi,bd.links[p.pos],'snake'); }
-  else if(ty==='shrine'){ await say('Ancient Shrine','The spirits grant you a gift','#3bd1ff',1.2); if(my!==flowId) return; await giveItem(p,['die','sandals','charm','mirror'][(Math.random()*4)|0]); }
+  else if(ty==='shrine'){ await say('Ancient Shrine','The spirits grant you a gift','#3bd1ff',1.2); if(my!==flowId) return; await giveItem(p,randItem()); }
   else if(ty==='shop') await shop(pi);
   else if(ty==='duel') await duel(pi);
   else if(ty==='glyph'){ const ev=EVENTS[(Math.random()*EVENTS.length)|0]; await glyphEvent(pi,ev); }
 }
-async function shop(pi){ const p=B.players[pi]; const its=Object.keys(G.ITEMS);
-  await say('Merchant Tent','"Treasures for sale, explorer!"','#ff8c1a',1.2);
-  if(p.items.length>=2){ await say('Your bag is full!','Come back later','#ccc',1.2); return; }
-  let buy=null;
-  if(p.cpu){ const lead=Math.max(...B.players.map(q=>q.pos)); const pref=lead-p.pos>=10?['mirror','sandals','die','charm']:['sandals','die','charm']; buy=pref.find(it=>p.coins>=G.ITEMS[it].price+2)||null; await sleep(0.7); }
-  else buy=await choose([...its.map(it=>({label:G.ITEMS[it].ic+' '+G.ITEMS[it].price+'¢',v:it,disabled:p.coins<G.ITEMS[it].price})),{label:'Leave',v:null}],its.map(it=>G.ITEMS[it].name+': '+G.ITEMS[it].desc),p);
-  if(buy){ p.coins-=G.ITEMS[buy].price; await giveItem(p,buy); } else await say('"Come again!"','','#ff8c1a',0.9); }
+function randItem(){ const k=Object.keys(G.ITEMS); return k[(Math.random()*k.length)|0]; }
+async function shop(pi){ const my=flowId; const p=B.players[pi]; const its=Object.keys(G.ITEMS);
+  await say('🛒 The Temple Shop','"Welcome, explorer! Take a look!"','#ff8c1a',1.1); if(my!==flowId) return;
+  if(p.items.length>=G.MAXITEMS){ await say('Your bag is full!','You can carry '+G.MAXITEMS+' items','#ccc',1.2); return; }
+  let buy=null; B.shopUI={who:p.name,pi};
+  if(p.cpu){ const lead=Math.max(...B.players.map(q=>q.pos)); const pref=lead-p.pos>=10?['mirror','triple','warp','sandals','die','key']:['triple','sandals','key','die','glove','charm']; await sleep(1.2); buy=pref.find(it=>p.coins>=G.ITEMS[it].price+1&&!(it==='key'&&p.items.includes('key')))||null; }
+  else buy=await choose([...its.map(it=>({label:G.ITEMS[it].ic+' '+G.ITEMS[it].name,price:G.ITEMS[it].price,v:it,disabled:p.coins<G.ITEMS[it].price})),{label:'Leave',v:null}],[...its.map(it=>G.ITEMS[it].desc),'Leave the shop'],p,'shop');
+  B.shopUI=null; if(my!==flowId) return;
+  if(buy){ p.coins-=G.ITEMS[buy].price; G.sfx.coin(); await giveItem(p,buy); } else await say('"Come again!"','','#ff8c1a',0.9); }
 async function duel(pi){ const my=flowId; const P=B.players; const opts=P.map((q,i)=>i).filter(i=>i!==pi); if(!opts.length) return; const op=opts[(Math.random()*opts.length)|0];
   await say('⚔ DUEL! ⚔',P[pi].name+' challenges '+P[op].name+'! Winner takes 6 coins','#ff5fa2',2); if(my!==flowId) return;
   const g=G.GAMES[(Math.random()*G.GAMES.length)|0]; const res=await runMinigame(g,P,[pi,op],{duel:true}); if(my!==flowId) return; G.scene=boardScene; setTouch(null); G.music('board');
@@ -287,22 +365,23 @@ async function glyphEvent(pi,ev){ const my=flowId; const P=B.players, p=P[pi], b
   else if(ev==='crumble'){ if(protect(p)) await say('🍀 Lucky Charm!','You hop to safety','#3bd16f',1.4); else await moveBy(pi,-3); }
   else if(ev==='bless'){ p.coins+=8; G.sfx.coin(); }
   else if(ev==='curse'){ if(protect(p)) await say('🍀 Lucky Charm!','The curse is broken','#3bd16f',1.4); else { p.coins=Math.max(0,p.coins-5); G.sfx.lose(); } }
-  else if(ev==='switch'){ const o=P.map((q,i)=>i).filter(i=>i!==pi); const k=o[(Math.random()*o.length)|0]; const a=p.pos; p.pos=P[k].pos; P[k].pos=a; G.sfx.whoosh(); await say('Swapped with '+P[k].name+'!','',P[k].color,1.5); await panTo(bd.pos(p.pos).y); }
+  else if(ev==='switch'){ const o=P.map((q,i)=>i).filter(i=>i!==pi); const k=o[(Math.random()*o.length)|0]; const a=p.pos; p.pos=P[k].pos; P[k].pos=a; G.sfx.whoosh(); await say('Swapped with '+P[k].name+'!','',P[k].color,1.5); await panTo(bd.pos(p.pos)); }
   else if(ev==='rally'){ P.forEach(q=>q.coins+=3); G.sfx.coin(); }
   else if(ev==='quake'){ G.sfx.thud(); for(let i=0;i<P.length;i++){ if(i===pi) continue; if(protect(P[i])) continue; P[i].pos=Math.max(0,P[i].pos-2); } await say('RUMBLE!','Everyone else slides back','#e63946',1.4); }
-  else if(ev==='item') await giveItem(p,['die','sandals','charm','mirror'][(Math.random()*4)|0]);
+  else if(ev==='item') await giveItem(p,randItem());
   else if(ev==='thief'){ let ri=-1; P.forEach((q,i)=>{ if(i!==pi&&(ri<0||q.coins>P[ri].coins)) ri=i; }); if(ri>=0){ const amt=Math.min(5,P[ri].coins); P[ri].coins-=amt; p.coins+=amt; G.sfx.coin(); await say('🐒 Stole '+amt+' coins!','from '+P[ri].name,'#ffcf33',1.5); } }
-  else if(ev==='echo'){ B.dice={sides:[6],vals:[1+((Math.random()*6)|0)],rolling:false,bonus:0}; B.dice.total=B.dice.vals[0]; G.sfx.roll(); await sleep(1); await moveBy(pi,Math.min(B.dice.total,bd.N-1-p.pos)); B.dice=null; }
+  else if(ev==='echo'){ B.dice={sides:[6],vals:[1+((Math.random()*6)|0)],rolling:false,bonus:0}; B.dice.total=B.dice.vals[0]; G.sfx.roll(); await sleep(1); await moveBy(pi,Math.min(B.dice.total,bd.N-1-p.pos),B.dice.total); B.dice=null; }
   else if(ev==='duel') await duel(pi);
 }
 const remotePress=(peer,max)=>new Promise(res=>waits.push({t:max,remote:peer,res,id:flowId}));
-function choose(opts,info,who){ B.btnOwner=(who&&who.remote)||null; B.btnWho=who?who.name:''; const own=B.btnOwner;
+function choose(opts,info,who,layout){ B.btnOwner=(who&&who.remote)||null; B.btnWho=who?who.name:''; const own=B.btnOwner;
   if(own) sleep(25).then(()=>{ if(B&&B.btnOwner===own&&B.btn.list.length) autoChoose(); });
   return new Promise(res=>{ const n=opts.length, w=Math.min(190,(W-60)/n-12); const x0=480-(n*(w+12)-12)/2;
-  B.btn.set(opts.map((o,i)=>({x:x0+i*(w+12),y:395,w,h:56,label:o.label,size:o.label.length>12?17:21,disabled:o.disabled,cb:()=>{ B.btn.set([]); B.info=null; B.btnOwner=null; res(o.v); }}))); B.btn.sel=opts.findIndex(o=>!o.disabled); B.info=info||null; }); }
+  const place=(o,i)=>{ if(layout!=='shop') return {x:x0+i*(w+12),y:395,w,h:56}; if(i<n-1) return {x:480-(4*206-10)/2+(i%4)*206,y:178+Math.floor(i/4)*96,w:196,h:86}; return {x:400,y:378,w:160,h:46}; };
+  B.btn.set(opts.map((o,i)=>({...place(o,i),label:o.label+(o.price?'\n'+o.price+'¢':''),size:layout==='shop'?18:(o.label.length>12?17:21),disabled:o.disabled,cb:()=>{ B.btn.set([]); B.info=null; B.btnOwner=null; res(o.v); }}))); B.btn.sel=Math.max(0,opts.findIndex(o=>!o.disabled)); B.info=info||null; }); }
 function autoChoose(){ const b=B.btn.list.find(x=>x.label==='Leave')||B.btn.list[0]; if(b) b.cb(); }
 async function victory(wi){ const my=flowId; const P=B.players, w=P[wi]; B.focus=wi; G.music('win'); G.sfx.fanfare();
-  await tween(1.2,u=>{ B.cam=G.lerp(B.cam,camFor(B.board.top),u); }); if(my!==flowId) return;
+  B.camTarget={...B.board.camFor(B.board.pos(B.board.N-1)),dist:28,pitch:0.45}; await sleep(1.3); if(my!==flowId) return;
   w.pose='win'; await say('🏆 '+w.name+' WINS! 🏆','The Sun Idol is theirs!',w.color,3); if(my!==flowId) return;
   const order=P.map((p,i)=>i).sort((a,b)=>a===wi?-1:b===wi?1:(P[b].pos-P[a].pos)||(P[b].coins-P[a].coins));
   if(ONLINE&&ONLINE.host){ NET.broadcast({type:'victory',wi,order,players:P.map(p=>({wins:p.wins,coins:p.coins,pos:p.pos}))});
@@ -317,8 +396,8 @@ function victoryScene(P,wi,order,btns,note){ const w=P[wi]; G.music('win');
   const n=btns.length; G.scene.btn.set(btns.map((b,i)=>({x:480-(n*220-20)/2+i*220,y:470,w:200,h:56,label:b.label,color:b.color,cb:b.cb}))); }
 
 const boardScene={ touch:null,
-  update(dt,inp){ if(!B||!B.btn) return; if(ONLINE&&!ONLINE.host){ clientBoardInput(inp); return; } if(B.btnOwner) return; B.btn.update(inp); },
-  draw(c,t){ if(!B) return; const bd=B.board; bd.draw(c,B.cam,t,B.players,B.focus);
+  update(dt,inp){ if(!B||!B.btn) return; if(B.camTarget) B.cam=G.camLerp(B.cam,B.camTarget,Math.min(1,dt*3.2)); if(ONLINE&&!ONLINE.host){ clientBoardInput(inp); return; } if(B.btnOwner) return; B.btn.update(inp); },
+  draw(c,t){ if(!B) return; const bd=B.board; bd.draw(c,B.cam,t,B.players,B.focus,{gateFlash:B.gateFlash});
     // top bar
     G.rr(c,8,8,150,40,12,'rgba(20,10,5,.8)'); G.txt(c,'Round '+B.round,83,28,22,'#ffcf33');
     // player panels
@@ -326,7 +405,7 @@ const boardScene={ touch:null,
     B.players.forEach((p,i)=>{ const x=10+i*(pw+8)+((W-20)-(n*(pw+8)-8))/2, y=H-74; G.rr(c,x,y,pw,66,14,i===B.focus?'rgba(80,50,20,.95)':'rgba(20,10,5,.82)',p.color,i===B.focus?4:2);
       CH.draw(c,x+30,y+62,52,p.look,t+i,{pose:'idle'}); G.txt(c,p.name.slice(0,12)+(p.cpu?' 🤖':''),x+60,y+18,17,'#fff','left');
       G.coinIcon(c,x+70,y+44,9); G.txt(c,String(p.coins),x+84,y+44,18,'#ffcf33','left'); G.txt(c,'▲'+p.pos+'/'+(bd.N-1),x+pw-10,y+44,16,'#9ff0ff','right');
-      p.items.forEach((it,k)=>{ c.font='18px sans-serif'; c.textAlign='left'; c.fillText(G.ITEMS[it].ic,x+(pw<200?60:118)+k*22,y+(pw<200?62:46)); }); });
+      p.items.forEach((it,k)=>{ c.font='18px sans-serif'; c.textAlign='left'; c.fillText(G.ITEMS[it].ic,x+(pw<200?56:112)+k*21,y+(pw<200?62:46)); }); });
     if(B.roul){ const R=B.roul; c.fillStyle='rgba(0,0,0,.55)'; c.fillRect(0,0,W,H); G.txt(c,'NEXT TRIAL…',480,100,30,'#ffe7b0'); G.rr(c,230,160,500,200,20,'#2a1a0c','#c9a26b',5);
       c.save(); c.beginPath(); c.rect(234,164,492,192); c.clip(); for(let k=-2;k<=2;k++){ const nm=R.names[(R.idx+k+R.names.length*3)%R.names.length]; const y=260+(k-R.off)*-56*-1-R.off*0; const yy=260+(k)*56-R.off*56; const a=1-Math.abs(yy-260)/170; c.globalAlpha=Math.max(0.15,a); G.txt(c,nm,480,yy,k===0?38:28,k===0?'#ffcf33':'#fff'); } c.restore(); c.globalAlpha=1;
       c.strokeStyle='#ffcf33'; c.lineWidth=3; c.strokeRect(250,232,460,56); if(R.done) G.txt(c,'★',480,400,40,'#ffcf33'); }
@@ -338,7 +417,11 @@ const boardScene={ touch:null,
     if(B.card){ const a=Math.min(1,(time-B.card.t0)*3); c.save(); c.translate(480,250); c.scale(Math.abs(Math.cos((1-a)*Math.PI/2))||0.01,1);
       G.rr(c,-190,-150,380,300,22,'#3a1a5a','#ffcf33',5); G.rr(c,-174,-134,348,268,16,'#4a2a6a'); G.glyphIcon(c,'urdl'[Math.floor(B.card.t0)%4],0,-80,60); G.txt(c,B.card.title,0,-10,32,'#ffcf33'); G.wrapText(c,B.card.text,0,40,310,26,19,'#fff'); c.restore(); }
     if(B.banner){ const b=B.banner, a=Math.min(1,(time-b.t0)*5); c.save(); c.globalAlpha=a; G.rr(c,140,90-(1-a)*30,680,b.sub?100:70,20,'rgba(20,10,5,.88)',b.col,4); G.txt(c,b.text,480,124-(1-a)*30,b.text.length>24?30:40,b.col,undefined,{ow:8}); if(b.sub) G.txt(c,b.sub,480,166-(1-a)*30,19,'#fff6e0',undefined,{font:G.BODY,weight:'900'}); c.restore(); }
-    if(B.btn.list.length){ c.fillStyle='rgba(0,0,0,.35)'; c.fillRect(0,330,W,140); if(B.info){ const sel=B.btn.list[B.btn.sel]; const k=B.btn.sel; if(B.info[k]) G.txt(c,B.info[k],480,370,19,'#9ff0ff',undefined,{font:G.BODY,weight:'900'}); } B.btn.draw(c,t); if(!mineOwner(B.btnOwner||'host')) G.txt(c,'⏳ '+(B.btnWho||'')+' is choosing…',480,345,20,'#ffe7b0'); }
+    if(B.shopUI){ const sp=B.players[B.shopUI.pi]; c.fillStyle='rgba(0,0,0,.4)'; c.fillRect(0,0,W,H); G.rr(c,50,62,860,420,26,'rgba(52,30,14,.96)','#ffb627',5);
+      G.txt(c,'🛒 TEMPLE SHOP',480,100,38,'#ffcf33',undefined,{ow:8}); CH.draw(c,108,170,80,{skin:'#c98a5a',outfit:'#ff8c1a',hat:'fez',eyes:'happy',acc:'necklace',hatColor:'#c1121f'},t,{pose:'idle'});
+      if(sp){ G.coinIcon(c,770,100,13); G.txt(c,sp.name.slice(0,10)+': '+sp.coins+'¢',790,100,20,'#fff','left'); G.txt(c,'Bag '+sp.items.length+'/'+G.MAXITEMS,840,128,15,'#ffe7b0'); }
+      if(!B.btn.list.length){ Object.keys(G.ITEMS).forEach((it,i)=>{ const x=480-(4*206-10)/2+(i%4)*206, y=178+Math.floor(i/4)*96; G.rr(c,x,y,196,86,12,'#7a5230','#2a1a0c',3); G.txt(c,G.ITEMS[it].ic+' '+G.ITEMS[it].name,x+98,y+32,18,'#fff'); G.txt(c,G.ITEMS[it].price+'¢',x+98,y+60,17,'#ffcf33'); }); G.txt(c,'⏳ '+B.shopUI.who+' is shopping…',480,420,22,'#ffe7b0'); } }
+    if(B.btn.list.length){ if(!B.shopUI){ c.fillStyle='rgba(0,0,0,.35)'; c.fillRect(0,330,W,140); } if(B.info){ const k=B.btn.sel; if(B.info[k]) G.txt(c,B.info[k],480,B.shopUI?450:370,19,'#9ff0ff',undefined,{font:G.BODY,weight:'900'}); } B.btn.draw(c,t); if(!mineOwner(B.btnOwner||'host')) G.txt(c,'⏳ '+(B.btnWho||'')+' is choosing…',480,B.shopUI?140:345,20,'#ffe7b0'); }
   } };
 function drawPips(c,v){ const P={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],6:[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]]}[v]||[]; P.forEach(([x,y])=>G.circle(c,x*20,y*20,7,'#2a1a0c')); }
 
@@ -404,18 +487,19 @@ function hostHandlers(){
   NET.on('_leave',(m,from)=>{ if(!ONLINE) return; ONLINE.lobby=ONLINE.lobby.filter(e=>e.id!==from); if(!ONLINE.inGame) syncLobby(); else dropToCpu(from); });
   NET.on('press',(m,from)=>{ waits.forEach(w=>{ if(w.remote===from) w.t=0; }); });
   NET.on('choice',(m,from)=>{ if(B&&B.btnOwner===from){ const b=B.btn.list[m.i]; if(b&&!b.disabled) b.cb(); } });
+  NET.on('ffa_in',(m,from)=>{ const M=_mini; if(!M||!M.ffa||M.seed!==m.seed) return; const k=M.pidx.findIndex(pi=>M.players[pi].remote===from); if(k<0) return; const ri=M.remoteIn[k]=M.remoteIn[k]||{edges:{}}; ri.held=m.held||{}; ri.edges=Object.assign(ri.edges||{},m.edges||{}); });
   NET.on('score',(m,from)=>{ const M=_mini; if(M&&M.seed===m.seed&&M.players[m.pi]&&M.players[m.pi].remote===from&&typeof m.score==='number'&&isFinite(m.score)) M.scores[m.pi]=m.score; });
 }
-function snapshot(){ const b=B; return {round:b.round,cam:b.cam,focus:b.focus,info:b.info,
+function snapshot(){ const b=B; return {round:b.round,cam:b.camTarget||b.cam,gateFlash:b.gateFlash,shopUI:b.shopUI||null,focus:b.focus,info:b.info,
   banner:b.banner&&{text:b.banner.text,sub:b.banner.sub,col:b.banner.col,age:time-b.banner.t0},
   dice:b.dice&&{sides:b.dice.sides,vals:b.dice.vals,rolling:b.dice.rolling,bonus:b.dice.bonus,prompt:b.dice.prompt,total:b.dice.total,left:b.dice.left,owner:b.dice.owner,who:b.dice.who},
   card:b.card&&{title:b.card.title,text:b.card.text,age:time-b.card.t0}, roul:b.roul&&{idx:b.roul.idx,off:b.roul.off,done:b.roul.done},
-  players:b.players.map(p=>({pos:p.pos,coins:p.coins,items:p.items,pose:p.pose||'idle',drawAt:p.drawAt||null,dir:p.dir||1,wins:p.wins,name:p.name,cpu:p.cpu})),
+  players:b.players.map(p=>({pos:p.pos,coins:p.coins,items:p.items,pose:p.pose||'idle',drawAt:p.drawAt||null,drawTier:p.drawTier,dir:p.dir||1,wins:p.wins,name:p.name,cpu:p.cpu})),
   btn:{list:b.btn.list.map(x=>({x:x.x,y:x.y,w:x.w,h:x.h,label:x.label,size:x.size,disabled:!!x.disabled})),sel:b.btn.sel,owner:b.btnOwner||'host',who:b.btnWho||''}}; }
 function applyState(S){ const prev=B.players.map(p=>[p.pos,p.coins]), pd=B.dice;
-  B.round=S.round; B.cam=S.cam; B.focus=S.focus; B.info=S.info;
+  B.round=S.round; B.camTarget=S.cam; B.focus=S.focus; B.info=S.info; B.gateFlash=S.gateFlash; B.shopUI=S.shopUI;
   B.banner=S.banner&&{...S.banner,t0:time-S.banner.age}; B.card=S.card&&{...S.card,t0:time-S.card.age}; B.dice=S.dice;
-  B.roul=S.roul&&{...S.roul,names:G.GAMES.map(g=>g.name)};
+  B.roul=S.roul&&{...S.roul,names:G.ALLGAMES().map(g=>(g.ffa?'★ ':'')+g.name)};
   S.players.forEach((q,i)=>{ const p=B.players[i]; if(!p) return; Object.assign(p,q); if(q.pos!==prev[i][0]) G.sfx.step(); if(q.coins>prev[i][1]) G.sfx.coin(); else if(q.coins<prev[i][1]) G.sfx.lose(); });
   if(S.dice&&S.dice.rolling&&!(pd&&pd.rolling)) G.sfx.roll(); if(pd&&pd.rolling&&S.dice&&!S.dice.rolling) G.sfx.thud();
   const mine=S.btn.owner===NET.id; B.btnOwner=S.btn.list.length?S.btn.owner:null; B.btnWho=S.btn.who;
@@ -423,6 +507,16 @@ function applyState(S){ const prev=B.players.map(p=>[p.pos,p.coins]), pd=B.dice;
   else { const keep=B.btn.sel; B.btn.list=S.btn.list.map((x,i)=>({...x,cb:()=>{ NET.toHost({type:'choice',i}); B.btn.list=[]; B._lock=time; }})); B.btn.sel=mine&&keep<B.btn.list.length?keep:S.btn.sel; } }
 function clientBoardInput(inp){ if(B.btnOwner===NET.id&&B.btn.list.length) B.btn.update(inp);
   else if(B.dice&&B.dice.prompt&&B.dice.owner===NET.id&&inp.press) NET.toHost({type:'press'}); }
+async function clientFFA(m){ abortFlow(); const my=flowId; const game=G.FFA[m.gi]; if(!game||!B) return;
+  const M={phase:'intro',game,players:B.players,pidx:m.pidx,ffa:true,client:true,cur:-1,scores:{},btn:new G.Buttons(),opts:m.opts||{},seed:m.seed,doneSet:[],s:null,edges:{}}; _mini=M; CM=M;
+  M.me=m.pidx.indexOf(ONLINE.myPi); M.ctl=m.pidx.map(()=>null);
+  G.scene={ touch:null, update(dt,inp){ if(M.phase!=='ffa'&&M.phase!=='ffacount') return; for(const e of ['press','pl','pr','pu','pd']) if(inp[e]) M.edges[e]=true;
+      if(M.me>=0&&time-(M.lastIn||0)>1/30){ M.lastIn=time; NET.toHost({type:'ffa_in',seed:M.seed,held:{left:inp.left,right:inp.right,up:inp.up,down:inp.down,held:inp.held},edges:M.edges}); M.edges={}; } },
+    draw(c,t){ drawMini(c,t,M); } }; setTouch(null); G.music('mini');
+  await new Promise(res=>{ M.goRes=res; }); if(my!==flowId||CM!==M) return;
+  M.phase='ffacount'; setTouch(M.me>=0?(game.touch||'dpad'):null);
+  for(let i=3;i>0;i--){ M.cd=i; G.sfx.count(); await sleep(0.7); if(my!==flowId||CM!==M) return; }
+  M.cd=0; G.sfx.go(); if(M.phase==='ffacount') M.phase='ffa'; }
 async function clientMini(m){ abortFlow(); const my=flowId; const game=G.GAMES[m.gi]; if(!game||!B) return;
   const M={phase:'intro',game,players:B.players,pidx:m.pidx,cur:-1,s:null,scores:{},btn:new G.Buttons(),opts:m.opts||{},client:true,seed:m.seed,doneSet:[]}; _mini=M; CM=M;
   G.scene={ touch:null, update(dt,inp){ if(M.phase==='play') playTick(dt,inp); }, draw(c,t){ drawMini(c,t,M); } }; setTouch(null); G.music('mini');
@@ -435,10 +529,13 @@ function clientHandlers(){
     else if($('online').classList.contains('on')) renderLobby(); });
   NET.on('refuse',m=>{ const msg=m.msg; toTitle(); openOnline(); $('onStatus').textContent=msg; });
   NET.on('start',m=>{ if(!ONLINE) return; abortFlow(); ONLINE.inGame=true; ONLINE.myPi=m.myPi; const board=new G.Board(m.len);
-    B={board,players:m.players.map(q=>({...q,look:sanitizeLook(q.look),pos:0,coins:10,items:[],pose:'idle',wins:0})),round:0,cam:board.top-80,focus:-1,banner:null,dice:null,btn:new G.Buttons(),card:null,mirror:true};
+    B={board,players:m.players.map(q=>({...q,look:sanitizeLook(q.look),pos:0,coins:10,items:[],pose:'idle',wins:0})),round:0,cam:board.camFor(null,true),camTarget:board.camFor(null,true),focus:-1,banner:null,dice:null,btn:new G.Buttons(),card:null,mirror:true};
     show(null); G.scene=boardScene; setTouch(null); G.music('board'); });
   NET.on('state',m=>{ if(!B||!B.mirror) return; if(G.scene!==boardScene){ abortFlow(); CM=null; G.scene=boardScene; setTouch(null); G.music('board'); } applyState(m.s||m); });
   NET.on('mini',m=>{ if(B&&B.mirror) clientMini(m); });
+  NET.on('ffa',m=>{ if(B&&B.mirror) clientFFA(m); });
+  NET.on('ffa_go',m=>{ if(CM&&CM.seed===m.seed&&m.s){ CM.s=m.s; CM.prevS=m.s; CM.sAt=time; } if(CM&&CM.seed===m.seed&&CM.goRes){ const r=CM.goRes; CM.goRes=null; r(); } });
+  NET.on('ffa_st',m=>{ if(!CM||CM.seed!==m.seed) return; CM.prevS=CM.s&&CM.s.p?CM.s:m.s; CM.s=m.s; CM.sAt=time; if(CM.phase==='ffacount'&&m.s.t>0.3) CM.phase='ffa'; if(m.end){ CM.phase='ffaend'; setTouch(null); G.sfx.fanfare(); } });
   NET.on('mini_go',m=>{ if(CM&&CM.seed===m.seed&&CM.goRes){ const r=CM.goRes; CM.goRes=null; r(); } });
   NET.on('mini_prog',m=>{ if(CM&&CM.seed===m.seed) CM.doneSet=m.done; });
   NET.on('mini_res',m=>{ if(CM&&CM.seed===m.seed){ CM.results=m.list; CM.phase='results'; CM.rt0=0; setTouch(null); G.sfx.fanfare(); } });

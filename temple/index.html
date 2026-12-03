@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Temple of Trials — Party Board Game with 30 Minigames | GeoSpace Race</title>
+<title>Temple of Trials — 3D Party Board Game with 38 Minigames | GeoSpace Race</title>
 <meta name="description" content="Temple of Trials: a free party board game in your browser. Climb an ancient temple pyramid, customize your explorer and battle friends or CPUs in 30 minigames.">
 <meta name="theme-color" content="#2b1b4a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%9B%3C/text%3E%3C/svg%3E">
@@ -29,6 +29,7 @@ h2{font-size:34px;color:#ffcf33;text-shadow:3px 3px 0 #2a1a0c;text-align:center;
 #title{flex-direction:column;background:transparent;pointer-events:none}
 #title .menu{pointer-events:auto;display:flex;flex-direction:column;gap:14px;align-items:stretch;margin-top:min(32vh,220px);width:min(340px,86vw)}
 body.portrait #title .menu{margin-top:52vh}
+@media (max-height:520px){ #title .menu{margin-top:38vh;gap:7px;width:min(300px,60vw)} #title .btn{font-size:16px;padding:7px 14px} }
 .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 @media(max-width:760px){.slots{grid-template-columns:repeat(2,1fr)}}
 .slot{background:rgba(0,0,0,.28);border:3px solid #7a5a3a;border-radius:16px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:7px;align-items:center}
@@ -53,6 +54,7 @@ select,input[type=text]{font-family:Nunito;font-weight:800;font-size:16px;backgr
 .gcard{background:rgba(0,0,0,.3);border:3px solid #7a5a3a;border-radius:14px;padding:10px;cursor:pointer;text-align:left;color:#fff6e0;font-family:Nunito}
 .gcard:hover{border-color:#ffcf33;background:rgba(255,207,51,.12)} .gcard b{font-family:'Lilita One';font-weight:400;font-size:18px;color:#ffcf33;display:block} .gcard small{opacity:.8;font-weight:700}
 .gcard .num{float:right;opacity:.5;font-family:'Lilita One'}
+.gcard.ffa{border-color:#ff5fa2;background:rgba(255,95,162,.12)} .gcard.ffa b{color:#ff9fd0}
 #help .panel p,#help li{font-weight:700;line-height:1.5}
 #help .legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:10px 0}
 #help .legend div{background:rgba(0,0,0,.25);padding:8px;border-radius:10px;font-weight:700}
@@ -163,7 +165,9 @@ a{color:#ffcf33}
     <li><b>Move:</b> players move in finishing order, then land on a space.</li>
   </ol>
   <div class="legend" id="legend"></div>
-  <p><b>Items</b> (max 2): 🎲 Golden Die +4 · 👟 Turbo Sandals extra die · 🍀 Lucky Charm blocks a setback · 🪞 Swap Mirror swaps you with the leader. Buy them at the Merchant or get them free at Shrines.</p>
+  <p><b>4-player brawls ★:</b> some rounds put everyone on the same map at once! On one keyboard, two players can share: <b>WASD + Space</b> and <b>Arrows + Enter</b>.</p>
+  <p><b>Stone Gates:</b> to pass a gate, your roll must be at least the number on it — otherwise you stop right in front of it. A 🗝️ Gate Key opens any gate.</p>
+  <p><b>Shops</b> (you can stop in just by walking past!) sell 8 items — carry up to 3: 🎲 Golden Die +4 · 👟 Double Dice · 🎰 Triple Dice · 🗝️ Gate Key · 🍀 Lucky Charm · 🧤 Thief Glove · 🗿 Warp Idol · 🪞 Swap Mirror. Shrines give items for free.</p>
   <p><b>Controls:</b> Arrow keys / WASD to move · Space or Enter for Ⓐ · Mouse works for aiming games. On phones, on-screen buttons appear when needed — tap anywhere for Ⓐ in tap games.</p>
   <div class="row"><button class="btn" id="hBack">Got it!</button></div>
 </div></div>
@@ -176,6 +180,7 @@ a{color:#ffcf33}
 <script src="js/games1.js"></script>
 <script src="js/games2.js"></script>
 <script src="js/games3.js"></script>
+<script src="js/ffa.js"></script>
 <script src="js/board.js"></script>
 <script src="js/net.js"></script>
 <script src="js/main.js"></script>
