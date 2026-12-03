@@ -88,6 +88,7 @@ a{color:#ffcf33}
 <div id="title" class="screen on">
   <div class="menu">
     <button class="btn" id="tPlay">▶ Play Board Game</button>
+    <button class="btn" id="tOnline" style="background:linear-gradient(#5ab0ff,#1f6fd1);box-shadow:0 5px 0 #0d3a7a,0 8px 16px rgba(0,0,0,.4)">🌐 Play Online with Friends</button>
     <button class="btn green" id="tFree">🎮 Minigame Free Play</button>
     <button class="btn alt" id="tHelp">📜 How to Play</button>
   </div>
@@ -128,6 +129,31 @@ a{color:#ffcf33}
   <div class="row"><button class="btn alt" id="fBack">◀ Back</button><button class="btn" id="fSetup">Edit Players</button></div>
 </div></div>
 
+<div id="online" class="screen"><div class="panel" style="max-width:720px">
+  <h2>🌐 Online Private Room</h2>
+  <div id="onStart">
+    <div class="row" style="margin-top:0;align-items:center"><canvas id="onPrev" width="200" height="220" style="width:100px;height:110px;background:radial-gradient(#6a4a2a,#2a1a0c);border-radius:12px;box-shadow:none"></canvas>
+      <div><div class="lil" id="onName" style="font-size:24px;color:#ffe7b0"></div><button class="btn small alt" id="onEdit" style="margin-top:6px">✏ Customize my explorer</button></div></div>
+    <div class="row"><button class="btn" id="onHost">🏛 Host a Room</button></div>
+    <p class="note">— or join a friend —</p>
+    <div class="row" style="margin-top:6px"><input type="text" id="onCode" maxlength="5" placeholder="ROOM CODE" style="width:170px;text-align:center;font-size:24px;letter-spacing:4px;text-transform:uppercase"><button class="btn green" id="onJoin">Join ▶</button></div>
+  </div>
+  <div id="onLobby" style="display:none">
+    <p class="note" style="margin-top:0">Room code — send it to your friends:</p>
+    <div class="lil" id="onCodeBig" style="font-size:58px;text-align:center;color:#ffcf33;letter-spacing:10px;text-shadow:3px 3px 0 #2a1a0c"></div>
+    <div class="row" style="margin-top:4px"><button class="btn small alt" id="onCopy">🔗 Copy invite link</button></div>
+    <div class="slots" id="onSlots" style="margin-top:14px"></div>
+    <div class="row" id="onHostOpts">
+      <div class="opt">Empty seats: <select id="onFill"><option value="none">Leave empty</option><option value="easy">CPU Easy</option><option value="normal" selected>CPU Normal</option><option value="hard">CPU Hard</option></select></div>
+      <div class="opt">Board: <select id="onLen"><option value="short">Short</option><option value="std" selected>Standard</option><option value="long">Epic</option></select></div>
+    </div>
+    <div class="row"><button class="btn alt" id="onLeave">◀ Leave</button><button class="btn" id="onGo">Start Game ▶</button></div>
+  </div>
+  <p class="note" id="onStatus" style="min-height:18px;color:#ffd27a"></p>
+  <div class="row" id="onBackRow"><button class="btn alt" id="onBack">◀ Back</button></div>
+  <p class="note">Up to 4 players. Everyone plays minigames at the same time on their own device. If someone drops out, a CPU takes over.</p>
+</div></div>
+
 <div id="help" class="screen"><div class="panel">
   <h2>How to Play</h2>
   <p>Race your explorer up the ancient pyramid to the <b>Sun Idol</b> at the top. First to reach it wins!</p>
@@ -144,12 +170,14 @@ a{color:#ffcf33}
 
 <div id="touch"><div class="pad"><div data-k="u">▲</div><div data-k="l">◀</div><div data-k="r">▶</div><div data-k="d">▼</div></div><div class="abtn" data-k="a">A</div></div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/chars.js"></script>
 <script src="js/games1.js"></script>
 <script src="js/games2.js"></script>
 <script src="js/games3.js"></script>
 <script src="js/board.js"></script>
+<script src="js/net.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
