@@ -539,7 +539,7 @@
         const WEST = new Set(['Washington', 'Oregon', 'California', 'Nevada', 'Idaho', 'Montana', 'Wyoming', 'Utah', 'Colorado', 'Arizona', 'New Mexico', 'Alaska', 'Hawaii']);
         const COAST = new Set([...U('atlantic', 'pacific', 'gulf'), 'Alaska', 'Hawaii']);
         const CATS = {
-            world: [[/^(asia|asian|orient|oriental)$/, R_('asia'), 'Asia'], [/^(europe|european)$/, U('europe'), 'Europe'], [/^(africa|african)$/, R_('africa'), 'Africa'], [/^(caribbean|antilles)$/, R_('caribbean'), 'Caribbean'],
+            world: [[/^(asia|asian|orient|oriental)$/, (st => { st.delete('Egypt'); return st; })(R_('asia')), 'Asia'], [/^(europe|european)$/, U('europe'), 'Europe'], [/^(africa|african)$/, R_('africa'), 'Africa'], [/^(caribbean|antilles)$/, R_('caribbean'), 'Caribbean'],
                 [/^(mideast|arab|arabia|arabian|persian)$/, R_('mideast', 'arabia'), 'Mideast'], [/^(arabic)$/, U('arabic'), 'Arabic'], [/^(southeast|indochina)$/, R_('seasia'), 'Southeast'], [/^(oceania|pacific|polynesia|polynesian|melanesia)$/, R_('oceania'), 'Oceania'],
                 [/^(nordic|scandinavia|scandinavian|viking|vikings|fjord|fjords)$/, U('nordic'), 'Nordic'], [/^(island|islands|isle|archipelago|insular)$/, U('island'), 'island'], [/^(landlocked)$/, U('landlocked'), 'landlocked'],
                 [/^(euro|euros|eurozone)$/, U('euro'), 'euro'], [/^(spanish|hispanic|espanol)$/, U('spanish'), 'Spanish'], [/^(french|francophone)$/, U('french'), 'French'], [/^(portuguese|lusophone)$/, U('portuguese'), 'Portuguese'], [/^(equator|equatorial)$/, U('equator'), 'equator'],
