@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="site-sound.js?v=1"></script>
     <meta charset="UTF-8">
     <meta name="google-site-verification" content="Hjv-Fe8_wlvnXimlTuRdsr9xguvmlAqeLE5PKUukiNk" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -16,7 +17,7 @@
     <link rel="stylesheet" href="style-global-elimination.css?v=20">
     <link rel="stylesheet" href="style-practice.css?v=6">
     <link rel="stylesheet" href="style-other-modes.css?v=4">
-    <link rel="stylesheet" href="site-fixes.css?v=6">
+    <link rel="stylesheet" href="site-fixes.css?v=7">
     <!-- keeps only one home menu visible even if a stylesheet is slow or missing -->
     <style>.home-menu.hidden { display: none !important; }</style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -654,6 +655,12 @@
     <div class="home-card">
 
         <h1 class="glow-title">GEO-SPACERACE</h1>
+
+        <!-- site-wide sound switches (saved for every page and game mode) -->
+        <div class="home-sound-row" role="group" aria-label="Sound settings">
+            <button id="home-music-btn" class="home-sound-btn" type="button" aria-pressed="true">🎵 Music: <b>On</b></button>
+            <button id="home-sfx-btn" class="home-sound-btn" type="button" aria-pressed="true">🔊 Sound effects: <b>On</b></button>
+        </div>
 
         <!-- DAILY CHALLENGE MENU (default) -->
         <div id="daily-menu" class="home-menu">
@@ -1484,6 +1491,20 @@ window.setupModalAnswerReveal = function(questionText, correctAnswerString) {
 })();
 </script>
 <script src="game-ads.js?v=1"></script>
-<script src="site-music.js?v=3"></script>
+<script src="site-music.js?v=4"></script>
+<script>
+(function () {
+    const mb = document.getElementById('home-music-btn'), sb = document.getElementById('home-sfx-btn');
+    function paint() {
+        const m = window.SiteMusic ? SiteMusic.isOn() : true, s = window.SiteSound ? SiteSound.sfxOn() : true;
+        mb.innerHTML = (m ? '🎵' : '🔇') + ' Music: <b>' + (m ? 'On' : 'Off') + '</b>'; mb.classList.toggle('off', !m); mb.setAttribute('aria-pressed', m);
+        sb.innerHTML = (s ? '🔊' : '🔇') + ' Sound effects: <b>' + (s ? 'On' : 'Off') + '</b>'; sb.classList.toggle('off', !s); sb.setAttribute('aria-pressed', s);
+    }
+    mb.onclick = () => { if (window.SiteMusic) SiteMusic.toggle(); paint(); };
+    sb.onclick = () => { if (window.SiteSound) SiteSound.toggleSfx(); paint(); };
+    if (window.SiteMusic) SiteMusic.onChange(paint);
+    paint();
+})();
+</script>
 </body>
 </html>

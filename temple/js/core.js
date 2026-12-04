@@ -88,7 +88,7 @@ G.emptyInput = ()=>({press:false,held:false,left:false,right:false,up:false,down
 // ---------- Audio ----------
 let ac=null, master=null, musicGain=null;
 G.muted = localStorage.getItem('tot_mute')==='1';
-G.musicOn = localStorage.getItem('tot_music')!=='0';
+G.musicOn = localStorage.getItem('tot_music')!=='0' && localStorage.getItem('geo_music_on')!=='0';
 G.audioUnlock = function(){
   if(ac){ if(ac.state==='suspended') ac.resume(); return; }
   try{

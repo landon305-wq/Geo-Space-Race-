@@ -83,3 +83,11 @@
 #home-screen #show-duo-btn { display: block; margin-top: 10px; text-decoration: none; text-align: center; color: #fff; background: linear-gradient(135deg, #fb7185, #c084fc 50%, #60a5fa); border: none; box-shadow: 0 0 20px rgba(192, 132, 252, 0.4); }
 #home-screen #show-duo-btn span { display: block; font-family: 'Rajdhani', sans-serif; font-size: 0.8rem; font-weight: 700; letter-spacing: 0; color: rgba(255, 255, 255, 0.85); margin-top: 1px; }
 #home-screen #show-duo-btn .race-new { font-style: normal; font-size: 0.62rem; letter-spacing: 1.5px; vertical-align: middle; background: #04111f; color: #fde047; padding: 2px 6px; border-radius: 6px; margin-left: 4px; }
+
+/* home screen sound switches */
+#home-screen .home-sound-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 12px; }
+#home-screen .home-sound-btn { font: 700 0.85rem 'Rajdhani', sans-serif; letter-spacing: .3px; color: #e2e8f0; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 999px; padding: 5px 12px; cursor: pointer; transition: background .15s, opacity .15s; }
+#home-screen .home-sound-btn:hover { background: rgba(56, 189, 248, 0.28); }
+#home-screen .home-sound-btn b { color: #4ade80; }
+#home-screen .home-sound-btn.off { opacity: .7; border-color: rgba(148, 163, 184, 0.45); background: rgba(148, 163, 184, 0.1); }
+#home-screen .home-sound-btn.off b { color: #f87171; }

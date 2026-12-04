@@ -23,7 +23,7 @@
     const shuffle = (avoid) => { const o = TRACKS.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
         if (o[0] === avoid && o.length > 1) [o[0], o[1]] = [o[1], o[0]]; return o; };
     if (!st || !Array.isArray(st.order) || st.order.length !== TRACKS.length) st = { order: shuffle(-1), idx: 0, t: 0 };
-    const audio = new Audio(); audio.preload = 'none'; audio.volume = 0;
+    const audio = new Audio(); audio.__siteMusic = true; audio.preload = 'none'; audio.volume = 0;
     let started = false, fadeT = 0;
     const cur = () => TRACKS[st.order[st.idx % st.order.length]];
     let resuming = false, leaving = false;
