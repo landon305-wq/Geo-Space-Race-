@@ -738,7 +738,7 @@
         if (!G) return; renderScore();
         if (!R) { $('roleLbl').textContent = 'GET READY…'; $('secretBox').classList.add('hidden'); $('guessHead').classList.add('hidden'); $('words').innerHTML = ''; return; }
         const tm = myTeam(), T = R.teams[tm], O = R.teams[other(tm)], giver = amGiver(), kindWord = R.kind === 'us' ? 'state' : 'country';
-        $('kindLbl').textContent = R.kind === 'us' ? '🇺🇸 U.S. STATE' : '🌍 COUNTRY';
+        $('kindLbl').textContent = R.kind === 'us' ? '🗽 U.S. STATE' : '🌍 COUNTRY';
         const mate = G.teams[tm].find(x => x !== ME);
         $('roleLbl').textContent = giver ? `🗝️ YOU GIVE THE CLUES · ${G.names[mate]} GUESSES` : `🔎 YOU GUESS · ${G.names[mate]} GIVES THE CLUES`;
         $('secretBox').classList.toggle('hidden', !giver); $('guessHead').classList.toggle('hidden', giver);
