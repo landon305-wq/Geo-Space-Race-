@@ -1,4 +1,4 @@
-// GEO-SPACERACE background music: original tracks made for this site, played in shuffled order.
+// GEO-SPACERACE background music: original tracks made for this site plus free-licensed songs, played in shuffled order.
 // Remembers on/off (localStorage) and keeps playing from the same spot when you move between pages (sessionStorage).
 // Browsers only allow sound after a click or key press, so music starts on your first interaction.
 (function () {
@@ -8,7 +8,12 @@
         { file: 'passport.mp3', title: 'Passport' },
         { file: 'starlight.mp3', title: 'Starlight' },
         { file: 'fiesta-plaza.mp3', title: 'Fiesta Plaza' },
-        { file: 'night-drive.mp3', title: 'Night Drive' }
+        { file: 'night-drive.mp3', title: 'Night Drive' },
+        // free-licensed songs from OpenGameArt.org (credits: how-to-play.html#music)
+        { file: 'awestruck.mp3', title: 'Awestruck', by: 'isaiah658' },
+        { file: 'stage-select-mix.mp3', title: 'Sci-fi Puzzle Stage Select (mix)', by: 'glitchart, MintoDog, Joth & ERH' },
+        { file: 'gone-fishin.mp3', title: "Gone Fishin'", by: 'Memoraphile' },
+        { file: 'nighttime-solitude.mp3', title: 'Nighttime Solitude', by: 'celestialghost8' }
     ];
     const base = (document.currentScript && document.currentScript.src.replace(/site-music\.js.*$/, '')) || '';
     const VOL = 0.3, KEY = 'geo_music_on', SKEY = 'geo_music_state';
@@ -50,6 +55,7 @@
         if (!pill) return;
         pill.classList.toggle('off', !on);
         pill.querySelector('.sm-t').textContent = on ? (started ? '♪ ' + cur().title : '♪ Music on') : 'Music off';
+        const t = cur(); pill.querySelector('.sm-t').title = t.by ? t.title + ' by ' + t.by + ' (click for music credits)' : t.title + ' (click for music credits)';
         pill.querySelector('.sm-play').textContent = on ? '⏸' : '▶';
         pill.querySelector('.sm-play').title = on ? 'Turn music off' : 'Turn music on';
     }
@@ -57,12 +63,13 @@
         if (window.SITE_MUSIC_NO_PILL || document.getElementById('site-music')) return;
         const css = document.createElement('style');
         css.textContent = `#site-music{position:fixed;left:12px;bottom:12px;z-index:9999;display:flex;align-items:center;gap:4px;padding:4px 6px 4px 10px;border-radius:999px;background:rgba(15,23,42,.82);border:1px solid rgba(56,189,248,.35);color:#e2e8f0;font:600 12px/1.2 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(6px);opacity:.85;transition:opacity .2s}
-#site-music:hover{opacity:1}#site-music.off{opacity:.55}#site-music .sm-t{max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:2px}
+#site-music:hover{opacity:1}#site-music.off{opacity:.55}#site-music .sm-t{max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:2px;cursor:pointer}
 #site-music button{border:0;background:rgba(56,189,248,.18);color:#e2e8f0;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:12px;line-height:26px;padding:0}#site-music button:hover{background:rgba(56,189,248,.35)}
 @media (max-width:520px){#site-music .sm-t{display:none}}`;
         document.head.appendChild(css);
         pill = document.createElement('div'); pill.id = 'site-music';
         pill.innerHTML = '<span class="sm-t"></span><button class="sm-play" aria-label="Music on or off"></button><button class="sm-next" title="Next song" aria-label="Next song">⏭</button>';
+        pill.querySelector('.sm-t').onclick = e => { e.stopPropagation(); location.href = base + 'how-to-play.html#music'; };
         pill.querySelector('.sm-play').onclick = e => { e.stopPropagation(); setOn(!on); };
         pill.querySelector('.sm-next').onclick = e => { e.stopPropagation(); if (!on) setOn(true); else { started = true; next(); } };
         document.body.appendChild(pill); paint();
