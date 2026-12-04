@@ -1,0 +1,68 @@
+// Major cities for Clue Duo's "Taboo card": a clue giver may not use any of these (or the capital) as a clue.
+// Used by tools/build-duo-data.js, together with the capitals and city lists already in the site's data.
+module.exports = {
+  us: {
+    Alabama: 'Birmingham|Huntsville|Mobile|Tuscaloosa|Auburn|Dothan', Alaska: 'Anchorage|Fairbanks|Sitka|Ketchikan|Wasilla|Kodiak|Nome',
+    Arizona: 'Tucson|Mesa|Scottsdale|Chandler|Glendale|Tempe|Flagstaff|Sedona|Yuma|Gilbert', Arkansas: 'Fayetteville|Bentonville|Fort Smith|Jonesboro|Hot Springs|Springdale|Conway',
+    California: 'Los Angeles|San Diego|San Jose|San Francisco|Fresno|Oakland|Long Beach|Bakersfield|Anaheim|Riverside|Irvine|Malibu|Hollywood|Berkeley|Pasadena|Palo Alto|Santa Monica|Burbank|Stockton|Modesto|Santa Barbara|Palm Springs|Cupertino',
+    Colorado: 'Colorado Springs|Aurora|Boulder|Fort Collins|Vail|Aspen|Pueblo|Lakewood|Durango|Breckenridge', Connecticut: 'Bridgeport|New Haven|Stamford|Waterbury|Norwalk|Greenwich|Mystic',
+    Delaware: 'Wilmington|Newark|Rehoboth|Middletown', Florida: 'Jacksonville|Miami|Tampa|Orlando|St Petersburg|Fort Lauderdale|Key West|Naples|Pensacola|Gainesville|Daytona|Sarasota|Boca Raton|Clearwater|Palm Beach',
+    Georgia: 'Savannah|Augusta|Columbus|Macon|Athens|Marietta|Albany|Valdosta', Hawaii: 'Hilo|Kailua|Lahaina|Waikiki|Pearl City|Kona',
+    Idaho: 'Idaho Falls|Pocatello|Coeur d\'Alene|Twin Falls|Nampa|Meridian|Sun Valley', Illinois: 'Chicago|Aurora|Naperville|Rockford|Joliet|Peoria|Evanston|Champaign|Urbana',
+    Indiana: 'Fort Wayne|Evansville|South Bend|Bloomington|Gary|Carmel|Lafayette|Muncie', Iowa: 'Cedar Rapids|Davenport|Sioux City|Iowa City|Dubuque|Ames|Waterloo',
+    Kansas: 'Wichita|Overland Park|Kansas City|Olathe|Lawrence|Manhattan|Dodge City|Salina', Kentucky: 'Louisville|Lexington|Bowling Green|Owensboro|Covington|Paducah',
+    Louisiana: 'New Orleans|Shreveport|Lafayette|Lake Charles|Monroe|Metairie', Maine: 'Portland|Bangor|Lewiston|Bar Harbor|Kennebunkport',
+    Maryland: 'Baltimore|Frederick|Rockville|Gaithersburg|Bethesda|Ocean City|Columbia', Massachusetts: 'Worcester|Springfield|Cambridge|Lowell|Salem|Plymouth|Cape Cod|Nantucket|Lexington|Concord',
+    Michigan: 'Detroit|Grand Rapids|Ann Arbor|Flint|Kalamazoo|Dearborn|Traverse City|Saginaw', Minnesota: 'Minneapolis|Duluth|Rochester|Bloomington|St Cloud|Mankato',
+    Mississippi: 'Gulfport|Biloxi|Hattiesburg|Tupelo|Oxford|Vicksburg|Natchez', Missouri: 'Kansas City|St Louis|Springfield|Columbia|Branson|Independence|Joplin',
+    Montana: 'Billings|Missoula|Bozeman|Great Falls|Butte|Kalispell', Nebraska: 'Omaha|Grand Island|Kearney|Bellevue|North Platte',
+    Nevada: 'Las Vegas|Reno|Henderson|Paradise|Sparks|Elko|Tahoe', 'New Hampshire': 'Manchester|Nashua|Portsmouth|Dover|Keene|Hanover',
+    'New Jersey': 'Newark|Jersey City|Paterson|Atlantic City|Hoboken|Princeton|Camden|Elizabeth|Edison', 'New Mexico': 'Albuquerque|Las Cruces|Roswell|Taos|Rio Rancho|Los Alamos|Farmington',
+    'New York': 'New York City|Buffalo|Rochester|Syracuse|Yonkers|Ithaca|Manhattan|Brooklyn|Queens|Bronx|Niagara|Saratoga|Utica|Hamptons', 'North Carolina': 'Charlotte|Greensboro|Durham|Winston-Salem|Asheville|Wilmington|Chapel Hill|Fayetteville|Cary',
+    'North Dakota': 'Fargo|Grand Forks|Minot|Williston|Dickinson', Ohio: 'Cleveland|Cincinnati|Toledo|Akron|Dayton|Youngstown|Canton|Sandusky',
+    Oklahoma: 'Tulsa|Norman|Broken Arrow|Lawton|Edmond|Stillwater', Oregon: 'Portland|Eugene|Bend|Medford|Corvallis|Gresham|Astoria',
+    Pennsylvania: 'Philadelphia|Pittsburgh|Allentown|Erie|Scranton|Hershey|Gettysburg|Lancaster|Bethlehem|Reading|State College', 'Rhode Island': 'Newport|Warwick|Cranston|Pawtucket|Woonsocket',
+    'South Carolina': 'Charleston|Myrtle Beach|Greenville|Hilton Head|Spartanburg|Rock Hill', 'South Dakota': 'Sioux Falls|Rapid City|Deadwood|Sturgis|Aberdeen|Brookings',
+    Tennessee: 'Memphis|Knoxville|Chattanooga|Clarksville|Murfreesboro|Gatlinburg|Franklin', Texas: 'Houston|San Antonio|Dallas|Fort Worth|El Paso|Arlington|Corpus Christi|Plano|Lubbock|Laredo|Amarillo|Galveston|Waco|Irving|Frisco',
+    Utah: 'Provo|Ogden|St George|Park City|Moab|Orem|Logan', Vermont: 'Burlington|Stowe|Rutland|Brattleboro|Bennington',
+    Virginia: 'Virginia Beach|Norfolk|Chesapeake|Arlington|Alexandria|Williamsburg|Charlottesville|Roanoke|Newport News|Jamestown', Washington: 'Seattle|Spokane|Tacoma|Bellevue|Vancouver|Redmond|Everett|Yakima',
+    'West Virginia': 'Huntington|Morgantown|Wheeling|Parkersburg', Wisconsin: 'Milwaukee|Green Bay|Kenosha|Racine|Appleton|Oshkosh|Eau Claire|Wisconsin Dells',
+    Wyoming: 'Casper|Laramie|Jackson|Gillette|Cody|Sheridan'
+  },
+  world: {
+    Afghanistan: 'Kandahar|Herat|Mazar|Jalalabad', Algeria: 'Oran|Constantine|Annaba', Argentina: 'Cordoba|Rosario|Mendoza|Ushuaia|Mar del Plata|Bariloche', Australia: 'Sydney|Melbourne|Brisbane|Perth|Adelaide|Darwin|Hobart|Cairns|Gold Coast',
+    Austria: 'Salzburg|Innsbruck|Graz|Linz', Bahamas: 'Freeport', Bangladesh: 'Chittagong|Khulna|Sylhet', Belarus: 'Brest|Gomel|Grodno|Vitebsk', Belgium: 'Antwerp|Ghent|Bruges|Liege|Charleroi',
+    Bolivia: 'Santa Cruz|Sucre|Cochabamba|El Alto|Potosi', Botswana: 'Francistown|Maun', Brazil: 'Rio|Sao Paulo|Salvador|Fortaleza|Recife|Manaus|Belo Horizonte|Curitiba|Porto Alegre', Bulgaria: 'Plovdiv|Varna|Burgas',
+    Cambodia: 'Siem Reap|Battambang|Sihanoukville', Canada: 'Toronto|Montreal|Vancouver|Calgary|Edmonton|Winnipeg|Quebec|Halifax|Victoria', 'Central African Republic': 'Berberati|Bambari', Chile: 'Valparaiso|Concepcion|Antofagasta|Punta Arenas|Vina',
+    China: 'Shanghai|Hong Kong|Guangzhou|Shenzhen|Chengdu|Wuhan|Xian|Nanjing|Tianjin|Macau|Chongqing|Hangzhou', Colombia: 'Medellin|Cali|Cartagena|Barranquilla', 'Costa Rica': 'Limon|Alajuela|Liberia', Croatia: 'Split|Dubrovnik|Rijeka|Zadar',
+    Cuba: 'Santiago|Varadero|Trinidad|Camaguey', Czechia: 'Brno|Ostrava|Pilsen', "Côte d'Ivoire": 'Abidjan|Bouake', Denmark: 'Aarhus|Odense|Aalborg', 'Dominican Republic': 'Santiago|Punta Cana|Puerto Plata', Ecuador: 'Guayaquil|Cuenca',
+    Egypt: 'Alexandria|Giza|Luxor|Aswan|Sharm|Port Said', Estonia: 'Tartu|Narva|Parnu', Ethiopia: 'Gondar|Lalibela|Dire Dawa|Mekelle', Fiji: 'Nadi|Lautoka', Finland: 'Espoo|Tampere|Turku|Oulu|Rovaniemi',
+    France: 'Marseille|Lyon|Toulouse|Nice|Nantes|Bordeaux|Lille|Strasbourg|Cannes|Versailles|Avignon', Georgia: 'Batumi|Kutaisi', Germany: 'Munich|Hamburg|Frankfurt|Cologne|Stuttgart|Dusseldorf|Dresden|Leipzig|Nuremberg|Bremen|Bonn',
+    Ghana: 'Kumasi|Tamale|Cape Coast', Greece: 'Thessaloniki|Patras|Heraklion|Mykonos|Santorini|Sparta|Olympia', Guatemala: 'Antigua|Quetzaltenango', Guinea: 'Kankan|Nzerekore', Haiti: 'Cap-Haitien|Jacmel',
+    Hungary: 'Debrecen|Szeged|Pecs', Iceland: 'Akureyri|Keflavik', India: 'Mumbai|Bombay|Kolkata|Calcutta|Chennai|Madras|Bangalore|Bengaluru|Hyderabad|Jaipur|Agra|Varanasi|Goa|Pune|Delhi',
+    Indonesia: 'Surabaya|Bandung|Bali|Denpasar|Medan|Yogyakarta', Iran: 'Isfahan|Shiraz|Mashhad|Tabriz', Iraq: 'Basra|Mosul|Erbil|Kirkuk|Najaf', Ireland: 'Cork|Galway|Limerick|Waterford',
+    Israel: 'Tel Aviv|Haifa|Eilat|Nazareth|Bethlehem', Italy: 'Milan|Naples|Turin|Florence|Venice|Bologna|Genoa|Palermo|Pisa|Verona', Jamaica: 'Montego Bay|Ocho Rios|Negril', Japan: 'Osaka|Kyoto|Yokohama|Hiroshima|Nagasaki|Sapporo|Nagoya|Kobe|Fukuoka|Nara',
+    Jordan: 'Petra|Aqaba|Zarqa|Irbid', Kazakhstan: 'Almaty|Shymkent', Kenya: 'Mombasa|Kisumu|Nakuru', Kuwait: 'Jahra', Laos: 'Luang Prabang|Pakse', Latvia: 'Daugavpils|Jurmala', Lebanon: 'Tripoli|Byblos|Sidon|Tyre',
+    Libya: 'Benghazi|Misrata', Lithuania: 'Kaunas|Klaipeda', Luxembourg: 'Esch', Madagascar: 'Toamasina', Malaysia: 'Penang|George Town|Johor|Malacca|Kota Kinabalu', Mali: 'Timbuktu|Djenne|Mopti', 'Marshall Islands': 'Ebeye',
+    Mexico: 'Guadalajara|Monterrey|Cancun|Tijuana|Acapulco|Puebla|Oaxaca|Juarez|Cabo', Mongolia: 'Erdenet|Darkhan', Morocco: 'Casablanca|Marrakesh|Marrakech|Fez|Tangier|Agadir', Mozambique: 'Beira|Nampula',
+    Myanmar: 'Yangon|Rangoon|Mandalay|Bagan', Namibia: 'Swakopmund|Walvis', Nepal: 'Pokhara|Lalitpur', Netherlands: 'Rotterdam|The Hague|Utrecht|Eindhoven|Haarlem', 'New Zealand': 'Auckland|Christchurch|Queenstown|Dunedin',
+    Nigeria: 'Lagos|Kano|Ibadan', 'North Korea': 'Kaesong|Hamhung', 'North Macedonia': 'Ohrid|Bitola', Norway: 'Bergen|Trondheim|Stavanger|Tromso', Oman: 'Salalah|Sohar', Pakistan: 'Karachi|Lahore|Peshawar|Rawalpindi',
+    Panama: 'Colon|David', 'Papua New Guinea': 'Lae', Paraguay: 'Ciudad del Este|Encarnacion', Peru: 'Cusco|Cuzco|Arequipa|Trujillo|Iquitos', Philippines: 'Cebu|Davao|Quezon', Poland: 'Krakow|Gdansk|Wroclaw|Poznan|Lodz|Auschwitz',
+    Portugal: 'Porto|Oporto|Faro|Coimbra|Braga', Qatar: 'Al Wakrah|Lusail', Romania: 'Cluj|Timisoara|Iasi|Constanta|Brasov', Russia: 'Saint Petersburg|Petersburg|Leningrad|Novosibirsk|Vladivostok|Sochi|Kazan|Yekaterinburg|Stalingrad|Volgograd',
+    'Saint Kitts and Nevis': 'Charlestown', 'Saint Lucia': 'Soufriere', 'Saint Vincent and the Grenadines': 'Bequia', 'Saudi Arabia': 'Jeddah|Mecca|Medina|Dammam', Senegal: 'Saint-Louis|Touba', Serbia: 'Novi Sad|Nis',
+    Singapore: '', Slovakia: 'Kosice', Slovenia: 'Maribor|Bled', 'Solomon Islands': 'Gizo', Somalia: 'Hargeisa|Kismayo', 'South Africa': 'Johannesburg|Cape Town|Durban|Soweto|Port Elizabeth|Bloemfontein',
+    'South Korea': 'Busan|Incheon|Daegu|Gwangju', Spain: 'Barcelona|Seville|Valencia|Bilbao|Malaga|Granada|Ibiza|Pamplona', 'Sri Lanka': 'Kandy|Galle|Jaffna|Colombo', Sudan: 'Omdurman|Port Sudan',
+    Sweden: 'Gothenburg|Malmo|Uppsala', Switzerland: 'Zurich|Geneva|Basel|Lausanne|Lucerne|Zermatt', Syria: 'Aleppo|Homs|Latakia|Palmyra', Tanzania: 'Dar es Salaam|Zanzibar|Arusha', Thailand: 'Chiang Mai|Phuket|Pattaya',
+    Turkey: 'Istanbul|Constantinople|Izmir|Antalya|Bursa', Uganda: 'Entebbe|Jinja', Ukraine: 'Kharkiv|Odesa|Odessa|Lviv|Dnipro|Chernobyl', 'United Arab Emirates': 'Dubai|Sharjah', 'United Kingdom': 'Manchester|Liverpool|Birmingham|Edinburgh|Glasgow|Cardiff|Belfast|Oxford|Cambridge|Leeds',
+    'United States': 'New York|Los Angeles|Chicago|Houston|Miami|Boston|Seattle|Vegas|Philadelphia|Detroit', Uruguay: 'Punta del Este|Salto', Uzbekistan: 'Samarkand|Bukhara', Venezuela: 'Maracaibo|Valencia', Vietnam: 'Ho Chi Minh|Saigon|Da Nang|Hue|Haiphong',
+    Yemen: 'Aden|Taiz', Zimbabwe: 'Bulawayo|Victoria Falls'
+  },
+  // the country's own name in its own language (Codenames / Just One: no translations of the answer)
+  endonyms: {
+    Germany: 'Deutschland|Allemagne', Spain: 'Espana', Italy: 'Italia', Japan: 'Nippon|Nihon', China: 'Zhongguo', Russia: 'Rossiya', Greece: 'Hellas|Ellada', Poland: 'Polska', Sweden: 'Sverige', Norway: 'Norge|Noreg',
+    Finland: 'Suomi', Hungary: 'Magyarorszag|Magyar', Croatia: 'Hrvatska', Brazil: 'Brasil', Mexico: 'Mexique', Netherlands: 'Nederland', Denmark: 'Danmark', Austria: 'Osterreich', Switzerland: 'Schweiz|Suisse|Helvetia',
+    'South Korea': 'Hanguk|Korea', 'North Korea': 'Choson|Korea', India: 'Bharat|Hindustan', Egypt: 'Misr', Ireland: 'Eire', Czechia: 'Cesko', Turkey: 'Turkiye', Iran: 'Persia', Myanmar: 'Burma',
+    'Sri Lanka': 'Ceylon', Thailand: 'Siam', 'Democratic Republic of the Congo': 'Zaire', Ethiopia: 'Abyssinia', Belgium: 'Belgique|Belgie', France: 'Gaul', Portugal: 'Lusitania', Albania: 'Shqiperia', Morocco: 'Maghreb',
+    Estonia: 'Eesti', Latvia: 'Latvija', Lithuania: 'Lietuva', Romania: 'Romania', Bulgaria: 'Bulgariya', Serbia: 'Srbija', Slovakia: 'Slovensko', Slovenia: 'Slovenija', Wales: 'Cymru'
+  }
+};

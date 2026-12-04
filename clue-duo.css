@@ -92,3 +92,4 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 .slot.bot { color: #c4b5fd; display: flex; align-items: center; justify-content: center; gap: 6px; } .slot.bot small { color: var(--mut); font-size: .75rem; }
 .slot .x { background: none; border: 0; color: var(--bad); cursor: pointer; font-weight: 700; margin-left: 4px; }
 .team .btn-sm { margin-top: 2px; }
+.taboo { margin-top: 8px; font-size: .85rem; line-height: 1.35; color: #fecaca; background: rgba(248, 113, 113, .08); border: 1px solid rgba(248, 113, 113, .35); border-radius: 10px; padding: 6px 9px; } .taboo b { color: var(--bad); margin-right: 4px; }

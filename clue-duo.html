@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗣️</text></svg>">
-    <link rel="stylesheet" href="clue-duo.css?v=2">
+    <link rel="stylesheet" href="clue-duo.css?v=3">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -23,7 +23,7 @@
         <div class="tag">2v2 · ONE-WORD CLUES · STATES &amp; COUNTRIES</div>
         <ol class="how">
             <li>Two teams of two. Each round, <b>one teammate sees a secret state or country</b>.</li>
-            <li>They give <b>one word</b> at a time. Their partner gets one guess per word.</li>
+            <li>They give <b>one word</b> at a time (no names, capitals or cities!). Their partner gets one guess per word.</li>
             <li>The team that gets it in the <b>fewest words</b> wins the round.</li>
             <li>Tie? Everyone answers a trivia question, and the team with the <b>rarest answers</b> takes it.</li>
         </ol>
@@ -64,7 +64,7 @@
         </div>
         <div class="card play">
             <div id="roleLbl" class="kicker">YOU ARE THE CLUE GIVER</div>
-            <div id="secretBox" class="secret hidden"><canvas id="shape" width="160" height="110"></canvas><div><div class="small muted">YOUR SECRET PLACE</div><div id="secretName" class="secret-name">—</div><div class="small muted">Give one word at a time. Don't use any word from its name!</div></div></div>
+            <div id="secretBox" class="secret hidden"><canvas id="shape" width="160" height="110"></canvas><div><div class="small muted">YOUR SECRET PLACE</div><div id="secretName" class="secret-name">—</div><div class="small muted">Give one word at a time.</div><div id="tabooCard" class="taboo hidden"></div></div></div>
             <div id="guessHead" class="guess-head hidden">Your teammate is thinking of a <b id="kindWord">state</b>…</div>
             <div class="wordline"><div class="small muted">CLUES</div><div id="words" class="words"></div></div>
             <div id="wrongLine" class="wrongline hidden"><div class="small muted">WRONG GUESSES</div><div id="wrongs" class="wrongs"></div></div>
@@ -112,7 +112,7 @@
 <footer class="foot">Clue Duo is part of <a href="index.html">GEO-SPACERACE</a> · <a href="how-to-play.html#clue-duo">How to play</a></footer>
 
 <script src="space-race-answers.js?v=6"></script>
-<script src="clue-duo-data.js?v=3"></script>
-<script src="clue-duo.js?v=3"></script>
+<script src="clue-duo-data.js?v=4"></script>
+<script src="clue-duo.js?v=4"></script>
 </body>
 </html>

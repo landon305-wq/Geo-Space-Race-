@@ -60,6 +60,7 @@
     function bannedFor(answer, kind) {
         const keys = A.keysOf(answer, poolOf(kind)).concat([answer]);
         const dem = (kind === 'us' ? STATE_DEMONYMS : DEMONYMS)[answer]; if (dem) keys.push(...dem.split('|'));
+        if (kind === 'world' && D.endonyms && D.endonyms[answer]) keys.push(...D.endonyms[answer].split('|'));   // its name in other languages
         if (kind === 'us') { Object.keys(STATE_DEMONYMS).forEach(k => { if (answer.includes(k) && k !== answer) keys.push(...STATE_DEMONYMS[k].split('|')); }); }
         const whole = new Set(), toks = new Set();
         keys.forEach(k => { const n = norm(k); if (n) whole.add(n); A.norm(k).split(/[^a-z0-9]+/).forEach(t => { if (t && (t.length >= 3 || keys.length) && !SKIP_TOK.has(t)) toks.add(t); }); });
@@ -88,6 +89,18 @@
             if (b.length >= 4 && n.length >= 4 && sk && sk === A.soundKey(b)) return `🚫 "${w}" sounds like the name.`;
         }
         for (const b of B.whole) { if (b.length >= 5 && n.includes(b)) return `🚫 "${w}" contains the name.`; }
+        return tabooProblem(n, w, answer, kind);
+    }
+    const placeKey = (place, kind) => (kind === 'world' && place === 'Georgia') ? 'Georgia (country)' : place;   // the state and the country share a name
+    // Taboo card: the capital and major cities are off limits (too easy)
+    const tabooOf = (answer, kind) => (D.taboo[placeKey(answer, kind)] || '').split('|').filter(Boolean);
+    const GENERIC_CITY = new Set(['san', 'santa', 'saint', 'st', 'fort', 'el', 'la', 'las', 'los', 'new', 'port', 'city', 'the', 'del', 'de', 'des', 'du', 'al', 'beach', 'bay', 'falls', 'springs', 'park', 'lake', 'island', 'town', 'north', 'south', 'east', 'west', 'grand', 'great', 'little', 'big', 'palm', 'cape', 'hot', 'rock', 'salt', 'green', 'twin', 'mount', 'rapids']);
+    function tabooProblem(n, w, answer, kind) {
+        for (const c of tabooOf(answer, kind)) {
+            const whole = norm(c), parts = A.norm(c).split(/[^a-z]+/).filter(t => t.length >= 3 && !GENERIC_CITY.has(t));
+            if (n === whole || parts.includes(n) || (n.length >= 6 && parts.some(t => t.length >= 6 && lev(n, t) <= 1)) || (whole.length >= 6 && n.length >= 6 && lev(n, whole) <= 1))
+                return `🚫 "${w}" is a city in ${answer}. Capitals and cities are off limits!`;
+        }
         return null;
     }
     const isRight = (guess, answer, kind) => !!guess && A.match(guess, poolOf(kind)) === answer;
@@ -501,7 +514,7 @@
         // every bot knows only part of the clue bank (Hard bots know more), so bot teammates don't read each other's minds
         const h01 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
         let mind = null;   // which bot is thinking right now
-        const knows = (place, k, wt) => !mind || h01(mind.id + '|' + place + '|' + k) < Math.min(0.97, 0.12 + mind.skill * 0.55 + (wt - 1) * 0.1);
+        const knows = (place, k, wt) => !mind || h01(mind.id + '|' + place + '|' + k) < Math.min(0.97, 0.2 + mind.skill * 0.6 + (wt - 1) * 0.1);
         const think = (id, fn) => { const prev = mind; mind = { id, skill: (G && G.bots[id]) || 0.75 }; try { return fn(); } finally { mind = prev; } };
         const deck = kind => kind === 'us' ? STATES : COUNTRIES;
         const KK = (place, kind) => (kind === 'world' && place === 'Georgia') ? 'Georgia (country)' : place;   // the state and the country share a name
@@ -517,24 +530,58 @@
             if (pl && D.adj[place] && D.adj[place].includes(pl) && knows(place, 'nb:' + pl, 3)) best = Math.max(best, 2 * idf(norm(pl)));
             return best;
         }
+        // words that name a region or group ("Asia", "island", "euro", "Midwest") rule out every place outside it
+        const G_ = D.groups, U = (...ids) => new Set(ids.flatMap(i => G_[i] || []));
+        // some lists also count overseas territories (French Guiana, Ceuta…); a region word means the country itself is there
+        const OUTSIDERS = ['France', 'Spain', 'United Kingdom', 'United States', 'Netherlands', 'Portugal', 'Denmark', 'Norway', 'Chile'];
+        const R_ = (...ids) => { const st = U(...ids); OUTSIDERS.forEach(o => st.delete(o)); return st; };
+        const SOUTH = new Set(['Delaware', 'Maryland', 'Virginia', 'West Virginia', 'Kentucky', 'Tennessee', 'North Carolina', 'South Carolina', 'Georgia', 'Florida', 'Alabama', 'Mississippi', 'Arkansas', 'Louisiana', 'Oklahoma', 'Texas']);
+        const WEST = new Set(['Washington', 'Oregon', 'California', 'Nevada', 'Idaho', 'Montana', 'Wyoming', 'Utah', 'Colorado', 'Arizona', 'New Mexico', 'Alaska', 'Hawaii']);
+        const COAST = new Set([...U('atlantic', 'pacific', 'gulf'), 'Alaska', 'Hawaii']);
+        const CATS = {
+            world: [[/^(asia|asian|orient|oriental)$/, R_('asia'), 'Asia'], [/^(europe|european)$/, U('europe'), 'Europe'], [/^(africa|african)$/, R_('africa'), 'Africa'], [/^(caribbean|antilles)$/, R_('caribbean'), 'Caribbean'],
+                [/^(mideast|arab|arabia|arabian|persian)$/, R_('mideast', 'arabia'), 'Mideast'], [/^(arabic)$/, U('arabic'), 'Arabic'], [/^(southeast|indochina)$/, R_('seasia'), 'Southeast'], [/^(oceania|pacific|polynesia|polynesian|melanesia)$/, R_('oceania'), 'Oceania'],
+                [/^(nordic|scandinavia|scandinavian|viking|vikings|fjord|fjords)$/, U('nordic'), 'Nordic'], [/^(island|islands|isle|archipelago|insular)$/, U('island'), 'island'], [/^(landlocked)$/, U('landlocked'), 'landlocked'],
+                [/^(euro|euros|eurozone)$/, U('euro'), 'euro'], [/^(spanish|hispanic|espanol)$/, U('spanish'), 'Spanish'], [/^(french|francophone)$/, U('french'), 'French'], [/^(portuguese|lusophone)$/, U('portuguese'), 'Portuguese'], [/^(equator|equatorial)$/, U('equator'), 'equator'],
+                [/^(stan)$/, U('stan'), null], [/^(soviet|ussr)$/, U('soviet'), 'Soviet'], [/^(mediterranean)$/, U('med'), 'Mediterranean'], [/^(baltic|baltics)$/, U('baltic', 'balticStates'), 'Baltic'], [/^(alps|alpine)$/, U('alps'), 'Alps'], [/^(himalaya|himalayas|himalayan|everest)$/, U('himalaya'), 'Himalayas'],
+                [/^(sahara|saharan)$/, U('sahara'), 'Sahara'], [/^(nile)$/, U('nile'), 'Nile'], [/^(andes|andean)$/, U('andes'), 'Andes'], [/^(amazon|amazonian|rainforest)$/, U('amazon'), 'Amazon'], [/^(latin|latino|latinamerica|southamerica|southamerican)$/, R_('sa', 'camerica', 'spanish'), 'Latin'],
+                [/^(eu)$/, U('eu'), 'EU'], [/^(nato)$/, U('nato'), 'NATO'], [/^(balkans|balkan)$/, U('balkan'), null], [/^(dollar|dollars)$/, U('dollar'), 'dollar'], [/^(monarchy|kingdom|king|queen)$/, null]],
+            us: [[/^(midwest|midwestern|heartland)$/, U('midwest'), 'Midwest'], [/^(england|yankee)$/, U('newEngland'), 'Yankee'], [/^(pacific)$/, U('pacific'), 'Pacific'], [/^(gulf)$/, U('gulf'), 'Gulf'], [/^(atlantic|eastcoast|seaboard)$/, U('atlantic'), 'Atlantic'],
+                [/^(lakes)$/, U('greatLakes'), 'Lakes'], [/^(rockies|rocky)$/, U('rockies'), 'Rockies'], [/^(plains|prairie|prairies)$/, U('plains'), 'Plains'], [/^(northwest)$/, U('pnw'), 'Northwest'], [/^(colony|colonies|colonial|thirteen)$/, U('colonies'), 'colonies'],
+                [/^(appalachia|appalachian|appalachians)$/, U('appalachian'), 'Appalachia'], [/^(canada|canadian)$/, U('canadaBorder'), 'Canada'], [/^(mexico|mexican)$/, U('mexicoBorder'), 'Mexico'], [/^(south|southern|dixie|confederate|confederacy)$/, SOUTH, 'Southern'],
+                [/^(west|western|frontier)$/, WEST, 'West'], [/^(desert|deserts|cactus)$/, new Set(['Arizona', 'Nevada', 'New Mexico', 'Utah', 'California']), 'desert'], [/^(coast|coastal|beach|beaches|ocean|surf|surfing)$/, COAST, 'coast'],
+                [/^(island|islands|volcano|volcanoes|tropical|luau)$/, new Set(['Hawaii']), 'island'], [/^(arctic|tundra|glacier|glaciers|eskimo|igloo)$/, new Set(['Alaska']), 'Arctic']]
+        };
+        function groupOf(word, kind) { const w = norm(word); for (const [re, set] of CATS[kind]) if (set && re.test(w)) return set; return null; }
+        const prior = p => Math.log(1 + ((KNOW[p] && KNOW[p].size) || 1)) * 0.12;   // better-known places come to mind first
+        const exact = (word, place, kind) => { const k = KK(place, kind), m = KNOW[k], w = norm(word); return m && m.has(w) && knows(k, w, m.get(w)) ? m.get(w) * idf(w) : 0; };
         function ranking(words, kind, exclude) {
-            return deck(kind).filter(p => !exclude.includes(p)).map(p => ({ p, s: words.reduce((a, w) => a + fit(w, p, kind), 0) + Math.random() * 0.01 })).sort((a, b) => b.s - a.s);
+            const sets = words.map(w => groupOf(w, kind)).filter(Boolean);
+            return deck(kind).filter(p => !exclude.includes(p)).map(p => {
+                const inAll = sets.every(st => st.has(p) || st.has(KK(p, kind)));
+                let s = words.reduce((a, w) => a + (groupOf(w, kind) ? exact(w, p, kind) : fit(w, p, kind)), 0) + prior(KK(p, kind)) + Math.random() * 0.01;
+                if (sets.length) s = inAll ? s + 1.5 * sets.length : s * 0.03;   // "Asia" means it's in Asia: nothing else is worth guessing
+                return { p, s };
+            }).sort((a, b) => b.s - a.s);
         }
         function guess(words, kind, tried, skill) {
             const r = ranking(words, kind, tried);
             if (!r.length) return '';
-            if (r[0].s < 0.05) return r[rand(Math.min(r.length, 25))].p;                    // no idea: a hunch
+            if (r[0].s < 0.4) return r[rand(Math.min(r.length, 6))].p;                     // little to go on: one of the best-known places
             if (Math.random() < skill) return r[0].p;
             const near = r.slice(1, 5).filter(x => x.s > r[0].s * 0.35);
             return near.length ? near[rand(near.length)].p : r[0].p;
         }
         function clue(answer, kind, used, tried, skill) {
             const key = KK(answer, kind), m = KNOW[key] || new Map();
-            const cands = (GIVE[key] || []).filter(c => knows(key, c.k, m.get(c.k) || 2) && !used.some(u => norm(u) === c.k) && !clueProblem(c.w, answer, kind, used));
+            const pool = (GIVE[key] || []).filter(c => knows(key, c.k, m.get(c.k) || 2));
+            CATS[kind].forEach(([re, set, label]) => { if (label && set && (set.has(answer) || set.has(key))) pool.push({ w: label, k: norm(label), tier: 1.5 }); });   // "Asia", "landlocked", "Andes"…
+            (D.adj[key] || []).filter(n => !/\s/.test(n)).forEach(n => pool.push({ w: n, k: norm(n), tier: 1.2 }));                          // a neighbor
+            const seen = new Set(), cands = pool.filter(c => { if (seen.has(c.k)) return false; seen.add(c.k); return !used.some(u => norm(u) === c.k) && !clueProblem(c.w, answer, kind, used); });
             if (!cands.length) return null;
             // pick the word that makes the answer stand out most (as this bot sees it), preferring clean one-word names
             const scored = cands.map(c => { const r = ranking(used.concat(c.w), kind, tried); const me = r.find(x => x.p === answer), top = r.find(x => x.p !== answer);
-                return { w: c.w, m: ((me ? me.s : 0) - (top ? top.s : 0)) * (c.tier === 2 ? 0.6 : 1) }; }).sort((a, b) => b.m - a.m);
+                return { w: c.w, m: ((me ? me.s : 0) - (top ? top.s : 0)) * (c.tier === 2 ? 0.6 : 1) + (r[0] && r[0].p === answer ? 0.5 : 0) }; }).sort((a, b) => b.m - a.m);
             const pick = Math.random() < skill ? scored[0] : scored[rand(Math.min(6, scored.length))];
             return pick.w;
         }
@@ -559,7 +606,7 @@
             const s = salt(); TB.bot[id] = { ans, salt: s };
             sendAs(id, 'tbc', { gid: G.gid, r: TB.r, k: TB.k, hash: await sha(`${G.gid}|tb${TB.r}.${TB.k}|${id}|${ans}|${s}`) });
         }
-        return { drive, trivia, guess, clue, ranking, think };
+        return { drive, trivia, guess, clue, ranking, think, groupOf };
     })();
 
     // ---------- my actions ----------
@@ -650,6 +697,9 @@
         $('roleLbl').textContent = giver ? `🗝️ YOU GIVE THE CLUES · ${G.names[mate]} GUESSES` : `🔎 YOU GUESS · ${G.names[mate]} GIVES THE CLUES`;
         $('secretBox').classList.toggle('hidden', !giver); $('guessHead').classList.toggle('hidden', giver);
         $('secretName').textContent = giver ? (R.answer || 'Locking in…') : '';
+        const tb = giver && R.answer ? tabooOf(R.answer, R.kind) : [];
+        $('tabooCard').classList.toggle('hidden', !tb.length);
+        $('tabooCard').innerHTML = tb.length ? `<b>🚫 OFF LIMITS</b> its name, nicknames, ${R.kind === 'us' ? 'state abbreviation' : 'nationality, other-language names'} and these cities: ${tb.slice(0, 14).map(esc).join(' · ')}${tb.length > 14 ? ` · +${tb.length - 14} more` : ''}` : '';
         $('kindWord').textContent = kindWord;
         $('words').innerHTML = T.words.length ? T.words.map((w, i) => `<span class="word${w.pass ? ' pass' : ''}"><i>${i + 1}</i>${w.pass ? 'no clue (time)' : esc(w.w)}</span>`).join('') : `<span class="small muted">${T.stage === 'wait' ? 'Locking in the secret place…' : giver ? 'Type your first clue word below.' : 'Waiting for the first clue…'}</span>`;
         const wrong = T.guesses.filter((g, i) => T.oks[i] === false);
