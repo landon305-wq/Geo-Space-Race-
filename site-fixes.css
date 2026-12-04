@@ -79,3 +79,7 @@
 #home-about .home-ad-label { display: block; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
 
 /* REVERSE TRIVIA button on the home screen */
+
+#home-screen #show-duo-btn { display: block; margin-top: 10px; text-decoration: none; text-align: center; color: #fff; background: linear-gradient(135deg, #fb7185, #c084fc 50%, #60a5fa); border: none; box-shadow: 0 0 20px rgba(192, 132, 252, 0.4); }
+#home-screen #show-duo-btn span { display: block; font-family: 'Rajdhani', sans-serif; font-size: 0.8rem; font-weight: 700; letter-spacing: 0; color: rgba(255, 255, 255, 0.85); margin-top: 1px; }
+#home-screen #show-duo-btn .race-new { font-style: normal; font-size: 0.62rem; letter-spacing: 1.5px; vertical-align: middle; background: #04111f; color: #fde047; padding: 2px 6px; border-radius: 6px; margin-left: 4px; }

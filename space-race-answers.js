@@ -297,6 +297,7 @@ const WORLD_CAPITALS = Object.assign({}, EUROPE_CAPITALS, {
     return {
         US_CAPITALS, WORLD_CAPITALS, COUNTRIES, STATES,
         norm, soundKey, match, suggest, nearAnswer,
+        keysOf: (name, poolName) => ((POOLS[poolName] || []).find(e => e.name === name) || { keys: [] }).keys.slice(),
         poolNames: Object.keys(POOLS)
     };
 })();

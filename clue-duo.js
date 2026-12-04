@@ -1,0 +1,630 @@
+// GEO-SPACERACE · CLUE DUO (2v2)
+// One teammate sees a secret state/country and gives one-word clues; the other guesses (one guess per word).
+// Fewest words wins the round. Ties go to a trivia question where the rarest answers win.
+//
+// Online: Supabase Realtime (presence = who's here, broadcast = game events). The first player in the room is the host
+// and runs the clock, the rounds and the scoring.
+// Anti-cheat:
+//  * The secret is picked by the Red clue giver's browser, encrypted (ECDH + AES-GCM) for the Blue clue giver only,
+//    and announced as a SHA-256 commitment. Guessers' browsers never receive it until the reveal.
+//  * Clue words are checked before sending (no name words, spellings, nicknames, nationalities, postal codes) and checked
+//    again by the host at the reveal, along with the "correct" guess. A team that broke the rules loses the round.
+//  * Tiebreak answers are sent as hashes first and revealed together, so nobody can copy.
+(function () {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const A = window.SRAnswers, D = window.DUO_DATA;
+    const SUPABASE_URL = 'https://ccjlpsapefnnikbschpj.supabase.co', SUPABASE_KEY = 'sb_publishable_q1GbjeHYP7X3Z3DTz4Eftg_0L2toKwO';
+    const NAME_KEY = 'astro_geo_player_callsign';
+    const ME = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+    const WORD_SECS = 30, GUESS_SECS = 25, TB_SECS = 20, MAX_WORDS = 10, ROOM_MAX = 4;
+    const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const now = () => Date.now();
+
+    // ---------- places ----------
+    const STATES = A.STATES.filter(s => s !== 'Puerto Rico' && s !== 'District of Columbia');
+    const COUNTRIES = D.famous.filter(c => A.COUNTRIES.includes(c));
+    const poolOf = kind => kind === 'us' ? 'states' : 'countries';
+    const DEMONYMS = { 'United States': 'American|Yankee', Canada: 'Canadian', Mexico: 'Mexican', 'United Kingdom': 'British|English|Scottish|Welsh|Brit|Briton', Ireland: 'Irish', France: 'French', Germany: 'German|Deutsch|Deutschland', Italy: 'Italian|Italia',
+        Spain: 'Spanish|Espana|Spaniard', Portugal: 'Portuguese', Netherlands: 'Dutch|Holland|Nederland', Belgium: 'Belgian', Switzerland: 'Swiss', Austria: 'Austrian', Sweden: 'Swedish|Swede', Norway: 'Norwegian', Denmark: 'Danish|Dane',
+        Finland: 'Finnish|Finn', Iceland: 'Icelandic', Poland: 'Polish|Pole', Czechia: 'Czech', Slovakia: 'Slovak', Hungary: 'Hungarian', Romania: 'Romanian', Bulgaria: 'Bulgarian', Greece: 'Greek|Hellas', Turkey: 'Turkish|Turk|Turkiye',
+        Russia: 'Russian|Rus', Ukraine: 'Ukrainian', China: 'Chinese', Japan: 'Japanese|Nippon', 'South Korea': 'Korean|Korea', 'North Korea': 'Korean|Korea', India: 'Indian', Pakistan: 'Pakistani', Indonesia: 'Indonesian', Thailand: 'Thai',
+        Vietnam: 'Vietnamese', Philippines: 'Filipino|Philippine|Pinoy', Malaysia: 'Malaysian', Australia: 'Australian|Aussie', 'New Zealand': 'Kiwi', Brazil: 'Brazilian|Brasil', Argentina: 'Argentine|Argentinian',
+        Chile: 'Chilean', Peru: 'Peruvian', Colombia: 'Colombian', Venezuela: 'Venezuelan', Cuba: 'Cuban', Jamaica: 'Jamaican', Egypt: 'Egyptian', Morocco: 'Moroccan', Nigeria: 'Nigerian', Kenya: 'Kenyan', Ethiopia: 'Ethiopian',
+        'South Africa': 'African', Israel: 'Israeli', Iran: 'Iranian|Persian|Persia', Iraq: 'Iraqi', 'Saudi Arabia': 'Saudi|Arabian', Afghanistan: 'Afghan', Nepal: 'Nepalese|Nepali', Mongolia: 'Mongolian|Mongol', Croatia: 'Croatian|Croat',
+        Serbia: 'Serbian|Serb', Ghana: 'Ghanaian', Tanzania: 'Tanzanian', Uganda: 'Ugandan', Senegal: 'Senegalese', Algeria: 'Algerian', Tunisia: 'Tunisian', Lebanon: 'Lebanese', Syria: 'Syrian', Jordan: 'Jordanian', Qatar: 'Qatari',
+        'United Arab Emirates': 'Emirati|Emirates', Bolivia: 'Bolivian', Ecuador: 'Ecuadorian', Uruguay: 'Uruguayan', Paraguay: 'Paraguayan', Haiti: 'Haitian', Bangladesh: 'Bangladeshi', 'Sri Lanka': 'Lankan', Myanmar: 'Burmese',
+        Cambodia: 'Cambodian', Laos: 'Laotian', Singapore: 'Singaporean', Taiwan: 'Taiwanese', Kazakhstan: 'Kazakh', Uzbekistan: 'Uzbek', Georgia: 'Georgian', Armenia: 'Armenian', Azerbaijan: 'Azerbaijani|Azeri', Belarus: 'Belarusian',
+        Lithuania: 'Lithuanian', Latvia: 'Latvian', Estonia: 'Estonian', Slovenia: 'Slovenian|Slovene', 'Bosnia and Herzegovina': 'Bosnian', Albania: 'Albanian', 'North Macedonia': 'Macedonian', Montenegro: 'Montenegrin', Cyprus: 'Cypriot',
+        Malta: 'Maltese', Luxembourg: 'Luxembourgish', Libya: 'Libyan', Sudan: 'Sudanese', Somalia: 'Somali', Zimbabwe: 'Zimbabwean', Zambia: 'Zambian', Angola: 'Angolan', Mozambique: 'Mozambican', Madagascar: 'Malagasy',
+        Cameroon: 'Cameroonian', 'Costa Rica': 'Rican', Panama: 'Panamanian', Guatemala: 'Guatemalan', Honduras: 'Honduran', Nicaragua: 'Nicaraguan', 'El Salvador': 'Salvadoran', 'Dominican Republic': 'Dominican', Fiji: 'Fijian',
+        Yemen: 'Yemeni', Oman: 'Omani', Kuwait: 'Kuwaiti', Bahrain: 'Bahraini', 'Puerto Rico': 'Rican', Bahamas: 'Bahamian', Barbados: 'Barbadian|Bajan', Rwanda: 'Rwandan', Namibia: 'Namibian', Botswana: 'Botswanan|Motswana',
+        Mali: 'Malian', Niger: 'Nigerien', Chad: 'Chadian', Liberia: 'Liberian', Guinea: 'Guinean', Benin: 'Beninese', Togo: 'Togolese', Gabon: 'Gabonese', Malawi: 'Malawian', Eritrea: 'Eritrean', Djibouti: 'Djiboutian',
+        Bhutan: 'Bhutanese', Maldives: 'Maldivian', Brunei: 'Bruneian', 'Papua New Guinea': 'Guinean', Samoa: 'Samoan', Tonga: 'Tongan', Monaco: 'Monegasque', Liechtenstein: 'Liechtensteiner', Andorra: 'Andorran',
+        'San Marino': 'Sammarinese', Moldova: 'Moldovan', Kyrgyzstan: 'Kyrgyz', Tajikistan: 'Tajik', Turkmenistan: 'Turkmen', Suriname: 'Surinamese', Guyana: 'Guyanese', Belize: 'Belizean', Trinidad: 'Trinidadian', Mauritius: 'Mauritian' };
+    const STATE_DEMONYMS = { Texas: 'Texan|Tex', California: 'Californian|Cali', Florida: 'Floridian', 'New York': 'Yorker|NYC', Alaska: 'Alaskan', Hawaii: 'Hawaiian', Ohio: 'Ohioan', Kansas: 'Kansan', Arizona: 'Arizonan',
+        Oregon: 'Oregonian', Utah: 'Utahn', Idaho: 'Idahoan', Iowa: 'Iowan', Nevada: 'Nevadan', Montana: 'Montanan', Georgia: 'Georgian', Virginia: 'Virginian', Carolina: 'Carolinian', Michigan: 'Michigander', Indiana: 'Hoosier|Indianan',
+        Tennessee: 'Tennessean', Kentucky: 'Kentuckian', Louisiana: 'Louisianan|Louisianian', Mississippi: 'Mississippian', Alabama: 'Alabamian|Alabaman|Bama', Oklahoma: 'Oklahoman|Okie', Nebraska: 'Nebraskan', Minnesota: 'Minnesotan',
+        Wisconsin: 'Wisconsinite', Illinois: 'Illinoisan', Missouri: 'Missourian', Arkansas: 'Arkansan', Colorado: 'Coloradan', Wyoming: 'Wyomingite', Vermont: 'Vermonter', Maine: 'Mainer', Massachusetts: 'Bay|Masshole',
+        Connecticut: 'Nutmegger', Pennsylvania: 'Pennsylvanian|Penn', Maryland: 'Marylander', Delaware: 'Delawarean', 'New Jersey': 'Jersey', 'Rhode Island': 'Rhode', 'New Hampshire': 'Hampshire', Washington: 'Washingtonian',
+        'New Mexico': 'Mexican', 'West Virginia': 'Virginian', 'North Dakota': 'Dakotan', 'South Dakota': 'Dakotan' };
+
+    // ---------- the clue-word rules ----------
+    const norm = s => A.norm(s).replace(/[^a-z0-9]/g, '');
+    function lev(a, b) { if (a === b) return 0; const m = a.length, n = b.length; if (!m || !n) return m || n; let p = Array.from({ length: n + 1 }, (_, j) => j);
+        for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+    const SKIP_TOK = new Set(['the', 'and', 'of', 'de', 'la', 'le', 'st', 'saint', 'republic', 'islands', 'island', 'united', 'state', 'states', 'city']);
+    function bannedFor(answer, kind) {
+        const keys = A.keysOf(answer, poolOf(kind)).concat([answer]);
+        const dem = (kind === 'us' ? STATE_DEMONYMS : DEMONYMS)[answer]; if (dem) keys.push(...dem.split('|'));
+        if (kind === 'us') { Object.keys(STATE_DEMONYMS).forEach(k => { if (answer.includes(k) && k !== answer) keys.push(...STATE_DEMONYMS[k].split('|')); }); }
+        const whole = new Set(), toks = new Set();
+        keys.forEach(k => { const n = norm(k); if (n) whole.add(n); A.norm(k).split(/[^a-z0-9]+/).forEach(t => { if (t && (t.length >= 3 || keys.length) && !SKIP_TOK.has(t)) toks.add(t); }); });
+        // words of the name that are generic ("saint", "republic", "united") are still banned when the name is just that plus one word
+        A.norm(answer).split(/[^a-z0-9]+/).forEach(t => { if (t.length >= 3) toks.add(t); });
+        return { whole: [...whole], toks: [...toks].filter(t => t.length >= 2) };
+    }
+    // returns null if the word is OK, otherwise the reason
+    function clueProblem(raw, answer, kind, prev) {
+        const w = String(raw || '').trim();
+        if (!w) return 'Type a clue word.';
+        if (/\s/.test(w)) return 'One word only! No spaces.';
+        if (!/^[\p{L}\p{N}'’.-]+$/u.test(w)) return 'Use letters only: one plain word.';
+        const n = norm(w);
+        if (n.length < 2) return 'That word is too short.';
+        if (n.length > 24) return 'That word is too long.';
+        if ((prev || []).some(p => norm(p) === n)) return 'You already used that word.';
+        const B = bannedFor(answer, kind), sk = A.soundKey(n);
+        for (const b of B.whole) { if (n === b) return n === norm(answer) ? `🚫 That's the answer! Describe it without naming it.` : `🚫 "${w}" is another name for it (or comes from its name).`; }
+        for (const b of B.toks) {
+            if (n === b) return `🚫 "${w}" is part of the name. Pick a different word.`;
+            if (b.length >= 4 && n.includes(b)) return `🚫 "${w}" contains part of the name.`;
+            if (n.length >= 4 && b.length >= 5 && b.startsWith(n)) return `🚫 "${w}" is the start of the name.`;
+            const tol = b.length >= 8 ? 2 : b.length >= 5 ? 1 : 0;
+            if (tol && Math.abs(n.length - b.length) <= tol && lev(n, b) <= tol) return `🚫 "${w}" is too close to the name.`;
+            if (b.length >= 4 && n.length >= 4 && sk && sk === A.soundKey(b)) return `🚫 "${w}" sounds like the name.`;
+        }
+        for (const b of B.whole) { if (b.length >= 5 && n.includes(b)) return `🚫 "${w}" contains the name.`; }
+        return null;
+    }
+    const isRight = (guess, answer, kind) => !!guess && A.match(guess, poolOf(kind)) === answer;
+
+    // ---------- crypto helpers ----------
+    const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+    const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    const rand = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+    const salt = () => b64(crypto.getRandomValues(new Uint8Array(12)));
+    async function sha(s) { return b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }
+    let myKeys = null, myPub = null;
+    const keysReady = (async () => { try { myKeys = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']); myPub = await crypto.subtle.exportKey('jwk', myKeys.publicKey); } catch (e) { console.warn('[ClueDuo] keys', e); } })();
+    async function sharedKey(pubJwk) {
+        const pub = await crypto.subtle.importKey('jwk', pubJwk, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+        return crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, myKeys.privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    }
+    async function seal(pubJwk, obj) { const k = await sharedKey(pubJwk), iv = crypto.getRandomValues(new Uint8Array(12)); return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(obj)))) }; }
+    async function open(pubJwk, box) { const k = await sharedKey(pubJwk); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, k, unb64(box.ct)))); }
+
+    // ---------- sound + sky ----------
+    let ac = null, muted = localStorage.getItem('geo_duo_mute') === '1';
+    function tone(f, d, type = 'triangle', v = 0.1, delay = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.02); } catch (e) {} }
+    const SND = { word: () => { tone(660, 0.08); tone(880, 0.1, 'triangle', 0.08, 0.07); }, right: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.15, 'triangle', 0.12, i * 0.08)), wrong: () => tone(180, 0.25, 'sawtooth', 0.06),
+        bad: () => tone(240, 0.15, 'square', 0.05), tick: () => tone(1200, 0.03, 'square', 0.03), win: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.18, 'triangle', 0.12, i * 0.09)), click: () => tone(700, 0.04, 'square', 0.04) };
+    const paintSound = () => { $('soundBtn').textContent = muted ? '🔇' : '🔊'; };
+    paintSound(); $('soundBtn').onclick = () => { muted = !muted; localStorage.setItem('geo_duo_mute', muted ? '1' : '0'); paintSound(); };
+    (function sky() { const c = $('sky'), x = c.getContext('2d'); const st = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.3 + 0.2 }));
+        const fit = () => { c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio; }; addEventListener('resize', fit); fit();
+        (function loop(t) { const g = x.createRadialGradient(c.width / 2, 0, 0, c.width / 2, 0, c.height); g.addColorStop(0, '#1a1036'); g.addColorStop(1, '#030712'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+            st.forEach(s => { x.globalAlpha = 0.45 + 0.45 * Math.sin(t / 800 + s.x * 40); x.fillStyle = '#fff'; x.beginPath(); x.arc(s.x * c.width, s.y * c.height, s.r * devicePixelRatio, 0, 7); x.fill(); });
+            x.globalAlpha = 1; requestAnimationFrame(loop); })(0); })();
+
+    // ---------- the secret place's outline (clue givers only) ----------
+    const geo = {};
+    async function drawShape(name, kind) {
+        const c = $('shape'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
+        try { if (!geo[kind]) { const r = await fetch(kind === 'us' ? 'us-states.geojson' : 'world-countries.geojson?v=7'); const g = await r.json(); geo[kind] = {}; g.features.forEach(f => { if (f.properties && f.properties.name) geo[kind][f.properties.name] = f; }); } } catch (e) { return; }
+        const f = geo[kind][name]; if (!f || !f.geometry) return;
+        let polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates.map(p => p[0]) : [];
+        if (name === 'Alaska') polys = polys.filter(r => r.every(p => p[0] < 0));
+        const area = r => { let a = 0; for (let i = 1; i < r.length; i++) a += r[i - 1][0] * r[i][1] - r[i][0] * r[i - 1][1]; return Math.abs(a / 2); };
+        const big = Math.max(...polys.map(area)); polys = polys.filter(r => area(r) >= big * 0.04); if (!polys.length) return;
+        let a = 1e9, b = -1e9, cc = 1e9, d = -1e9; polys.forEach(r => r.forEach(([lo, la]) => { a = Math.min(a, lo); b = Math.max(b, lo); cc = Math.min(cc, la); d = Math.max(d, la); }));
+        const k = Math.cos((cc + d) / 2 * Math.PI / 180), w = (b - a) * k || 1, h = (d - cc) || 1, s = Math.min((c.width - 16) / w, (c.height - 16) / h), ox = (c.width - w * s) / 2, oy = (c.height - h * s) / 2;
+        x.fillStyle = '#fde047'; x.strokeStyle = '#fef9c3'; x.lineWidth = 1.5; x.shadowColor = '#fde047'; x.shadowBlur = 12;
+        polys.forEach(r => { x.beginPath(); r.forEach(([lo, la], i) => { const px = ox + (lo - a) * k * s, py = oy + (d - la) * s; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath(); x.fill(); x.stroke(); });
+    }
+
+    // ---------- Supabase ----------
+    let sb = null, authReady = Promise.resolve();
+    try { if (window.supabase) { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'sb-spacerace-auth' } });
+        authReady = (async () => { try { const { data: { session } } = await sb.auth.getSession(); if (!session) await sb.auth.signInAnonymously(); } catch (e) {} })(); } } catch (e) { console.warn('[ClueDuo] supabase', e); }
+
+    // ---------- screens ----------
+    const SCREENS = ['menu', 'lobby', 'game', 'result', 'trivia', 'final'];
+    function show(id) { SCREENS.forEach(s => $(s).classList.toggle('active', s === id)); window.scrollTo(0, 0); }
+    function myName() { const v = $('nameIn').value.trim().slice(0, 18); if (v) { try { localStorage.setItem(NAME_KEY, v); } catch (e) {} } return v || 'Player-' + ME.slice(0, 4).toUpperCase(); }
+    try { $('nameIn').value = localStorage.getItem(NAME_KEY) || ''; } catch (e) {}
+
+    // ======================================================================
+    // ROOM
+    // ======================================================================
+    const Room = {
+        code: null, quick: false, ch: null, players: [], hostId: null, joinedAt: 0, name: '', team: null, lobbyCh: null, quickCreated: 0, autoT: 0,
+        settings: { rounds: 3, places: 'mix' }, inGame: false, note: '',
+        get isHost() { return this.hostId === ME; },
+        newCode() { let c = ''; for (let i = 0; i < 4; i++) c += CODE_LETTERS[rand(CODE_LETTERS.length)]; return c; },
+        async open(code, opts = {}) {
+            if (!sb) { alert('Online play needs an internet connection. Please try again.'); return false; }
+            await this.leave(true); await keysReady; await authReady;
+            Object.assign(this, { code: code.toUpperCase(), quick: !!opts.quick, joinedAt: now(), players: [], hostId: null, name: myName(), team: null, inGame: false, note: '', settings: { rounds: 3, places: 'mix' } });
+            G = null; R = null; TB = null;
+            show('lobby'); this.render();
+            try { history.replaceState(null, '', this.quick ? 'clue-duo.html' : 'clue-duo.html?room=' + this.code); } catch (e) {}
+            const ch = sb.channel('duo-room-' + this.code, { config: { broadcast: { self: false }, presence: { key: ME } } });
+            this.ch = ch;
+            ch.on('presence', { event: 'sync' }, () => this.onPresence());
+            EVENTS.forEach(ev => ch.on('broadcast', { event: ev }, ({ payload }) => handle(ev, payload)));
+            ch.subscribe(st => { if (st === 'SUBSCRIBED') this.track(); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') $('lobbyStatus').textContent = 'Connection problem. Trying again…'; });
+            return true;
+        },
+        track() { if (!this.ch) return; const meta = { name: this.name, joinedAt: this.joinedAt, team: this.team, pub: myPub, inGame: !!(G && !G.over) };
+            if (this.isHost) { meta.settings = this.settings; meta.quick = this.quick; meta.created = this.quickCreated; }
+            return this.ch.track(meta); },
+        onPresence() {
+            if (!this.ch) return;
+            const st = this.ch.presenceState();
+            const list = Object.entries(st).map(([id, m]) => ({ id, ...(m[m.length - 1] || {}) })).sort((a, b) => (a.joinedAt - b.joinedAt) || a.id.localeCompare(b.id));
+            const wasHost = this.isHost;
+            this.players = list; this.hostId = list.length ? list[0].id : ME;
+            const host = list[0];
+            if (host && host.id !== ME && host.settings) { this.settings = host.settings; if (host.quick) this.quick = true; if (host.created) this.quickCreated = host.created; }
+            if (this.isHost && !wasHost) this.track();
+            if (list.findIndex(p => p.id === ME) >= ROOM_MAX && !(G && G.roster.includes(ME))) { const c = this.code; this.leave().then(() => { if (this.quickPending) quickMatch(); else alert(`Room ${c} is full (4 players).`); }); return; }
+            // someone in the game left
+            if (G && !G.over) { const here = new Set(list.map(p => p.id)); const gone = G.roster.filter(id => !here.has(id));
+                if (gone.length && this.isHost) send('abort', { gid: G.gid, why: `${G.names[gone[0]] || 'A player'} left the game.` }); }
+            if (this.quick) this.quickTick();
+            this.render();
+        },
+        lineup() {   // who's on which team, by join order (and each player's pick)
+            const red = [], blue = [], ps = this.players.slice(0, ROOM_MAX);
+            ps.forEach(p => { if (p.team === 'red' && red.length < 2) red.push(p); else if (p.team === 'blue' && blue.length < 2) blue.push(p); });
+            ps.forEach(p => { if (red.includes(p) || blue.includes(p)) return; (red.length <= blue.length && red.length < 2 ? red : blue.length < 2 ? blue : red).push(p); });
+            return { red, blue };
+        },
+        render() {
+            if (!this.code) return;
+            $('lobbyTitle').textContent = this.quick ? '⚡ ONLINE MATCH' : '🔒 PRIVATE ROOM';
+            $('codeBox').classList.toggle('hidden', this.quick);
+            $('roomCode').textContent = this.code;
+            const L = this.lineup(), slot = p => p ? `<div class="slot${p.id === ME ? ' me' : ''}">${p.id === this.hostId ? '👑 ' : ''}${esc(p.name || 'Player')}${p.id === ME ? ' (you)' : ''}</div>` : '<div class="slot empty">waiting…</div>';
+            $('teamRed').innerHTML = slot(L.red[0]) + slot(L.red[1]); $('teamBlue').innerHTML = slot(L.blue[0]) + slot(L.blue[1]);
+            document.querySelectorAll('.pick').forEach(b => { b.classList.toggle('hidden', this.quick); b.disabled = (L[b.dataset.team].some(p => p.id === ME)) || L[b.dataset.team].length >= 2; });
+            document.querySelectorAll('[data-rounds]').forEach(b => { b.classList.toggle('on', +b.dataset.rounds === this.settings.rounds); b.disabled = !this.isHost || this.quick; });
+            document.querySelectorAll('[data-places]').forEach(b => { b.classList.toggle('on', b.dataset.places === this.settings.places); b.disabled = !this.isHost || this.quick; });
+            const n = Math.min(ROOM_MAX, this.players.length), busy = this.players.some(p => p.inGame) && !(G && G.roster.includes(ME));
+            let s;
+            if (this.note) s = this.note;
+            else if (busy) s = 'A game is in progress in this room. You can play the next one!';
+            else if (this.quick) s = n >= 4 ? '⚡ Match found! Starting…' : `🔎 Finding players… ${n} / 4`;
+            else if (n < 4) s = `${n} / 4 players. ${this.isHost ? 'Share the code with 3 friends!' : 'Waiting for more players…'}`;
+            else s = this.isHost ? 'Everyone is here. Press start!' : 'Waiting for the host to start…';
+            $('lobbyStatus').textContent = s;
+            $('startBtn').classList.toggle('hidden', !this.isHost || this.quick);
+            $('startBtn').disabled = n < 4 || busy;
+        },
+        pickTeam(t) { this.team = t; this.note = ''; this.track(); this.render(); },
+        setSetting(k, v) { if (!this.isHost) return; this.settings = { ...this.settings, [k]: v }; this.track(); this.render(); },
+        async leave(silent) {
+            clearTimeout(this.autoT); this.autoT = 0; this.quickPending = false;
+            if (this.lobbyCh) { try { await this.lobbyCh.untrack(); sb.removeChannel(this.lobbyCh); } catch (e) {} this.lobbyCh = null; }
+            if (this.ch) { try { await this.ch.untrack(); sb.removeChannel(this.ch); } catch (e) {} }
+            this.ch = null; this.code = null; this.players = []; G = null; R = null; TB = null;
+            if (!silent) { show('menu'); try { history.replaceState(null, '', 'clue-duo.html'); } catch (e) {} }
+        },
+        // quick match: the room's host advertises it in a shared lobby until 4 players are in, then starts
+        quickTick() {
+            if (!this.isHost || !this.quick) return;
+            const n = Math.min(ROOM_MAX, this.players.length), busy = !!(G && !G.over);
+            if (this.lobbyCh) this.lobbyCh.track({ room: this.code, open: n < ROOM_MAX && !busy, count: n, created: this.quickCreated || this.joinedAt });
+            if (n >= ROOM_MAX && !busy) { if (!this.autoT) this.autoT = setTimeout(() => { this.autoT = 0; if (this.players.length >= ROOM_MAX && !(G && !G.over)) hostStart(); else this.quickTick(); }, 2500); }
+            else { clearTimeout(this.autoT); this.autoT = 0; }
+        }
+    };
+
+    async function quickMatch() {
+        if (!sb) { alert('Online play needs an internet connection. Please try again.'); return; }
+        $('quickBtn').disabled = true;
+        try {
+            await authReady;
+            const lobby = sb.channel('duo-quick-lobby', { config: { presence: { key: ME } } });
+            const openRooms = () => Object.values(lobby.presenceState()).map(m => m[m.length - 1]).filter(m => m && m.room && m.open && m.count < ROOM_MAX);
+            const pickRoom = () => openRooms().sort((a, b) => b.count - a.count || a.created - b.created)[0] || null;
+            const found = await new Promise(res => { let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+                lobby.on('presence', { event: 'sync' }, () => { const r = pickRoom(); if (r) fin(r); });
+                lobby.subscribe(st => { if (st === 'SUBSCRIBED') setTimeout(() => fin(pickRoom()), 1500); }); setTimeout(() => fin(pickRoom()), 4000); });
+            if (found) { sb.removeChannel(lobby); await Room.open(found.room, { quick: true }); Room.quickPending = true; }
+            else { const code = 'Q' + Room.newCode().slice(1); await Room.open(code, { quick: true }); Room.lobbyCh = lobby; Room.quickCreated = now(); Room.quickPending = true; Room.track(); Room.quickTick(); }
+        } finally { $('quickBtn').disabled = false; }
+    }
+
+    // ======================================================================
+    // GAME (state + events)
+    // ======================================================================
+    let G = null, R = null, TB = null;
+    const EVENTS = ['start', 'round', 'commit', 'word', 'guess', 'res', 'reveal', 'needReveal', 'verdict', 'tb', 'tbc', 'tbend', 'tbr', 'tbv', 'final', 'abort', 'lobby'];
+    function send(ev, payload) { payload = { ...payload, from: ME }; try { Room.ch && Room.ch.send({ type: 'broadcast', event: ev, payload }); } catch (e) {} handle(ev, payload); }
+    const teamOf = id => G && (G.teams.red.includes(id) ? 'red' : G.teams.blue.includes(id) ? 'blue' : null);
+    const other = t => t === 'red' ? 'blue' : 'red';
+    const pubOf = id => { const p = Room.players.find(x => x.id === id); return p && p.pub; };
+    const newTeam = () => ({ words: [], guesses: [], oks: [], stage: 'wait', deadline: 0, solved: false, failed: false });
+
+    // ---------- host ----------
+    function hostStart() {
+        if (!Room.isHost || (G && !G.over)) return;
+        const L = Room.lineup(); if (L.red.length < 2 || L.blue.length < 2) return;
+        const teams = { red: L.red.map(p => p.id), blue: L.blue.map(p => p.id) }, names = {};
+        [...L.red, ...L.blue].forEach(p => { names[p.id] = p.name || 'Player'; });
+        const first = rand(2) ? 'us' : 'world';
+        send('start', { gid: Room.code + ':' + now(), teams, names, rounds: Room.settings.rounds, places: Room.settings.places, first });
+    }
+    function hostRound(r) {
+        if (!Room.isHost || !G) return;
+        const kind = G.places === 'mix' ? ((r % 2) ? G.first : (G.first === 'us' ? 'world' : 'us')) : G.places;
+        const givers = { red: G.teams.red[(r - 1) % 2], blue: G.teams.blue[(r - 1) % 2] };
+        send('round', { gid: G.gid, r, kind, givers, picker: givers.red, used: G.used });
+    }
+    function hostVerdict() {
+        if (!Room.isHost || !R || R.verdictSent || !R.answer) return;
+        R.verdictSent = true;
+        const out = {};
+        ['red', 'blue'].forEach(t => {
+            const T = R.teams[t], flags = [];
+            const prev = [];
+            T.words.forEach(w => { if (w.pass) return; const p = clueProblem(w.w, R.answer, R.kind, prev); if (p) flags.push(`banned clue "${w.w}"`); prev.push(w.w); });
+            const lastGuess = T.guesses[T.guesses.length - 1];
+            if (T.solved && !isRight(lastGuess, R.answer, R.kind)) flags.push('marked a wrong guess as correct');
+            const n = T.words.length;
+            out[t] = { n, solved: T.solved && !flags.length, flags, count: flags.length ? 99 : T.solved ? n : MAX_WORDS + 1, words: T.words.map(w => w.pass ? '(no clue)' : w.w), guesses: T.guesses };
+        });
+        const winner = out.red.count < out.blue.count ? 'red' : out.blue.count < out.red.count ? 'blue' : 'tie';
+        const score = { ...G.score }; if (winner !== 'tie') score[winner]++;
+        send('verdict', { gid: G.gid, r: R.r, answer: R.answer, kind: R.kind, teams: out, winner, score });
+    }
+    function hostAfterRound(winnerKnown) {
+        if (!Room.isHost || !G) return;
+        const done = G.r >= G.rounds, decided = Math.max(G.score.red, G.score.blue) > G.rounds / 2;
+        if (done || decided) {
+            if (G.score.red === G.score.blue && !G.suddenDone) { G.suddenDone = true; setTimeout(() => hostTB(G.r, 1, true), 4500); return; }
+            setTimeout(() => send('final', { gid: G.gid, score: G.score, log: G.log }), winnerKnown ? 6500 : 4000);
+        } else setTimeout(() => hostRound(G.r + 1), 7000);
+    }
+    function hostTB(r, k, sudden) {
+        if (!Room.isHost || !G) return;
+        const kind = R ? R.kind : (G.places === 'us' ? 'us' : 'world');
+        const pool = D.trivia.filter(q => q.map === kind && !G.usedQ.includes(q.id));
+        const q = (pool.length ? pool : D.trivia)[rand((pool.length ? pool : D.trivia).length)];
+        send('tb', { gid: G.gid, r, k, qid: q.id, sudden: !!sudden });
+    }
+    function hostTBScore() {
+        if (!Room.isHost || !TB || TB.scored) return;
+        TB.scored = true;
+        const q = D.trivia.find(x => x.id === TB.qid), pool = q.map === 'us' ? 'states' : 'countries';
+        const rows = G.roster.map(id => {
+            const rv = TB.reveals[id], commit = TB.commits[id];
+            let ans = '', match = null;
+            if (rv && commit && rv.ok) { ans = rv.ans; match = A.match(ans, pool); if (match && !q.all.includes(match)) match = null; }
+            return { id, team: teamOf(id), ans, match };
+        });
+        rows.forEach(r => { if (!r.match) { r.pts = 0; r.why = r.ans ? 'not on the list' : 'no answer'; return; }
+            const same = rows.filter(o => o.match === r.match).length, common = q.common.includes(r.match);
+            r.pts = (common ? 1 : 3) + (same === 1 ? 1 : 0); r.why = (common ? 'common' : 'rare') + (same === 1 ? ', nobody else said it' : ', someone else said it too'); });
+        const red = rows.filter(r => r.team === 'red').reduce((a, r) => a + r.pts, 0), blue = rows.filter(r => r.team === 'blue').reduce((a, r) => a + r.pts, 0);
+        const winner = red > blue ? 'red' : blue > red ? 'blue' : 'tie';
+        const score = { ...G.score }; if (winner !== 'tie') score[winner]++;
+        send('tbv', { gid: G.gid, r: TB.r, k: TB.k, sudden: TB.sudden, rows, red, blue, winner, score, qid: TB.qid });
+    }
+
+    // ---------- event handling (every player, host included) ----------
+    async function handle(ev, p) {
+        if (!p) return;
+        if (ev === 'start') {
+            if (G && G.gid === p.gid) return;
+            if (![...p.teams.red, ...p.teams.blue].includes(ME)) { Room.note = 'A game started without you. You can join the next one!'; Room.render(); return; }
+            G = { gid: p.gid, teams: p.teams, names: p.names, rounds: p.rounds, places: p.places, first: p.first, roster: [...p.teams.red, ...p.teams.blue], score: { red: 0, blue: 0 }, log: [], used: [], usedQ: [], r: 0, over: false };
+            R = null; TB = null; Room.note = ''; Room.track(); clearTimeout(Room.autoT); Room.autoT = 0;
+            if (Room.lobbyCh) Room.quickTick();
+            show('game'); renderGame();
+            if (Room.isHost) setTimeout(() => hostRound(1), 1200);
+            return;
+        }
+        if (!G || p.gid !== G.gid) return;
+        const from = p.from;
+        switch (ev) {
+            case 'round': {
+                if (R && R.r === p.r) { if (ME === R.picker && R.commitMsg) send('commit', R.commitMsg); return; }
+                G.r = p.r; G.used = p.used || G.used;
+                R = { r: p.r, kind: p.kind, givers: p.givers, picker: p.picker, guessers: { red: G.teams.red.find(x => x !== p.givers.red), blue: G.teams.blue.find(x => x !== p.givers.blue) },
+                    teams: { red: newTeam(), blue: newTeam() }, hash: null, answer: null, startedAt: now() };
+                TB = null; show('game'); renderGame();
+                if (ME === R.picker) pickSecret();
+                break;
+            }
+            case 'commit': {
+                if (!R || R.r !== p.r || R.hash || from !== R.picker) return;
+                R.hash = p.hash;
+                if (ME === R.givers.blue && ME !== R.picker) { try { const o = await open(pubOf(R.picker), p.box); R.answer = o.answer; } catch (e) { console.warn('[ClueDuo] decrypt', e); } }
+                ['red', 'blue'].forEach(t => { const T = R.teams[t]; T.stage = 'word'; T.deadline = now() + WORD_SECS * 1000; });
+                renderGame(); if (amGiver()) { drawShape(R.answer, R.kind); focusInput(); }
+                break;
+            }
+            case 'word': {
+                const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage !== 'word' || p.i !== T.words.length || from !== R.givers[p.team]) return;
+                T.words.push({ w: p.pass ? '' : String(p.word).slice(0, 30), pass: !!p.pass }); T.stage = 'guess'; T.deadline = now() + GUESS_SECS * 1000;
+                if (teamOf(ME) === p.team) { SND.word(); if (amGuesser()) focusInput(); }
+                renderGame(); break;
+            }
+            case 'guess': {
+                const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage !== 'guess' || p.i !== T.guesses.length || from !== R.guessers[p.team]) return;
+                T.guesses.push(String(p.guess || '').slice(0, 40)); T.stage = 'check';
+                if (ME === R.givers[p.team]) { const ok = isRight(p.guess, R.answer, R.kind); send('res', { gid: G.gid, r: R.r, team: p.team, i: p.i, ok }); }
+                renderGame(); break;
+            }
+            case 'res': {
+                const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage === 'done') return;
+                if (p.fail) { if (from !== Room.hostId) return; T.stage = 'done'; T.failed = true; T.timedOut = true; }
+                else { if (from !== R.givers[p.team] || p.i !== T.guesses.length - 1 || T.stage !== 'check') return;
+                    T.oks[p.i] = !!p.ok;
+                    if (p.ok) { T.stage = 'done'; T.solved = true; }
+                    else if (T.words.length >= MAX_WORDS) { T.stage = 'done'; T.failed = true; }
+                    else { T.stage = 'word'; T.deadline = now() + WORD_SECS * 1000; } }
+                if (teamOf(ME) === p.team) { if (T.solved) SND.right(); else SND.wrong(); if (amGiver() && T.stage === 'word') focusInput(); }
+                if (R.teams.red.stage === 'done' && R.teams.blue.stage === 'done') R.doneAt = now();
+                renderGame(); maybeReveal(); break;
+            }
+            case 'needReveal': maybeReveal(true); break;
+            case 'reveal': {
+                if (!R || R.r !== p.r || R.revealed || from !== R.picker) return;
+                const h = await sha(`${G.gid}|${R.r}|${p.answer}|${p.salt}`);
+                if (h !== R.hash) { if (Room.isHost) send('abort', { gid: G.gid, why: 'The secret place didn\'t match what was locked in, so the game was stopped.' }); return; }
+                R.answer = p.answer; R.revealed = true; hostVerdict(); break;
+            }
+            case 'verdict': {
+                if (from !== Room.hostId || !R || R.r !== p.r) return;
+                R.verdict = p; G.score = p.score; G.used.push(p.answer);
+                if (p.winner !== 'tie') G.log.push({ r: p.r, answer: p.answer, winner: p.winner, how: `${p.teams[p.winner].n} word${p.teams[p.winner].n === 1 ? '' : 's'}` });
+                renderVerdict(p);
+                if (Room.isHost) { if (p.winner === 'tie') setTimeout(() => hostTB(p.r, 1), 5000); else hostAfterRound(true); }
+                break;
+            }
+            case 'tb': {
+                if (from !== Room.hostId) return;
+                if (TB && TB.r === p.r && TB.k === p.k) return;
+                G.usedQ.push(p.qid);
+                TB = { r: p.r, k: p.k, qid: p.qid, sudden: p.sudden, deadline: now() + TB_SECS * 1000, commits: {}, reveals: {}, mine: null, ended: false };
+                renderTB(); break;
+            }
+            case 'tbc': if (TB && TB.r === p.r && TB.k === p.k && !TB.ended && G.roster.includes(from)) TB.commits[from] = p.hash; break;
+            case 'tbend': {
+                if (!TB || TB.r !== p.r || TB.k !== p.k || from !== Room.hostId) return;
+                TB.ended = true; $('tbIn').disabled = true; $('tbBtn').disabled = true; $('tbT').textContent = '✓';
+                if (TB.mine) send('tbr', { gid: G.gid, r: TB.r, k: TB.k, ans: TB.mine.ans, salt: TB.mine.salt });
+                $('tbMsg').textContent = '⏳ Revealing answers…'; $('tbMsg').className = 'msg';
+                if (Room.isHost) setTimeout(hostTBScore, 2500);
+                break;
+            }
+            case 'tbr': {
+                if (!TB || TB.r !== p.r || TB.k !== p.k) return;
+                const c = TB.commits[from]; const ok = !!c && c === await sha(`${G.gid}|tb${TB.r}.${TB.k}|${from}|${p.ans}|${p.salt}`);
+                TB.reveals[from] = { ans: String(p.ans || '').slice(0, 40), ok };
+                if (Room.isHost && G.roster.every(id => TB.reveals[id] || !TB.commits[id])) hostTBScore();
+                break;
+            }
+            case 'tbv': {
+                if (from !== Room.hostId || !TB) return;
+                G.score = p.score; renderTBResult(p);
+                if (p.winner !== 'tie') { if (!p.sudden) G.log.push({ r: p.r, answer: R && R.verdict ? R.verdict.answer : '?', winner: p.winner, how: 'tiebreak' }); else G.log.push({ r: 'SD', answer: '—', winner: p.winner, how: 'sudden-death trivia' }); }
+                if (Room.isHost) {
+                    if (p.winner === 'tie' && p.k < 3) setTimeout(() => hostTB(p.r, p.k + 1, p.sudden), 6000);
+                    else if (p.sudden) setTimeout(() => send('final', { gid: G.gid, score: G.score, log: G.log }), 6000);
+                    else { if (p.winner === 'tie') G.log.push({ r: p.r, answer: R && R.verdict ? R.verdict.answer : '?', winner: 'draw', how: 'still tied after 3 questions' }); hostAfterRound(true); }
+                }
+                break;
+            }
+            case 'final': { if (from !== Room.hostId) return; G.over = true; G.score = p.score; G.log = p.log || G.log; renderFinal(); Room.track(); if (Room.quick) Room.quickTick(); break; }
+            case 'abort': { if (from !== Room.hostId) return; G = null; R = null; TB = null; Room.note = '⚠️ ' + (p.why || 'The game was stopped.'); Room.track(); show('lobby'); Room.render(); break; }
+            case 'lobby': { if (from !== Room.hostId) return; G = null; R = null; TB = null; Room.note = ''; Room.track(); show('lobby'); Room.render(); break; }
+        }
+    }
+
+    // the Red clue giver picks the secret and locks it in
+    async function pickSecret() {
+        const deck = (R.kind === 'us' ? STATES : COUNTRIES).filter(x => !G.used.includes(x));
+        const answer = deck[rand(deck.length)], s = salt(), r = R.r;
+        R.answer = answer; R.salt = s;
+        const hash = await sha(`${G.gid}|${r}|${answer}|${s}`);
+        let box = null;
+        for (let i = 0; i < 20 && !box; i++) { const pub = pubOf(R.givers.blue); if (pub) { try { box = await seal(pub, { answer }); } catch (e) {} } if (!box) await new Promise(r => setTimeout(r, 300)); }
+        if (!R || R.r !== r) return;
+        R.commitMsg = { gid: G.gid, r, hash, box };
+        send('commit', R.commitMsg);
+    }
+    function maybeReveal(force) {
+        if (!R || ME !== R.picker || !R.answer || R.revealSent && !force) return;
+        if (R.teams.red.stage !== 'done' || R.teams.blue.stage !== 'done') return;
+        R.revealSent = true; send('reveal', { gid: G.gid, r: R.r, answer: R.answer, salt: R.salt });
+    }
+
+    // ---------- my actions ----------
+    const myTeam = () => teamOf(ME);
+    const amGiver = () => R && R.givers[myTeam()] === ME;
+    const amGuesser = () => R && R.guessers[myTeam()] === ME;
+    function focusInput() { setTimeout(() => { const i = $('playIn'); if (!i.disabled) i.focus(); }, 50); }
+    function playMsg(t, cls) { $('playMsg').innerHTML = t; $('playMsg').className = 'msg ' + (cls || ''); }
+    function submitPlay() {
+        if (!R) return;
+        const T = R.teams[myTeam()], v = $('playIn').value.trim();
+        if (amGiver() && T.stage === 'word') {
+            if (!R.answer) return;
+            const prob = clueProblem(v, R.answer, R.kind, T.words.filter(w => !w.pass).map(w => w.w));
+            if (prob) { SND.bad(); playMsg(esc(prob), 'bad'); shake(); return; }
+            $('playIn').value = ''; playMsg('');
+            send('word', { gid: G.gid, r: R.r, team: myTeam(), i: T.words.length, word: v });
+        } else if (amGuesser() && T.stage === 'guess') {
+            if (!v) return;
+            if (!A.match(v, poolOf(R.kind))) { SND.bad(); playMsg(`🤔 "${esc(v)}" isn't a ${R.kind === 'us' ? 'U.S. state' : 'country'} I know. Check the spelling.`, 'bad'); shake(); return; }
+            $('playIn').value = ''; playMsg('');
+            send('guess', { gid: G.gid, r: R.r, team: myTeam(), i: T.guesses.length, guess: v });
+        }
+    }
+    function shake() { const i = $('playIn'); i.classList.remove('shake'); void i.offsetWidth; i.classList.add('shake'); }
+    async function submitTB() {
+        if (!TB || TB.ended || TB.mine) return;
+        const v = $('tbIn').value.trim(); if (!v) return;
+        const q = D.trivia.find(x => x.id === TB.qid), m = A.match(v, q.map === 'us' ? 'states' : 'countries');
+        if (!m) { SND.bad(); $('tbMsg').textContent = `🤔 "${v}" isn't a ${q.map === 'us' ? 'state' : 'country'} I know. Check the spelling.`; $('tbMsg').className = 'msg bad'; return; }
+        const s = salt(); TB.mine = { ans: v, salt: s };
+        $('tbIn').disabled = true; $('tbBtn').disabled = true; $('tbMsg').textContent = `🔒 Locked in: ${m}. Waiting for the others…`; $('tbMsg').className = 'msg ok'; SND.click();
+        send('tbc', { gid: G.gid, r: TB.r, k: TB.k, hash: await sha(`${G.gid}|tb${TB.r}.${TB.k}|${ME}|${v}|${s}`) });
+    }
+
+    // ---------- clock ----------
+    let lastSec = -1;
+    setInterval(() => {
+        if (!G || G.over) return;
+        const t = now();
+        if (R && $('game').classList.contains('active')) {
+            const mine = R.teams[myTeam()];
+            // my own timeouts
+            if (mine && mine.stage === 'word' && amGiver() && t > mine.deadline && mine.passFor !== mine.words.length) { mine.passFor = mine.words.length; send('word', { gid: G.gid, r: R.r, team: myTeam(), i: mine.words.length, pass: true }); }
+            if (mine && mine.stage === 'guess' && amGuesser() && t > mine.deadline && mine.blankSent !== mine.guesses.length) { mine.blankSent = mine.guesses.length; send('guess', { gid: G.gid, r: R.r, team: myTeam(), i: mine.guesses.length, guess: '' }); }
+            paintTimer();
+        }
+        // the host keeps things moving if someone's connection drops
+        if (Room.isHost && R) {
+            if (!R.hash && t - R.startedAt > 4000 && !R.roundResent) { R.roundResent = true; Room.ch && Room.ch.send({ type: 'broadcast', event: 'round', payload: { gid: G.gid, r: R.r, kind: R.kind, givers: R.givers, picker: R.picker, used: G.used, from: ME } }); }
+            if (!R.hash && t - R.startedAt > 15000 && !R.aborted) { R.aborted = true; send('abort', { gid: G.gid, why: 'The clue giver lost connection.' }); }
+            ['red', 'blue'].forEach(tm => { const T = R.teams[tm]; if (T.stage !== 'done' && T.stage !== 'wait' && t > T.deadline + 10000 && !T.forced) { T.forced = true; send('res', { gid: G.gid, r: R.r, team: tm, fail: true }); } });
+            if (R.doneAt && !R.revealed && t - R.doneAt > 5000 && !R.askedReveal) { R.askedReveal = true; send('needReveal', { gid: G.gid, r: R.r }); }
+            if (R.doneAt && !R.revealed && t - R.doneAt > 15000 && !R.aborted) { R.aborted = true; send('abort', { gid: G.gid, why: 'The secret place couldn\'t be revealed (a player lost connection).' }); }
+        }
+        if (TB && !TB.ended) {
+            const left = Math.max(0, Math.ceil((TB.deadline - t) / 1000)); $('tbT').textContent = left; $('tbRing').style.strokeDashoffset = String(157.1 * (1 - left / TB_SECS));
+            if (Room.isHost && (t > TB.deadline || G.roster.every(id => TB.commits[id])) && !TB.endSent) { TB.endSent = true; send('tbend', { gid: G.gid, r: TB.r, k: TB.k }); }
+        }
+    }, 250);
+    function paintTimer() {
+        const T = R.teams[myTeam()]; if (!T) return;
+        const active = T.stage === 'word' || T.stage === 'guess', total = (T.stage === 'word' ? WORD_SECS : GUESS_SECS);
+        const left = active ? Math.max(0, Math.ceil((T.deadline - now()) / 1000)) : 0;
+        $('tLbl').textContent = active ? left : '–';
+        $('ring').style.strokeDashoffset = String(active ? 157.1 * (1 - left / total) : 157.1);
+        $('ring').style.stroke = left <= 5 ? '#f87171' : '#38bdf8';
+        const mineToAct = (T.stage === 'word' && amGiver()) || (T.stage === 'guess' && amGuesser());
+        if (mineToAct && left <= 5 && left > 0 && left !== lastSec) SND.tick();
+        lastSec = left;
+    }
+
+    // ---------- rendering ----------
+    const nm = id => esc((G && G.names[id]) || 'Player');
+    function renderScore() {
+        $('sbRed').textContent = G.score.red; $('sbBlue').textContent = G.score.blue;
+        $('sbRedNames').textContent = G.teams.red.map(id => G.names[id]).join(' & '); $('sbBlueNames').textContent = G.teams.blue.map(id => G.names[id]).join(' & ');
+        $('roundLbl').textContent = `ROUND ${Math.max(1, G.r)} / ${G.rounds}`;
+    }
+    function renderGame() {
+        if (!G) return; renderScore();
+        if (!R) { $('roleLbl').textContent = 'GET READY…'; $('secretBox').classList.add('hidden'); $('guessHead').classList.add('hidden'); $('words').innerHTML = ''; return; }
+        const tm = myTeam(), T = R.teams[tm], O = R.teams[other(tm)], giver = amGiver(), kindWord = R.kind === 'us' ? 'state' : 'country';
+        $('kindLbl').textContent = R.kind === 'us' ? '🇺🇸 U.S. STATE' : '🌍 COUNTRY';
+        const mate = G.teams[tm].find(x => x !== ME);
+        $('roleLbl').textContent = giver ? `🗝️ YOU GIVE THE CLUES · ${G.names[mate]} GUESSES` : `🔎 YOU GUESS · ${G.names[mate]} GIVES THE CLUES`;
+        $('secretBox').classList.toggle('hidden', !giver); $('guessHead').classList.toggle('hidden', giver);
+        $('secretName').textContent = giver ? (R.answer || 'Locking in…') : '';
+        $('kindWord').textContent = kindWord;
+        $('words').innerHTML = T.words.length ? T.words.map((w, i) => `<span class="word${w.pass ? ' pass' : ''}"><i>${i + 1}</i>${w.pass ? 'no clue (time)' : esc(w.w)}</span>`).join('') : `<span class="small muted">${T.stage === 'wait' ? 'Locking in the secret place…' : giver ? 'Type your first clue word below.' : 'Waiting for the first clue…'}</span>`;
+        const wrong = T.guesses.filter((g, i) => T.oks[i] === false);
+        $('wrongLine').classList.toggle('hidden', !wrong.length); $('wrongs').innerHTML = wrong.map(g => `<span class="wrong">${esc(g || '(no guess)')}</span>`).join(' ');
+        const inp = $('playIn'), btn = $('playBtn');
+        const myTurn = (giver && T.stage === 'word') || (!giver && T.stage === 'guess');
+        inp.disabled = !myTurn; btn.disabled = !myTurn;
+        inp.placeholder = giver ? (T.stage === 'word' ? 'One clue word…' : T.stage === 'guess' ? `Waiting for ${G.names[mate]} to guess…` : '') : (T.stage === 'guess' ? `Guess the ${kindWord}…` : T.stage === 'word' ? `Waiting for ${G.names[mate]}'s ${T.words.length ? 'next' : 'first'} clue…` : '');
+        btn.textContent = giver ? 'SEND' : 'GUESS';
+        if (T.stage === 'done') { inp.placeholder = ''; playMsg(T.solved ? `✅ Got it in ${T.words.length} word${T.words.length === 1 ? '' : 's'}! Waiting for the other team…` : `❌ Out of ${T.timedOut ? 'time' : 'clues'}. Waiting for the other team…`, T.solved ? 'ok' : 'bad'); }
+        else if (T.stage === 'check') playMsg('Checking…');
+        else if (!giver && T.stage === 'guess') playMsg(`New clue! One guess per clue word.`, '');
+        else if (giver && T.stage === 'word' && T.guesses.length && T.oks[T.guesses.length - 1] === false) playMsg(`❌ ${esc(G.names[mate])} guessed "${esc(T.guesses[T.guesses.length - 1] || 'nothing')}". Give another word (${MAX_WORDS - T.words.length} left).`, 'bad');
+        else if ($('playMsg').classList.contains('bad') && myTurn) { /* keep the rule warning */ }
+        else playMsg('');
+        const ob = $('oppBar'); ob.className = 'opp-bar ' + other(tm);
+        $('oppLbl').textContent = (other(tm) === 'red' ? '🔴 ' : '🔵 ') + G.teams[other(tm)].map(id => G.names[id]).join(' & ');
+        ob.innerHTML = Array.from({ length: O.words.length }, () => '<i></i>').join('') + `<em>${O.stage === 'done' ? (O.solved ? `✅ got it in ${O.words.length}` : '❌ didn\'t get it') : O.words.length ? `${O.words.length} word${O.words.length === 1 ? '' : 's'} so far` : 'thinking…'}</em>`;
+        if (T.stage !== 'done') paintTimer();
+    }
+    function teamCard(t, v, win) {
+        const T = v.teams[t];
+        return `<h4>${t === 'red' ? '🔴' : '🔵'} ${G.teams[t].map(nm).join(' & ')}</h4>
+            <div class="cnt">${T.flags.length ? '🚫' : T.solved ? `${T.n} word${T.n === 1 ? '' : 's'}` : '❌ missed'}</div>
+            <div class="wl">${T.words.map((w, i) => `<b>${esc(w)}</b> → ${esc(T.guesses[i] || '…') || '(no guess)'}`).join('<br>') || '<span class="muted">no clues</span>'}</div>
+            ${T.flags.length ? `<div class="flag">Broke the rules: ${esc(T.flags.join(', '))}</div>` : ''}`;
+    }
+    function renderVerdict(v) {
+        show('result'); renderScore();
+        $('resKicker').textContent = `ROUND ${v.r} · THE ${v.kind === 'us' ? 'STATE' : 'COUNTRY'} WAS`;
+        $('resAnswer').textContent = v.answer;
+        $('resRed').innerHTML = teamCard('red', v); $('resBlue').innerHTML = teamCard('blue', v);
+        $('resRed').classList.toggle('win', v.winner === 'red'); $('resBlue').classList.toggle('win', v.winner === 'blue');
+        const mine = v.winner === myTeam();
+        $('resWinner').innerHTML = v.winner === 'tie' ? '⚖️ It\'s a tie! Tiebreak trivia coming up…' : `${v.winner === 'red' ? '🔴 RED' : '🔵 BLUE'} wins the round${mine ? '! 🎉' : '.'}`;
+        $('resNote').textContent = `Score: Red ${v.score.red}, Blue ${v.score.blue}`;
+        $('resNext').textContent = v.winner === 'tie' ? '' : (G.r >= G.rounds || Math.max(v.score.red, v.score.blue) > G.rounds / 2) ? 'Final results coming up…' : 'Next round in a few seconds…';
+        if (v.winner === 'tie') SND.word(); else if (mine) SND.win(); else SND.wrong();
+    }
+    function renderTB() {
+        const q = D.trivia.find(x => x.id === TB.qid);
+        show('trivia');
+        $('tbQ').innerHTML = (TB.sudden ? '⚡ SUDDEN DEATH · ' : TB.k > 1 ? `STILL TIED (#${TB.k}) · ` : '') + q.ask;
+        $('tbIn').value = ''; $('tbIn').disabled = false; $('tbBtn').disabled = false; $('tbRes').innerHTML = '';
+        $('tbMsg').textContent = 'Everyone answers. Rare answers beat common ones!'; $('tbMsg').className = 'msg';
+        setTimeout(() => $('tbIn').focus(), 60); SND.word();
+    }
+    function renderTBResult(v) {
+        $('tbRes').innerHTML = v.rows.map(r => `<div class="tb-p ${r.team}"><span class="pts">+${r.pts}</span><b>${nm(r.id)}</b>${r.match ? esc(r.match) : `<span class="muted">${esc(r.ans || 'no answer')}</span>`}<div class="small muted">${esc(r.why)}</div></div>`).join('');
+        const mine = v.winner === myTeam();
+        $('tbMsg').innerHTML = `🔴 ${v.red} – ${v.blue} 🔵 · ` + (v.winner === 'tie' ? (v.k < 3 ? 'Still tied! One more question…' : (v.sudden ? 'Still tied: it\'s a draw!' : 'Still tied: nobody wins this round.')) : `${v.winner === 'red' ? '🔴 RED' : '🔵 BLUE'} wins the ${v.sudden ? 'game' : 'round'}${mine ? '! 🎉' : '.'}`);
+        $('tbMsg').className = 'msg ' + (v.winner === 'tie' ? '' : mine ? 'ok' : 'bad');
+        if (mine) SND.win();
+    }
+    function renderFinal() {
+        show('final');
+        const s = G.score, w = s.red > s.blue ? 'red' : s.blue > s.red ? 'blue' : null;
+        $('finWinner').textContent = w ? `${w === 'red' ? '🔴 RED' : '🔵 BLUE'} WINS!` : '🤝 IT\'S A DRAW';
+        $('finScore').innerHTML = `<span style="color:var(--red)">${s.red}</span> – <span style="color:var(--blue)">${s.blue}</span>`;
+        $('finLog').innerHTML = G.log.map(l => `<li>${l.r === 'SD' ? 'Sudden death' : 'Round ' + l.r}: <b>${esc(l.answer)}</b> · ${l.winner === 'draw' ? 'draw' : (l.winner === 'red' ? '🔴 Red' : '🔵 Blue') + ' won'} (${esc(l.how)})</li>`).join('');
+        $('againBtn').textContent = Room.quick ? '⚡ FIND A NEW MATCH' : Room.isHost ? '🔁 BACK TO ROOM' : '🔁 BACK TO ROOM';
+        if (w === myTeam()) SND.win();
+    }
+
+    // ---------- wiring ----------
+    $('quickBtn').onclick = () => { SND.click(); quickMatch(); };
+    $('createBtn').onclick = () => { SND.click(); Room.open(Room.newCode()); };
+    $('joinBtn').onclick = () => { const c = $('codeIn').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { $('codeIn').focus(); return; } SND.click(); Room.open(c); };
+    $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
+    $('leaveBtn').onclick = () => Room.leave();
+    $('copyBtn').onclick = () => { const url = `${location.origin}${location.pathname}?room=${Room.code}`; (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { $('copyBtn').textContent = '✅ Copied!'; setTimeout(() => $('copyBtn').textContent = '📋 Copy invite link', 1500); }, () => prompt('Copy this link:', url)); };
+    document.querySelectorAll('.pick').forEach(b => b.onclick = () => { SND.click(); Room.pickTeam(b.dataset.team); });
+    document.querySelectorAll('[data-rounds]').forEach(b => b.onclick = () => Room.setSetting('rounds', +b.dataset.rounds));
+    document.querySelectorAll('[data-places]').forEach(b => b.onclick = () => Room.setSetting('places', b.dataset.places));
+    $('startBtn').onclick = () => { SND.click(); hostStart(); };
+    $('playBtn').onclick = submitPlay;
+    $('playIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitPlay(); } });
+    $('playIn').addEventListener('paste', e => { if (amGiver()) e.preventDefault(); });
+    $('tbBtn').onclick = submitTB;
+    $('tbIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitTB(); } });
+    $('againBtn').onclick = () => { if (Room.quick) { Room.leave(true).then(quickMatch); return; } if (Room.isHost) send('lobby', { gid: G ? G.gid : '' }); else { G = null; show('lobby'); Room.render(); } };
+    $('menuBtn').onclick = () => Room.leave();
+    const qp = new URLSearchParams(location.search).get('room');
+    if (qp && /^[A-Za-z]{4}$/.test(qp)) { show('menu'); setTimeout(() => { if (!$('nameIn').value.trim()) { $('nameIn').focus(); $('nameIn').placeholder = 'Pick a name, then press Join'; $('codeIn').value = qp.toUpperCase(); } else Room.open(qp); }, 50); }
+
+    window.ClueDuo = { __send: send, clueProblem, bannedFor, isRight, state: () => ({ G, R, TB, room: { code: Room.code, host: Room.hostId, players: Room.players.length } }), me: ME, submitPlay, submitTB };
+})();
