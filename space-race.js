@@ -2597,9 +2597,9 @@
             FX.shake = 10; FX.flagAt = t;
         }
         // retro-flame while descending
-        if (!landed && lt > 0.6 && Math.random() < 0.9) FX.particles.push({ x: x, y: y + 18 * s, vx: (Math.random() - 0.5) * 50, vy: 160 + Math.random() * 120, life: 0, max: 0.25, size: 3 + Math.random() * 3, kind: 'fire', hue: 'fire' });
+        if (!landed && lt > 0.6 && Math.random() < 0.9) FX.particles.push({ x: x, y: y + 18 * s, vx: (Math.random() - 0.5) * 50, vy: 160 + Math.random() * 120, life: 0, max: 0.25, size: 3 + Math.random() * 3, kind: 'fire', hue: me.trailId || 'fire' });
         c.save(); c.translate(x, y); c.rotate(rot);
-        drawRocket(c, 0, 0, s, me.color, { flame: landed ? 0 : 1.4, t });
+        drawRocket(c, 0, 0, s, me.color, { flame: landed ? 0 : 1.4, t, skin: me.skinObj, trail: me.trailObj });
         c.restore();
         // planted flag, waving
         if (FX.flagAt) {
