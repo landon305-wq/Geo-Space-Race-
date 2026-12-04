@@ -18,30 +18,36 @@
     const base = (document.currentScript && document.currentScript.src.replace(/site-music\.js.*$/, '')) || '';
     const VOL = 0.3, KEY = 'geo_music_on', SKEY = 'geo_music_state';
     let on = (() => { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } })();
-    let st = (() => { try { return JSON.parse(sessionStorage.getItem(SKEY)) || null; } catch (e) { return null; } })();
+    // shared by every tab and page on the site; picked up again if you come back within 30 minutes
+    let st = (() => { try { const v = JSON.parse(localStorage.getItem(SKEY) || sessionStorage.getItem(SKEY)); return v && (!v.at || Date.now() - v.at < 30 * 60e3) ? v : null; } catch (e) { return null; } })();
     const shuffle = (avoid) => { const o = TRACKS.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
         if (o[0] === avoid && o.length > 1) [o[0], o[1]] = [o[1], o[0]]; return o; };
     if (!st || !Array.isArray(st.order) || st.order.length !== TRACKS.length) st = { order: shuffle(-1), idx: 0, t: 0 };
     const audio = new Audio(); audio.preload = 'none'; audio.volume = 0;
     let started = false, fadeT = 0;
     const cur = () => TRACKS[st.order[st.idx % st.order.length]];
-    const save = () => { try { st.t = audio.currentTime || st.t || 0; sessionStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} };
+    let resuming = false, leaving = false;
+    const save = () => { try { if (!resuming && !audio.seeking && audio.currentTime > 0) st.t = audio.currentTime; st.at = Date.now(); localStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} };
     function fadeTo(v, ms, then) { clearInterval(fadeT); const from = audio.volume, steps = Math.max(1, ms / 50); let i = 0;
         fadeT = setInterval(() => { i++; audio.volume = Math.max(0, Math.min(1, from + (v - from) * i / steps)); if (i >= steps) { clearInterval(fadeT); then && then(); } }, 50); }
     function load(resumeAt) {
-        audio.src = base + 'music/' + cur().file;
-        if (resumeAt) audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = Math.min(resumeAt, (audio.duration || 0) - 1); } catch (e) {} }, { once: true });
+        resumeAt = resumeAt > 1 ? resumeAt : 0;
+        // the #t= start time makes the browser begin at the saved spot instead of the start of the song
+        audio.src = base + 'music/' + cur().file + (resumeAt ? '#t=' + resumeAt.toFixed(2) : '');
+        resuming = !!resumeAt;
+        if (resumeAt) audio.addEventListener('loadedmetadata', () => { try { if (Math.abs(audio.currentTime - resumeAt) > 1) audio.currentTime = Math.min(resumeAt, (audio.duration || 0) - 1); } catch (e) {} }, { once: true });
+        if (resumeAt) audio.addEventListener('playing', () => { setTimeout(() => { resuming = false; }, 300); }, { once: true });
         paint();
     }
-    function play() { if (!on) return; if (!audio.src) load(st.t); const p = audio.play(); if (p && p.catch) p.catch(() => {}); fadeTo(VOL, 1200); started = true; paint(); }
+    function play() { if (!on) return; if (!audio.src) load(st.t); if (!audio.paused && started) return; const p = audio.play(); if (p && p.catch) p.catch(() => {}); fadeTo(VOL, 700); started = true; paint(); }
     function next() {
         const last = st.order[st.idx % st.order.length];
         st.idx++; if (st.idx >= st.order.length) { st.order = shuffle(last); st.idx = 0; }
         st.t = 0; load(0); if (on && started) { audio.volume = 0; const p = audio.play(); if (p && p.catch) p.catch(() => {}); fadeTo(VOL, 800); } save();
     }
     audio.addEventListener('ended', next);
-    audio.addEventListener('error', () => setTimeout(next, 1000));
-    setInterval(save, 2000); addEventListener('pagehide', save);
+    audio.addEventListener('error', () => setTimeout(() => { if (!leaving && audio.error) next(); }, 1000));
+    setInterval(save, 1000); addEventListener('pagehide', () => { save(); leaving = true; }); addEventListener('beforeunload', () => { save(); leaving = true; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
     function setOn(v) { on = v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
         if (on) play(); else fadeTo(0, 400, () => audio.pause()); paint(); (window.__musicListeners || []).forEach(f => { try { f(on); } catch (e) {} }); }
@@ -75,5 +81,7 @@
         document.body.appendChild(pill); paint();
     }
     if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+    // if music was already playing on the last page, try to keep going right away (browsers allow this once you've used the site)
+    if (on && st.t > 0) { load(st.t); audio.volume = 0; const p = audio.play(); if (p && p.then) p.then(() => { started = true; fadeTo(VOL, 500); paint(); removeEventListener('pointerdown', kick, true); removeEventListener('keydown', kick, true); }).catch(() => {}); }
     window.SiteMusic = { toggle: () => setOn(!on), set: setOn, isOn: () => on, next, onChange: f => { (window.__musicListeners = window.__musicListeners || []).push(f); }, title: () => cur().title };
 })();
