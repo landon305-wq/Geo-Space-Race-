@@ -20,13 +20,13 @@
     const ME = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
     const WORD_SECS = 30, GUESS_SECS = 25, TB_SECS = 20, MAX_WORDS = 10, ROOM_MAX = 4, BOT_WAIT_MS = 20000;
     const BOT_NAMES = ['Nova', 'Orbit', 'Comet', 'Pixel', 'Atlas', 'Luna', 'Rover', 'Quasar', 'Echo', 'Zephyr', 'Sputnik', 'Vega'];
-    const BOT_SKILL = { easy: 0.5, normal: 0.75, hard: 0.93 };
+    const BOT_SKILL = { easy: 0.3, normal: 0.62, hard: 0.9 };
     const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     const now = () => Date.now();
 
     // ---------- places ----------
     const STATES = A.STATES.filter(s => s !== 'Puerto Rico' && s !== 'District of Columbia');
-    const COUNTRIES = D.famous.filter(c => A.COUNTRIES.includes(c));
+    const COUNTRIES = (D.main || D.famous).filter(c => A.COUNTRIES.includes(c));   // only countries most people know
     const poolOf = kind => kind === 'us' ? 'states' : 'countries';
     const DEMONYMS = { 'United States': 'American|Yankee', Canada: 'Canadian', Mexico: 'Mexican', 'United Kingdom': 'British|English|Scottish|Welsh|Brit|Briton', Ireland: 'Irish', France: 'French', Germany: 'German|Deutsch|Deutschland', Italy: 'Italian|Italia',
         Spain: 'Spanish|Espana|Spaniard', Portugal: 'Portuguese', Netherlands: 'Dutch|Holland|Nederland', Belgium: 'Belgian', Switzerland: 'Swiss', Austria: 'Austrian', Sweden: 'Swedish|Swede', Norway: 'Norwegian', Denmark: 'Danish|Dane',
@@ -74,7 +74,8 @@
         if (!w) return 'Type a clue word.';
         if (/\s/.test(w)) return 'One word only! No spaces.';
         if (/[\u200B-\u200F\u2060\uFEFF\u00AD]/.test(w)) return 'Hidden characters aren\'t allowed.';
-        if (!/^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u017F0-9'’.-]+$/.test(w)) return 'Use normal letters only: one plain English word.';
+        if (/[-‐‑–—_.\/]/.test(w)) return 'One word only: no hyphens, dots or joined-up words.';
+        if (!/^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u017F0-9'’]+$/.test(w)) return 'Use normal letters only: one plain English word.';
         const n = norm(w);
         if (n.length < 2) return 'That word is too short.';
         if (n.length > 24) return 'That word is too long.';
@@ -319,10 +320,12 @@
             this.track(); this.render(); },
         async leave(silent) {
             clearTimeout(this.autoT); this.autoT = 0; this.quickPending = false;
-            if (this.lobbyCh) { try { await this.lobbyCh.untrack(); sb.removeChannel(this.lobbyCh); } catch (e) {} this.lobbyCh = null; }
-            if (this.ch) { try { await this.ch.untrack(); sb.removeChannel(this.ch); } catch (e) {} }
-            this.ch = null; this.code = null; this.players = []; G = null; R = null; TB = null;
-            if (!silent) { show('menu'); try { history.replaceState(null, '', 'clue-duo.html'); } catch (e) {} }
+            const lob = this.lobbyCh, ch = this.ch;
+            this.lobbyCh = null; this.ch = null; this.code = null; this.players = []; this.finished = false; G = null; R = null; TB = null;
+            if (!silent) { show('menu'); Music.mode('menu'); try { history.replaceState(null, '', 'clue-duo.html'); } catch (e) {} }
+            // say goodbye to the server in the background (never wait on it: a slow connection used to freeze the Menu button)
+            const bye = c => c && Promise.race([(async () => { try { await c.untrack(); } catch (e) {} try { sb.removeChannel(c); } catch (e) {} })(), new Promise(r => setTimeout(r, 1500))]);
+            await Promise.all([bye(lob), bye(ch)]);
         },
         // quick match: the room's host advertises it in a shared lobby until 4 players are in, then starts
         quickTick() {
@@ -357,7 +360,7 @@
     // GAME (state + events)
     // ======================================================================
     let G = null, R = null, TB = null;
-    const EVENTS = ['start', 'round', 'commit', 'tkey', 'tkeyReveal', 'word', 'guess', 'res', 'reveal', 'needReveal', 'verdict', 'tb', 'tbc', 'tbend', 'tbr', 'tbv', 'final', 'abort', 'lobby'];
+    const EVENTS = ['start', 'round', 'commit', 'tkey', 'tkeyReveal', 'giveup', 'word', 'guess', 'res', 'reveal', 'needReveal', 'verdict', 'tb', 'tbc', 'tbend', 'tbr', 'tbv', 'final', 'abort', 'lobby'];
     function send(ev, payload) { return sendAs(ME, ev, payload); }
     function sendAs(who, ev, payload) { payload = { ...payload, from: who }; try { Room.ch && Room.ch.send({ type: 'broadcast', event: ev, payload }); } catch (e) {} handle(ev, payload); }
     const teamOf = id => G && (G.teams.red.includes(id) ? 'red' : G.teams.blue.includes(id) ? 'blue' : null);
@@ -501,13 +504,20 @@
             }
             case 'res': {
                 const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage === 'done') return;
-                if (p.fail) { if (from !== Room.hostId) return; T.stage = 'done'; T.failed = true; T.timedOut = true; }
+                if (p.fail) { if (from !== Room.hostId) return; T.stage = 'done'; T.failed = true; if (p.beaten) T.beaten = true; else T.timedOut = true; }
                 else { if (from !== R.givers[p.team] || p.i !== T.guesses.length - 1 || T.stage !== 'check') return;
                     T.oks[p.i] = !!p.ok;
                     if (p.ok) { T.stage = 'done'; T.solved = true; }
                     else if (T.words.length >= MAX_WORDS) { T.stage = 'done'; T.failed = true; }
                     else { T.stage = 'word'; T.deadline = now() + WORD_SECS * 1000; } }
                 if (teamOf(ME) === p.team) { if (T.solved) SND.right(); else SND.wrong(); if (amGiver() && T.stage === 'word') focusInput(); }
+                if (R.teams.red.stage === 'done' && R.teams.blue.stage === 'done') R.doneAt = now();
+                renderGame(); maybeReveal(); shareKeys(); break;
+            }
+            case 'giveup': {
+                const T = R && R.r === p.r && R.teams[p.team], O = R && R.teams[other(p.team)];
+                if (!T || T.stage === 'done' || !G.teams[p.team].includes(from) || !(O.stage === 'done' && O.solved)) return;
+                T.stage = 'done'; T.failed = true; T.gaveUp = true;
                 if (R.teams.red.stage === 'done' && R.teams.blue.stage === 'done') R.doneAt = now();
                 renderGame(); maybeReveal(); shareKeys(); break;
             }
@@ -609,11 +619,11 @@
         const KNOW = {}, DF = {};
         Object.entries(D.know).forEach(([p, s]) => { const m = new Map(); s.split(' ').forEach(e => { const i = e.lastIndexOf(':'); if (i > 0) m.set(e.slice(0, i), +e.slice(i + 1) / 2); }); KNOW[p] = m; m.forEach((w, k) => { DF[k] = (DF[k] || 0) + 1; }); });
         const N = Object.keys(KNOW).length, idf = k => Math.log((N + 1) / ((DF[k] || 0) + 0.5));
-        const GIVE = {}; Object.entries(D.give).forEach(([p, str]) => { GIVE[p] = str.split(' ').filter(Boolean).map(w => ({ w: w.replace(/^~/, ''), k: norm(w), tier: w[0] === '~' ? 2 : 1 })); });
+        const GIVE = {}; Object.entries(D.give).forEach(([p, str]) => { GIVE[p] = str.split(' ').filter(Boolean).map((w, i) => ({ w: w.replace(/^[~*]/, ''), k: norm(w.replace(/^[~*]/, '')), tier: w[0] === '~' ? 2 : w[0] === '*' ? 0 : 1, rank: i })); });
         // every bot knows only part of the clue bank (Hard bots know more), so bot teammates don't read each other's minds
         const h01 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
         let mind = null;   // which bot is thinking right now
-        const knows = (place, k, wt) => !mind || h01(mind.id + '|' + place + '|' + k) < Math.min(0.97, 0.2 + mind.skill * 0.6 + (wt - 1) * 0.1);
+        const knows = (place, k, wt) => !mind || h01(mind.id + '|' + place + '|' + k) < Math.min(0.97, 0.05 + mind.skill * 0.45 + (0.22 + 0.32 * mind.skill) * Math.max(0, Math.min(1, (wt - 3) / 3.5)));   // Easy bots know less, even of the famous stuff   // famous facts are known more often
         const think = (id, fn) => { const prev = mind; mind = { id, skill: (G && G.bots[id]) || 0.75 }; try { return fn(); } finally { mind = prev; } };
         const deck = kind => kind === 'us' ? STATES : COUNTRIES;
         const KK = (place, kind) => (kind === 'world' && place === 'Georgia') ? 'Georgia (country)' : place;   // the state and the country share a name
@@ -623,10 +633,11 @@
             if (m.has(w)) return knows(place, w, m.get(w)) ? m.get(w) * idf(w) : 0;
             let best = 0;
             if (w.length >= 4) m.forEach((wt, k) => { if (k.length < 4 || !knows(place, k, wt)) return; let s = 0;
-                if (k.startsWith(w) || w.startsWith(k)) s = 0.75; else if (w.length >= 6 && k.length >= 6 && k.slice(0, 5) === w.slice(0, 5)) s = 0.6; else if (w.length >= 6 && Math.abs(k.length - w.length) <= 1 && lev(k, w) <= 1) s = 0.6;
+                const ratio = Math.min(k.length, w.length) / Math.max(k.length, w.length);
+                if ((k.startsWith(w) || w.startsWith(k)) && ratio >= 0.7) s = 0.75; else if (w.length >= 6 && k.length >= 6 && k.slice(0, 5) === w.slice(0, 5)) s = 0.6; else if (w.length >= 6 && Math.abs(k.length - w.length) <= 1 && lev(k, w) <= 1) s = 0.6;
                 if (s) best = Math.max(best, s * wt * idf(k)); });
             const pl = A.match(word, kind === 'us' ? 'states' : 'countries') || A.match(word, kind === 'us' ? 'countries' : 'states');   // a neighbor's name
-            if (pl && D.adj[place] && D.adj[place].includes(pl) && knows(place, 'nb:' + pl, 3)) best = Math.max(best, 2 * idf(norm(pl)));
+            if (pl && D.adj[place] && D.adj[place].includes(pl)) best = Math.max(best, 2 * idf(norm(pl)));
             return best;
         }
         // words that name a region or group ("Asia", "island", "euro", "Midwest") rule out every place outside it
@@ -652,53 +663,69 @@
                 [/^(island|islands|volcano|volcanoes|tropical|luau)$/, new Set(['Hawaii']), 'island'], [/^(arctic|tundra|glacier|glaciers|eskimo|igloo)$/, new Set(['Alaska']), 'Arctic']]
         };
         function groupOf(word, kind) { const w = norm(word); for (const [re, set] of CATS[kind]) if (set && re.test(w)) return set; return null; }
-        const prior = p => Math.log(1 + ((KNOW[p] && KNOW[p].size) || 1)) * 0.12;   // better-known places come to mind first
+        // the places that come to mind first (a guesser with little to go on picks these)
+        const TOP = ['China', 'Japan', 'India', 'Russia', 'France', 'Germany', 'Italy', 'Spain', 'United Kingdom', 'Mexico', 'Brazil', 'Canada', 'Australia', 'United States', 'Egypt', 'South Africa', 'Argentina', 'Greece', 'Turkey', 'South Korea',
+            'Ireland', 'Netherlands', 'Sweden', 'Norway', 'Switzerland', 'Thailand', 'Vietnam', 'Israel', 'Saudi Arabia', 'Kenya', 'Nigeria', 'Peru', 'Chile', 'Colombia', 'Cuba', 'Jamaica', 'Portugal', 'Poland', 'Ukraine', 'Iran', 'Pakistan', 'Indonesia', 'Philippines', 'New Zealand',
+            'California', 'Texas', 'Florida', 'New York', 'Hawaii', 'Alaska', 'Washington', 'Nevada', 'Arizona', 'Colorado', 'Illinois', 'Massachusetts', 'Georgia', 'Louisiana', 'Tennessee', 'Michigan', 'Ohio', 'Pennsylvania', 'Virginia', 'Oregon', 'Utah', 'New Jersey', 'North Carolina', 'Kentucky', 'Maine', 'Wisconsin', 'Minnesota'];
+        const prior = p => { const i = TOP.indexOf(p); return i < 0 ? 0 : 1.2 * (1 - (i % 44) / 50); };
         const exact = (word, place, kind) => { const k = KK(place, kind), m = KNOW[k], w = norm(word); return m && m.has(w) && knows(k, w, m.get(w)) ? m.get(w) * idf(w) : 0; };
         function ranking(words, kind, exclude) {
             const sets = words.map(w => groupOf(w, kind)).filter(Boolean);
             return deck(kind).filter(p => !exclude.includes(p)).map(p => {
                 const inAll = sets.every(st => st.has(p) || st.has(KK(p, kind)));
-                let s = words.reduce((a, w) => a + (groupOf(w, kind) ? exact(w, p, kind) : fit(w, p, kind)), 0) + prior(KK(p, kind)) + Math.random() * 0.01;
+                let s = words.reduce((a, w) => a + (groupOf(w, kind) ? Math.min(2, exact(w, p, kind)) : fit(w, p, kind)), 0) + prior(KK(p, kind)) + Math.random() * 0.01;
                 if (sets.length) s = inAll ? s + 1.5 * sets.length : s * 0.03;   // "Asia" means it's in Asia: nothing else is worth guessing
                 return { p, s };
             }).sort((a, b) => b.s - a.s);
         }
+        // a human guesser: goes with the best fit, sometimes picks a close runner-up ("intelligent mistakes"), never a random far-off place
         function guess(words, kind, tried, skill) {
             const r = ranking(words, kind, tried);
-            if (!r.length) return '';
-            if (r[0].s < 0.4) return r[rand(Math.min(r.length, 6))].p;                     // little to go on: one of the best-known places
-            if (Math.random() < skill) return r[0].p;
-            const near = r.slice(1, 5).filter(x => x.s > r[0].s * 0.35);
-            return near.length ? near[rand(near.length)].p : r[0].p;
+            if (!r.length) return { p: '', conf: 0 };
+            const top = r[0], near = r.slice(1, 4).filter(x => x.s >= top.s * (skill < 0.5 ? 0.35 : 0.6));
+            const conf = Math.max(0, Math.min(1, (top.s - (r[1] ? r[1].s : 0)) / Math.max(1, top.s)));
+            if (top.s < 0.4) return { p: r[rand(Math.min(r.length, 5))].p, conf: 0 };      // little to go on: a well-known place
+            const slip = (skill < 0.5 ? 0.3 : skill < 0.8 ? 0.12 : 0.03) + (1 - conf) * 0.2;   // unsure + less skilled = more likely to slip
+            if (near.length && Math.random() < slip) return { p: near[rand(near.length)].p, conf };
+            return { p: top.p, conf };
         }
         function clue(answer, kind, used, tried, skill) {
             const key = KK(answer, kind), m = KNOW[key] || new Map();
             const pool = (GIVE[key] || []).filter(c => knows(key, c.k, m.get(c.k) || 2));
             CATS[kind].forEach(([re, set, label]) => { if (label && set && (set.has(answer) || set.has(key))) pool.push({ w: label, k: norm(label), tier: 1.5 }); });   // "Asia", "landlocked", "Andes"…
             (D.adj[key] || []).filter(n => !/\s/.test(n)).forEach(n => pool.push({ w: n, k: norm(n), tier: 1.2 }));                          // a neighbor
-            const seen = new Set(), cands = pool.filter(c => { if (seen.has(c.k)) return false; seen.add(c.k); return !used.some(u => norm(u) === c.k) && !clueProblem(c.w, answer, kind, used); });
+            const seen = new Set(), cands = pool.filter(c => { if (seen.has(c.k) || /^\d+$/.test(c.k)) return false; seen.add(c.k); return !used.some(u => norm(u) === c.k) && !clueProblem(c.w, answer, kind, used); });
             if (!cands.length) return null;
             // pick the word that makes the answer stand out most (as this bot sees it), preferring clean one-word names
             const scored = cands.map(c => { const r = ranking(used.concat(c.w), kind, tried); const me = r.find(x => x.p === answer), top = r.find(x => x.p !== answer);
-                return { w: c.w, m: ((me ? me.s : 0) - (top ? top.s : 0)) * (c.tier === 2 ? 0.6 : 1) + (r[0] && r[0].p === answer ? 0.5 : 0) }; }).sort((a, b) => b.m - a.m);
-            const pick = Math.random() < skill ? scored[0] : scored[rand(Math.min(6, scored.length))];
+                // will my teammate know this? famous facts are a safer bet than obscure ones (theory of mind)
+                const fam = Math.max(0.15, Math.min(1, ((m.get(c.k) || 3) - 3) / 3.5)), kn = CATS[kind].some(([re]) => re.test(c.k)) || (D.adj[key] || []).some(n => norm(n) === c.k) ? 1 : 0.35 + 0.65 * fam;
+                return { w: c.w, m: (((me ? me.s : 0) - (top ? top.s : 0)) * (c.tier === 2 ? 0.6 : c.tier === 0 ? 1.25 : 1) + (r[0] && r[0].p === answer ? 0.5 : 0)) * kn }; }).sort((a, b) => b.m - a.m);
+            let pool2 = scored;
+            if (!used.length) { const famous = scored.filter(c => (cands.find(x => x.w === c.w) || {}).tier === 0 && c.m > 0); if (famous.length) pool2 = famous; }   // people open with the most famous thing
+            if (skill < 0.5 && Math.random() < 0.4) { const broad = cands.filter(c => c.tier === 1.5 && !used.some(u => norm(u) === c.k)); if (broad.length) return broad[rand(broad.length)].w; }   // beginners often start broad ("Asia")
+            const width = skill < 0.5 ? 8 : skill < 0.8 ? 4 : 2;                             // Easy bots often settle for a weaker clue
+            const pick = Math.random() < skill ? pool2[0] : pool2[rand(Math.min(width, pool2.length))];
             return pick.w;
         }
         function drive(tm) {
             const T = R.teams[tm], giver = R.givers[tm], guesser = R.guessers[tm];
             if (!R.tk || !R.tk[tm] || T.words.some(x => x.hidden)) return;
             const act = (key, delay, fn) => { const k = tm + key; if (!R.sched[k]) R.sched[k] = now() + delay; else if (R.sched[k] > 0 && now() >= R.sched[k]) { R.sched[k] = -1; fn(); } };
-            if (T.stage === 'word' && isBot(giver) && R.answer) act(':w' + T.words.length, 2500 + Math.random() * 4500, () => {
+            if (T.stage === 'word' && isBot(giver) && R.answer) act(':w' + T.words.length, (T.words.length ? 4000 : 2500) + Math.random() * 4500, () => {
                 if (T.stage !== 'word') return;
                 const w = think(giver, () => clue(R.answer, R.kind, T.words.filter(x => !x.pass).map(x => x.w), T.guesses.filter(Boolean).map(g => A.match(g, poolOf(R.kind))).filter(Boolean), G.bots[giver] || 0.75));
                 const i = T.words.length, r = R.r; lock(R.tk[tm], w ? { w: plainCase(w) } : { pass: true }).then(box => sendAs(giver, 'word', { gid: G.gid, r, team: tm, i, box }));
             });
-            if (T.stage === 'guess' && isBot(guesser)) act(':g' + T.guesses.length, 2000 + Math.random() * 4500, () => {
-                if (T.stage !== 'guess') return;
-                const tried = T.guesses.map(g => A.match(g, poolOf(R.kind))).filter(Boolean);
-                const g = think(guesser, () => guess(T.words.filter(x => !x.pass).map(x => x.w), R.kind, tried, G.bots[guesser] || 0.75)), i = T.guesses.length, r = R.r;
-                lock(R.tk[tm], { g }).then(box => sendAs(guesser, 'guess', { gid: G.gid, r, team: tm, i, box }));
-            });
+            if (T.stage === 'guess' && isBot(guesser)) {
+                // decide now, answer after a human-like pause: quick when sure, slower when unsure
+                const key = tm + ':gd' + T.guesses.length;
+                if (!R.sched[key]) { const tried = T.guesses.map(g => A.match(g, poolOf(R.kind))).filter(Boolean);
+                    const d = think(guesser, () => guess(T.words.filter(x => !x.pass).map(x => x.w), R.kind, tried, G.bots[guesser] || 0.75));
+                    R.sched[key] = { g: d.p, at: now() + 1500 + (1 - d.conf) * 6000 + Math.random() * 2500 }; }
+                const d = R.sched[key];
+                if (d.at && now() >= d.at) { d.at = 0; const i = T.guesses.length, r = R.r; lock(R.tk[tm], { g: d.g }).then(box => sendAs(guesser, 'guess', { gid: G.gid, r, team: tm, i, box })); }
+            }
         }
         async function trivia(id, tb, p) {
             if (!TB || TB !== tb || TB.ended) return;
@@ -764,7 +791,10 @@
         if (Room.isHost && R) {
             if (!R.hash && t - R.startedAt > 4000 && !R.roundResent) { R.roundResent = true; Room.ch && Room.ch.send({ type: 'broadcast', event: 'round', payload: { gid: G.gid, r: R.r, kind: R.kind, givers: R.givers, picker: R.picker, used: G.used, from: ME } }); }
             if (!R.hash && t - R.startedAt > 15000 && !R.aborted) { R.aborted = true; send('abort', { gid: G.gid, why: 'The clue giver lost connection.' }); }
-            ['red', 'blue'].forEach(tm => { const T = R.teams[tm]; if (T.stage !== 'done' && T.stage !== 'wait' && t > T.deadline + 10000 && !T.forced) { T.forced = true; send('res', { gid: G.gid, r: R.r, team: tm, fail: true }); } });
+            ['red', 'blue'].forEach(tm => { const T = R.teams[tm], O = R.teams[other(tm)];
+                if (T.stage !== 'done' && T.stage !== 'wait' && t > T.deadline + 10000 && !T.forced) { T.forced = true; send('res', { gid: G.gid, r: R.r, team: tm, fail: true }); }
+                // the other team already won it and this team can't even tie: end their round
+                if (T.stage === 'word' && O.stage === 'done' && O.solved && T.words.length >= O.words.length && !T.forced) { T.forced = true; send('res', { gid: G.gid, r: R.r, team: tm, fail: true, beaten: true }); } });
             if (R.doneAt && !R.revealed && t - R.doneAt > 5000 && !R.askedReveal) { R.askedReveal = true; send('needReveal', { gid: G.gid, r: R.r }); }
             if (R.doneAt && !R.revealed && t - R.doneAt > 15000 && !R.aborted) { R.aborted = true; send('abort', { gid: G.gid, why: 'The secret place couldn\'t be revealed (a player lost connection).' }); }
         }
@@ -813,12 +843,14 @@
         inp.disabled = !myTurn; btn.disabled = !myTurn;
         inp.placeholder = giver ? (T.stage === 'word' ? 'One clue word…' : T.stage === 'guess' ? `Waiting for ${G.names[mate]} to guess…` : '') : (T.stage === 'guess' ? `Guess the ${kindWord}…` : T.stage === 'word' ? `Waiting for ${G.names[mate]}'s ${T.words.length ? 'next' : 'first'} clue…` : '');
         btn.textContent = giver ? 'SEND' : 'GUESS';
-        if (T.stage === 'done') { inp.placeholder = ''; playMsg(T.solved ? `✅ Got it in ${T.words.length} word${T.words.length === 1 ? '' : 's'}! Waiting for the other team…` : `❌ Out of ${T.timedOut ? 'time' : 'clues'}. Waiting for the other team…`, T.solved ? 'ok' : 'bad'); }
+        if (T.stage === 'done') { inp.placeholder = ''; playMsg(T.solved ? `✅ Got it in ${T.words.length} word${T.words.length === 1 ? '' : 's'}! Waiting for the other team…` : T.gaveUp ? '🏳️ Round skipped.' : T.beaten ? `🏁 The other team already got it in fewer words. On to the next one!` : `❌ Out of ${T.timedOut ? 'time' : 'clues'}. Waiting for the other team…`, T.solved ? 'ok' : 'bad'); }
         else if (T.stage === 'check') playMsg('Checking…');
         else if (!giver && T.stage === 'guess') playMsg(`New clue! One guess per clue word.`, '');
         else if (giver && T.stage === 'word' && T.guesses.length && T.oks[T.guesses.length - 1] === false) playMsg(`❌ ${esc(G.names[mate])} guessed "${esc(T.guesses[T.guesses.length - 1] || 'nothing')}". Give another word (${MAX_WORDS - T.words.length} left).`, 'bad');
         else if ($('playMsg').classList.contains('bad') && myTurn) { /* keep the rule warning */ }
         else playMsg('');
+        $('giveUpBtn').classList.toggle('hidden', !(O.stage === 'done' && O.solved && T.stage !== 'done'));
+        $('giveUpBtn').textContent = `🏳️ SKIP ROUND (they got it in ${O.words.length})`;
         const ob = $('oppBar'); ob.className = 'opp-bar ' + other(tm);
         $('oppLbl').textContent = (other(tm) === 'red' ? '🔴 ' : '🔵 ') + G.teams[other(tm)].map(id => G.names[id]).join(' & ');
         ob.innerHTML = Array.from({ length: O.words.length }, () => '<i></i>').join('') + `<em>${O.stage === 'done' ? (O.solved ? `✅ got it in ${O.words.length}` : '❌ didn\'t get it') : O.words.length ? `${O.words.length} word${O.words.length === 1 ? '' : 's'} so far` : 'thinking…'}</em>`;
@@ -883,6 +915,7 @@
     document.querySelectorAll('[data-botlvl]').forEach(b => b.onclick = () => Room.setSetting('botLevel', b.dataset.botlvl));
     document.querySelector('.teams').addEventListener('click', e => { const x = e.target.closest('[data-unbot]'); if (x) Room.removeBot(x.dataset.unbot); });
     $('playBtn').onclick = submitPlay;
+    $('giveUpBtn').onclick = () => { if (R && G) { SND.click(); send('giveup', { gid: G.gid, r: R.r, team: myTeam() }); } };
     $('playIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitPlay(); } });
     $('playIn').addEventListener('paste', e => { if (amGiver()) e.preventDefault(); });
     $('tbBtn').onclick = submitTB;

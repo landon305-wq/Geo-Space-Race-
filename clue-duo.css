@@ -96,3 +96,8 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 .music-btn { right: 62px; } .music-btn.off { opacity: .4; filter: grayscale(1); }
 .prefs { background: rgba(2, 6, 23, .5); border: 1px solid rgba(56, 189, 248, .2); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .prefs-title { font-family: Orbitron, sans-serif; font-size: .65rem; letter-spacing: 2px; color: var(--sky); }
+.giveup { display: block; margin: 8px auto 0; }
+#menu { max-width: 540px; margin: 0 auto; padding: 16px 18px; }
+#menu .logo { font-size: 1.9rem; } #menu .how { font-size: .9rem; margin: 6px 0 10px; } #menu .how li { margin: 2px 0; }
+#menu .btn { padding: 10px 14px; font-size: .95rem; } #menu .btn span { font-size: .78rem; } #menu .inp { padding: 9px 12px; font-size: 1rem; }
+#menu .prefs { padding: 8px 10px; gap: 6px; } #menu .chip { padding: 5px 11px; font-size: .88rem; } #menu .btn-col { gap: 8px; margin-top: 10px; }

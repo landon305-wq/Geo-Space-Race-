@@ -41,7 +41,8 @@ const adj = {}; Object.entries(usAdj).forEach(([p, ns]) => { adj[p] = ns; }); Ob
   .forEach(([a, b]) => { a = K(a, 'world'); adj[a] = adj[a] || []; adj[b] = adj[b] || []; if (!adj[a].includes(b)) adj[a].push(b); if (!adj[b].includes(a)) adj[b].push(a); });
 
 const STATES = A.STATES.filter(s => s !== 'Puerto Rico' && s !== 'District of Columbia');
-const famous = [...new Set(MULTI.filter(m => m.map === 'world').flatMap(m => m.common))].filter(c => A.COUNTRIES.includes(c)).sort();
+const HAND0 = require('./duo-know.js');
+const famous = [...new Set([...MULTI.filter(m => m.map === 'world').flatMap(m => m.common), ...HAND0.main])].filter(c => A.COUNTRIES.includes(c)).sort();
 const PLACES = new Set([...STATES, ...famous.map(c => K(c, 'world'))]);
 const isState = p => STATES.includes(p);
 
@@ -79,7 +80,7 @@ X.elim.forEach(([mp, q, all]) => { if (all.length <= 25) all.forEach(p => addTex
 const GENERIC = new Set('lone land rising keep john mission space harbor harbour airlines nelson restoration center jima rapids mount mountain lake river tower state city national park grand north south east west new san santa saint fort great little big golden royal empire united republic kingdom island islands bay canyon falls peace memorial museum palace square bridge street hall center centre stadium university company corporation air line house old the of and las los la le el de del des port cape sea ocean gulf valley desert forest coast beach temple church cathedral castle wall gate statue building international world capital'.split(' '));
 const give = {};
 const addGive = (p, word, tier2, map) => { p = K(p, map); if (!PLACES.has(p)) return; const k = A.norm(word).replace(/[^a-z]/g, ''); if (k.length < 4 || STOP.has(k) || GENERIC.has(k)) return;
-  if ([...nameToks(p)].some(t => k.includes(t) || t.includes(k))) return; (give[p] = give[p] || new Set()).add(word.normalize('NFD').replace(/[̀-ͯ]/g, '')); };
+  if ([...nameToks(p)].some(t => k.includes(t) || t.includes(k))) return; { const w = word.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const S = (give[p] = give[p] || new Map()); if (!S.has(w) || (!tier2 && S.get(w) === 2)) S.set(w, tier2 ? 2 : 1); } };
 const phrases = text => {   // capitalized runs ("Mount Fuji", "Eiffel Tower", "Alamo") from clue text
   const words = clean(text).normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z']+$/g, '')).filter(Boolean);
   const out = []; let run = [];
@@ -97,10 +98,25 @@ X.cityTop.forEach(([mp, p, , cities]) => cities.filter(single).forEach(c => addG
 X.cityClue.forEach(([mp, p, q, cities]) => { cities.filter(single).forEach(c => addGive(p, c, false, mp)); phrases(q).forEach(r => fromPhrase(p, r, mp)); });
 Object.entries(usAdj).forEach(([p, ns]) => ns.filter(single).forEach(n => addGive(p, n, false, 'us'))); Object.entries(wAdj).forEach(([p, ns]) => ns.filter(single).forEach(n => addGive(p, n, false, 'world')));
 MULTI.forEach(m => { const b = (m.ask.match(/<b>([^<]+)<\/b>/) || [])[1]; if (b && single(b.replace(/[^\w\s'-]/g, '').trim())) m.all.forEach(p => addGive(p, b.replace(/[^\w'-]/g, ''), false, m.map)); });
-const giveOut = {}; PLACES.forEach(p => { giveOut[p] = [...(give[p] || new Map()).entries()].map(([w, t]) => (t === 2 ? '~' : '') + w).join(' '); });
+
+
+// ---------- hand-written associations (tools/duo-know.js): the most important knowledge ----------
+const HAND = require('./duo-know.js');
+const handWords = {};
+[['us', HAND.us], ['world', HAND.world]].forEach(([mp, o]) => Object.entries(o).forEach(([p, str]) => {
+  const words = str.split(/\s+/).map(w => w.replace(/[^A-Za-z0-9'À-ſ]/g, '')).filter(w => w.length >= 3);
+  words.forEach((w, i) => { const fame = 1 - i / Math.max(20, words.length); add(p, w, (/^[A-Z]/.test(w) ? 4.6 : 4) + 2.2 * fame, mp); });   // knowledge for guessing (earlier = more famous)
+  // clue words: each word, minus weak fragments of longer names ("Coca", "Home", "fil")
+  const k = K(p, mp); if (!PLACES.has(k)) return;
+  const WEAK = /^(the|and|with|from|for|of|de|del|la|le|el|san|des|mex|tex|coca|cola|home|old|big|sweet|lone|fat|new|north|south|east|west|saint|st|deep|real|united|great|white|red|blue|black|green|golden|grand|mount|lake|chick|fil|gone|wind|dish|bus|civil|rights|everything|world|day|the|man|king|queen|city|land|house|good|first|last|top|long|high|low|bay|cup|club|cool|hot|three|ten|thousand|middle|ice|cream|fall|two|one|four|five|six|wide|open)$/i;
+  words.forEach(w => { if (w.length >= 4 && !WEAK.test(w) && !GENERIC.has(w.toLowerCase())) (handWords[k] = handWords[k] || []).push(w); });
+}));
+Object.entries(handWords).forEach(([k, ws]) => { const S = (give[k] = give[k] || new Map()); ws.forEach((w, i) => S.set(w, i < 12 ? 0 : 1)); });   // tier 0 = a famous association
+const main = HAND.main.filter(c => A.COUNTRIES.includes(c));
+const giveOut = {}; PLACES.forEach(p => { giveOut[p] = [...(give[p] || new Map()).entries()].sort((a, b) => a[1] - b[1]).map(([w, t]) => (t === 2 ? '~' : t === 0 ? '*' : '') + w).join(' '); });
 
 const out = {};
-PLACES.forEach(p => { const m = know[p] || new Map(); out[p] = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 90).map(([k, w]) => k + ':' + Math.round(w * 2)).join(' '); });
+PLACES.forEach(p => { const m = know[p] || new Map(); out[p] = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 160).map(([k, w]) => k + ':' + Math.round(w * 2)).join(' '); });
 
 // ---------- Taboo card: capitals + major cities are off limits as clues ----------
 const EXTRA = require('./duo-cities.js');
@@ -118,7 +134,7 @@ const groups = {}; MULTI.forEach(m => { groups[m.id] = m.all.map(c => K(c, m.map
 
 const trivia = MULTI.filter(m => m.all.length >= 6 && m.common && m.common.length).map(m => ({ id: m.id, map: m.map, ask: m.ask, all: m.all, common: m.common }));
 const adjOut = {}; PLACES.forEach(p => { adjOut[p] = (adj[p] || []).slice(); });
-const js = '// generated by tools/build-duo-data.js (do not edit by hand)\nwindow.DUO_DATA = ' + JSON.stringify({ trivia, famous, know: out, give: giveOut, adj: adjOut, taboo: tabooOut, endonyms, groups }) + ';\n';
+const js = '// generated by tools/build-duo-data.js (do not edit by hand)\nwindow.DUO_DATA = ' + JSON.stringify({ trivia, famous, main, know: out, give: giveOut, adj: adjOut, taboo: tabooOut, endonyms, groups }) + ';\n';
 fs.writeFileSync('clue-duo-data.js', js);
 console.log(trivia.length, 'trivia,', famous.length, 'famous,', PLACES.size, 'places,', Math.round(js.length / 1024), 'KB');
 ['Georgia', 'Texas', 'Japan', 'Vermont'].forEach(p => console.log(p, '→', giveOut[p], '\n   TABOO:', tabooOut[p]));
