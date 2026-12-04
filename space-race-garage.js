@@ -45,6 +45,9 @@
         { id: 'speedster', name: 'Speed Demon',   shape: 'sleek',   body: ['#ecfccb', '#84cc16', '#365314'], accent: '#111827', win: '#d9f99d', challenge: 'fast60' },
         { id: 'rainbow',   name: 'Rainbow Rider', shape: 'classic', body: ['#ffffff', '#e0e7ff', '#a5b4fc'], accent: '#f472b6', win: '#38bdf8', fx: 'rainbow', challenge: 'humanwins3' },
         { id: 'veteran',   name: 'Moon Veteran',  shape: 'heavy',   body: ['#f8fafc', '#94a3b8', '#334155'], accent: '#fbbf24', win: '#fde68a', fx: 'chrome', challenge: 'races100' },
+        { id: 'lightspeed', name: 'Lightspeed',   shape: 'sleek',   body: ['#ffffff', '#a5f3fc', '#0e7490'], accent: '#22d3ee', win: '#ecfeff', fx: 'glow', challenge: 'fast1s' },
+        { id: 'hotstreak', name: 'Hot Streak',    shape: 'sleek',   body: ['#fde68a', '#ef4444', '#7f1d1d'], accent: '#facc15', win: '#fff7ed', fx: 'glow', challenge: 'win5' },
+        { id: 'juggernaut', name: 'Juggernaut',   shape: 'heavy',   body: ['#e5e7eb', '#4b5563', '#111827'], accent: '#dc2626', win: '#fca5a5', fx: 'chrome', challenge: 'win10' },
         { id: 'daily',     name: 'Daily Devotee', shape: 'shuttle', body: ['#e0f2fe', '#38bdf8', '#075985'], accent: '#facc15', win: '#0c4a6e', challenge: 'daily7' },
         // ★ LEGENDARY: the hardest challenges in the game
         { id: 'diamond',   name: 'Diamond Dynasty',    legend: true, fx: 'diamond',   shape: 'heavy',   body: ['#ffffff', '#a5f3fc', '#0891b2'], accent: '#67e8f9', win: '#ecfeff', challenge: 'rare1000' },
@@ -55,7 +58,11 @@
         { id: 'blackhole', name: 'Black Hole',         legend: true, fx: 'blackhole', shape: 'heavy',   body: ['#3b0764', '#0c0a1f', '#000000'], accent: '#a855f7', win: '#f0abfc', challenge: 'races1000' },
         { id: 'galaxy',    name: 'Galaxy Emperor',     legend: true, fx: 'galaxy',    shape: 'shuttle', body: ['#312e81', '#1e1b4b', '#0f172a'], accent: '#e879f9', win: '#f5d0fe', challenge: 'humanwins100' },
         { id: 'aurora',    name: 'Aurora',             legend: true, fx: 'aurora',    shape: 'sleek',   body: ['#ffffff', '#5eead4', '#7c3aed'], accent: '#5eead4', win: '#ecfeff', challenge: 'earn250k' },
+        { id: 'prism',     name: 'Prism',              legend: true, fx: 'prism',     shape: 'sleek',   body: ['#ffffff', '#e0f2fe', '#94a3b8'], accent: '#f0abfc', win: '#ffffff', challenge: 'rareonly' },
+        { id: 'titan',     name: 'Titan',              legend: true, fx: 'crown',     shape: 'heavy',   body: ['#fef3c7', '#d97706', '#451a03'], accent: '#fde047', win: '#fffbeb', challenge: 'win25' },
         { id: 'celestial', name: 'Celestial Guardian', legend: true, fx: 'shield',    shape: 'heavy',   body: ['#f8fafc', '#cbd5e1', '#64748b'], accent: '#22d3ee', win: '#67e8f9', challenge: 'daily100' },
+        // ✦ MYTHIC: one rocket, for the greatest racers of all
+        { id: 'infinity',  name: 'Infinity',           legend: true, mythic: true, fx: 'infinity', shape: 'sleek', body: ['#ffffff', '#c4b5fd', '#1e1b4b'], accent: '#f0abfc', win: '#ffffff', challenge: 'win50' },
     ];
 
     // ---------- exhaust trails ----------
@@ -100,6 +107,12 @@
         daily7:     { label: 'Race the daily race on 7 different days', goal: 7,   get: s => s.dailyDays },
         earn10k:    { label: 'Earn $10,000 in total',                 goal: 10000, get: s => s.earned, money: true },
         perfect:    { label: 'Win a race without a single miss',      goal: 1,     get: s => s.perfectWins },
+        fast1s:     { label: 'Answer a question right in under 1 second', goal: 1, get: s => s.fast1s },
+        win5:       { label: 'Win 5 races in a row',                  goal: 5,     get: s => s.bestWinStreak },
+        win10:      { label: 'Win 10 races in a row',                 goal: 10,    get: s => s.bestWinStreak },
+        rareonly:   { label: 'Finish a race where every many-answer question you got right was a 💎 rare answer (at least 4)', goal: 1, get: s => s.rareRaces },
+        win25:      { label: 'Win 25 races in a row',                 goal: 25,    get: s => s.bestWinStreak },
+        win50:      { label: 'Win 50 races in a row',                 goal: 50,    get: s => s.bestWinStreak },
         // legendary
         rare1000:     { label: 'Find 1,000 💎 rare answers',                goal: 1000,   get: s => s.rare },
         wins250:      { label: 'Win 250 races',                            goal: 250,    get: s => s.wins },
@@ -113,7 +126,7 @@
     };
 
     // ---------- saved state ----------
-    function fresh() { return { cash: 0, boosts: 1, earned: 0, owned: ['classic', 'fire'], skin: 'classic', trail: 'fire', victory: 'snd_classic', humanWins: 0, perfectWins: 0, dailyDays: [], boostsUsed: 0, bonusDay: '', seenUnlocks: [] }; }
+    function fresh() { return { cash: 0, boosts: 1, earned: 0, owned: ['classic', 'fire'], skin: 'classic', trail: 'fire', victory: 'snd_classic', humanWins: 0, perfectWins: 0, winStreak: 0, bestWinStreak: 0, rareRaces: 0, fast1s: 0, dailyDays: [], boostsUsed: 0, bonusDay: '', seenUnlocks: [] }; }
     let G = load();
     if (G.shuffle) { setTimeout(() => { shuffleNow(); save(); }, 0); }
     // Supernova used to need under 0:35; anyone who already earned it that way keeps it
@@ -123,7 +136,7 @@
 
     let statsFn = () => ({});                       // space-race.js supplies its stats (races, wins, rare, best…)
     let drawFn = null;                              // space-race.js supplies drawRocket
-    const S = () => Object.assign({}, statsFn(), { bestNoBoost: G.bestNoBoost || 0, humanWins: G.humanWins, perfectWins: G.perfectWins, dailyDays: G.dailyDays.length, earned: G.earned });
+    const S = () => Object.assign({}, statsFn(), { bestNoBoost: G.bestNoBoost || 0, humanWins: G.humanWins, perfectWins: G.perfectWins, bestWinStreak: G.bestWinStreak || 0, rareRaces: G.rareRaces || 0, fast1s: G.fast1s || 0, dailyDays: G.dailyDays.length, earned: G.earned });
 
     const skin = id => SKINS.find(s => s.id === id) || SKINS[0];
     const trail = id => TRAILS.find(t => t.id === id) || TRAILS[0];
@@ -145,6 +158,10 @@
         G.cash += total; G.earned += total;
         if (!info.easy && !info.dnf && info.place === 1 && info.humans >= 2) G.humanWins++;
         if (!info.easy && !info.dnf && info.place === 1 && info.misses === 0) G.perfectWins++;
+        // win streaks: any finished race except Easy Mode; a loss or not finishing ends the streak
+        if (!info.easy) { if (!info.dnf && info.place === 1) { G.winStreak = (G.winStreak || 0) + 1; G.bestWinStreak = Math.max(G.bestWinStreak || 0, G.winStreak); } else G.winStreak = 0; }
+        if (!info.easy && !info.dnf && info.rareOnly) G.rareRaces = (G.rareRaces || 0) + 1;
+        if (!info.easy && info.fastMs > 0 && info.fastMs < 1000) G.fast1s = (G.fast1s || 0) + 1;
         if (info.official && !G.dailyDays.includes(info.day)) G.dailyDays.push(info.day);
         // fastest 15-point race with NO boosts (for the Supernova challenge)
         if (!info.dnf && !info.easy && info.target === 15 && !(G.usedThisRace > 0) && isFinite(info.finish) && info.finish > 0 && (!G.bestNoBoost || info.finish < G.bestNoBoost)) G.bestNoBoost = Math.round(info.finish);
@@ -329,9 +346,9 @@
             foot = `<button class="sr-btn ${G.cash >= cost ? 'sr-btn-main' : 'sr-btn-ghost'} sr-gar-btn" data-act="buy" data-id="${item.id}">${sale ? `<s>${money(item.price)}</s> ` : ''}${money(cost)}</button>`;
         }
         const pct = !own && deals().off[item.id], star = pct && deals().list[0].item === item;
-        return `<div class="sr-gar-item${equipped ? ' eq' : ''}${own ? '' : ' locked'}${item.legend ? ' legend' : ''}${item.anim ? ' anim' : ''}${pct ? ' sale' : ''}${star ? ' dotd' : ''}">${pct ? `<div class="sr-gar-ribbon">${star ? '⭐ ' : ''}-${pct}%</div>` : ''}
+        return `<div class="sr-gar-item${equipped ? ' eq' : ''}${own ? '' : ' locked'}${item.legend ? ' legend' : ''}${item.mythic ? ' mythic' : ''}${item.anim ? ' anim' : ''}${pct ? ' sale' : ''}${star ? ' dotd' : ''}">${pct ? `<div class="sr-gar-ribbon">${star ? '⭐ ' : ''}-${pct}%</div>` : ''}
             <canvas class="sr-gar-prev" data-${isSkin ? 'skin' : 'trail'}="${item.id}" width="220" height="110"></canvas>
-            <div class="sr-gar-name">${esc(item.name)}${item.legend ? ' <span class="sr-gar-tag lg">★ LEGENDARY</span>' : item.challenge ? ' <span class="sr-gar-tag">CHALLENGE</span>' : item.anim ? ' <span class="sr-gar-tag an">✨ ANIMATED</span>' : ''}</div>
+            <div class="sr-gar-name">${esc(item.name)}${item.mythic ? ' <span class="sr-gar-tag my">✦ MYTHIC</span>' : item.legend ? ' <span class="sr-gar-tag lg">★ LEGENDARY</span>' : item.challenge ? ' <span class="sr-gar-tag">CHALLENGE</span>' : item.anim ? ' <span class="sr-gar-tag an">✨ ANIMATED</span>' : ''}</div>
             ${foot}</div>`;
     }
     function soundCardHtml(item) {
@@ -361,10 +378,10 @@
     function challengesHtml() {
         const rows = allItems().filter(i => i.challenge).map(i => {
             const c = CHALLENGES[i.challenge], v = Math.min(c.get(S()) || 0, c.goal), done = v >= c.goal, isSkin = SKINS.includes(i);
-            return `<div class="sr-gar-ch${done ? ' done' : ''}${i.legend ? ' legend' : ''}"><canvas class="sr-gar-prev sm" data-${isSkin ? 'skin' : 'trail'}="${i.id}" width="132" height="66"></canvas>
-                <div class="sr-gar-ch-txt"><b>${i.legend ? '<span class="sr-gar-tag lg">★ LEGENDARY</span> ' : ''}${esc(c.label)}</b><span>Reward: ${esc(i.name)} ${isSkin ? 'rocket' : 'trail'}</span>
+            return `<div class="sr-gar-ch${done ? ' done' : ''}${i.legend ? ' legend' : ''}${i.mythic ? ' mythic' : ''}"><canvas class="sr-gar-prev sm" data-${isSkin ? 'skin' : 'trail'}="${i.id}" width="132" height="66"></canvas>
+                <div class="sr-gar-ch-txt"><b>${i.mythic ? '<span class="sr-gar-tag my">✦ MYTHIC</span> ' : i.legend ? '<span class="sr-gar-tag lg">★ LEGENDARY</span> ' : ''}${esc(c.label)}</b><span>Reward: ${esc(i.name)} ${isSkin ? 'rocket' : 'trail'}</span>
                 <div class="sr-gar-bar"><i style="width:${(v / c.goal * 100).toFixed(1)}%"></i></div></div>
-                <div class="sr-gar-ch-n">${done ? '✅' : (c.money ? money(v) : v) + ' / ' + (c.money ? money(c.goal) : c.goal)}</div></div>`;
+                <div class="sr-gar-ch-n">${!done && /^win\d/.test(i.challenge) && G.winStreak ? `<small>now: ${G.winStreak}🔥</small><br>` : ''}${done ? '✅' : (c.money ? money(v) : v) + ' / ' + (c.money ? money(c.goal) : c.goal)}</div></div>`;
         });
         return `<div class="sr-gar-list">${rows.join('')}</div>`;
     }

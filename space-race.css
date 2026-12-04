@@ -537,3 +537,12 @@ body {
 .sr-about p { margin: 8px 0; }
 .sr-about a, .mini-foot a { color: #7dd3fc; }
 .mini-foot { margin-top: 10px; font-size: .82rem; text-align: center; color: #94a3b8; }
+
+/* ✦ mythic: faster, brighter rainbow border with a pulsing glow */
+.sr-gar-tag.my { color: #fff; border: none; font-weight: 900; text-shadow: 0 0 6px rgba(0,0,0,.6); background: linear-gradient(90deg, #f43f5e, #f59e0b, #facc15, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e); background-size: 300% 100%; animation: srLgShine 1.6s linear infinite; box-shadow: 0 0 10px rgba(217,70,239,.6); }
+.sr-gar-item.mythic, .sr-gar-ch.mythic { background: linear-gradient(rgba(8,6,24,.96), rgba(8,6,24,.96)) padding-box, conic-gradient(from var(--my-a, 0deg), #f43f5e, #f59e0b, #facc15, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e) border-box;
+    border: 2px solid transparent; animation: srMyGlow 2.4s ease-in-out infinite, srMySpin 4s linear infinite; }
+.sr-gar-item.mythic .sr-gar-prev { background: radial-gradient(ellipse at 50% 50%, #4c1d95, #0b0420 60%, #000 100%); }
+@property --my-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes srMySpin { to { --my-a: 360deg; } }
+@keyframes srMyGlow { 0%, 100% { box-shadow: 0 0 14px rgba(217,70,239,.35), 0 0 2px rgba(255,255,255,.4) inset; } 50% { box-shadow: 0 0 30px rgba(34,211,238,.55), 0 0 6px rgba(255,255,255,.6) inset; } }

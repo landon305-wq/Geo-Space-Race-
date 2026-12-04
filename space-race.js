@@ -1268,6 +1268,7 @@
     const RUN_KEY = 'sr_run_streak';
     let runStreak = (() => { try { return +localStorage.getItem(RUN_KEY) || 0; } catch (e) { return 0; } })(), runBest = 0;
     const saveRunStreak = () => { try { localStorage.setItem(RUN_KEY, String(runStreak)); } catch (e) {} };
+    let fastMs = Infinity;   // quickest right answer this race (for the Lightspeed challenge)
     let raceStart = 0, stalledUntil = 0, streak = 0, bestStreak = 0, attempts = 0, rightN = 0, landedBeforeMe = 0, answerLog = [];
     let lineupData = null, isOfficial = true, raceSeed = DAY;
     let suggestions = [], hiIdx = 0;
@@ -1339,7 +1340,7 @@
             field = TARGET === DAILY_TARGET ? lineupData : lineupData.map(f => f.kind !== 'ghost' ? f
                 : { ...f, kind: 'bot', skill: (BOT_SKILLS.find(sk => f.finish <= sk.mean * DAILY_TARGET * 1000 * 1.15) || BOT_SKILLS[BOT_SKILLS.length - 1]).label });
         }
-        runBest = 0; qIndex = 0; streak = 0; bestStreak = 0; attempts = 0; rightN = 0; landedBeforeMe = 0; answerLog = []; stalledUntil = 0;
+        runBest = 0; fastMs = Infinity; qIndex = 0; streak = 0; bestStreak = 0; attempts = 0; rightN = 0; landedBeforeMe = 0; answerLog = []; stalledUntil = 0;
         FX.finaleStart = 0; FX.landedDust = false; FX.flagAt = 0; FX.confetti = [];
         racers = field.map((f, i) => ({
             ...f, lane: i, p: 0, dp: 0, knock: 0, count: 0, finished: false, place: 0,
@@ -1482,6 +1483,7 @@
     function onCorrect(pick) {
         const t = raceTime();
         streak++; bestStreak = Math.max(bestStreak, streak); rightN++;
+        { const dt = now() - qShownAt; if (dt > 0 && dt < fastMs) fastMs = dt; }
         if (raceMode !== 'easy') { runStreak++; runBest = Math.max(runBest, runStreak); saveRunStreak();
             if (runStreak > 15) { const st = loadStats(); if (runStreak > st.bestStreak) { st.bestStreak = runStreak; saveStats(st); } } }   // keep long streaks even if you leave mid-race
         // distance: 1 per right answer, RARE answers to many-answer questions fly 2, and a 3+ streak adds ½
@@ -1593,16 +1595,18 @@
     function payout(place) {
         const humans = raceMode === 'room' ? racers.filter(rc => rc.kind === 'you' || rc.kind === 'friend').length : 1;
         const misses = answerLog.filter(e => !e.ok).length;
-        const res = SRGarage.raceEnded({ place, dnf: !!me.dnf, humans, misses, official: isOfficial, day: DAY, finish: me.finish, target: TARGET, easy: raceMode === 'easy', quick: raceMode === 'room' && !!Room.quick });
+        const res = SRGarage.raceEnded({ place, dnf: !!me.dnf, humans, misses, official: isOfficial, day: DAY, finish: me.finish, target: TARGET, easy: raceMode === 'easy', quick: raceMode === 'room' && !!Room.quick,
+            fastMs: isFinite(fastMs) ? Math.round(fastMs) : 0,
+            rareOnly: (() => { const m = answerLog.filter(e => e.ok && !e.boost && e.q && e.q.multi); return m.length >= 4 && m.every(e => e.rare); })() });
         const un = SRGarage.newUnlocksSinceStart();
         const el = $('sr-res-cash');
         el.innerHTML = `<div class="sr-cash-earn">💰 +${SRGarage.money(res.base)}<span>${me.dnf ? 'last place' : ordinal(place) + ' place'}${res.easy ? ' · easy mode -50%' : res.quick ? ' · ⚡ online +50%' : ''}</span></div>`
             + (res.bonus ? `<div class="sr-cash-earn bonus">🎁 +${SRGarage.money(res.bonus)}<span>first race today</span></div>` : '')
             + `<div class="sr-cash-total">Wallet: <b>${SRGarage.money(res.cash)}</b></div>`
-            + (un.length ? `<div class="sr-cash-unlock">${un.some(i => i.legend) ? '★ LEGENDARY' : '🏅'} UNLOCKED: ${un.map(i => `<b>${esc(i.name)}</b>`).join(', ')}! <a href="#" id="sr-res-hangar">Equip in the Hangar</a></div>` : '');
+            + (un.length ? `<div class="sr-cash-unlock">${un.some(i => i.mythic) ? '✦ MYTHIC' : un.some(i => i.legend) ? '★ LEGENDARY' : '🏅'} UNLOCKED: ${un.map(i => `<b>${esc(i.name)}</b>`).join(', ')}! <a href="#" id="sr-res-hangar">Equip in the Hangar</a></div>` : '');
         el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
         const hl = $('sr-res-hangar'); if (hl) hl.onclick = ev => { ev.preventDefault(); SRGarage.open('hangar'); };
-        if (un.length) setTimeout(() => { callout(un.some(i => i.legend) ? '★ LEGENDARY!' : '🏅 UNLOCKED!', 'small gold'); if (un.some(i => i.legend)) SFX.newBest(); else SFX.rare(); }, 1500);
+        if (un.length) setTimeout(() => { callout(un.some(i => i.mythic) ? '✦ MYTHIC ✦' : un.some(i => i.legend) ? '★ LEGENDARY!' : '🏅 UNLOCKED!', 'small gold'); if (un.some(i => i.legend)) SFX.newBest(); else SFX.rare(); }, 1500);
         renderWallet();
     }
     const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
@@ -2008,6 +2012,97 @@
     // ★ LEGENDARY effects, drawn behind the rocket (back) or on top of it (front)
     function legendFx(c, fx, layer, t, sk, shape, tail) {
         const T = t / 1000;
+        // ★ Prism: a beam of white light splits into a rainbow fan behind the rocket
+        if (fx === 'prism' && layer === 'back') {
+            const sh = 0.85 + 0.15 * Math.sin(T * 4);
+            const cols = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7'];
+            c.save(); c.translate(tail + 2, 0); c.globalCompositeOperation = 'lighter';
+            cols.forEach((col, i) => {
+                const a0 = (i - 3.5) * 0.12 * sh, a1 = (i - 2.5) * 0.12 * sh, len = 58 + 6 * Math.sin(T * 3 + i);
+                const g = c.createLinearGradient(0, 0, -len, 0); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+                c.fillStyle = g; c.globalAlpha = 0.85;
+                c.beginPath(); c.moveTo(0, 0); c.lineTo(-len * Math.cos(a0), len * Math.sin(a0)); c.lineTo(-len * Math.cos(a1), len * Math.sin(a1)); c.closePath(); c.fill();
+            });
+            c.restore();
+            // incoming white beam hitting the nose
+            c.save(); c.globalAlpha = 0.5 + 0.3 * Math.sin(T * 6); const wb = c.createLinearGradient(40, -10, 14, 0);
+            wb.addColorStop(0, 'rgba(255,255,255,0)'); wb.addColorStop(1, 'rgba(255,255,255,0.95)'); c.strokeStyle = wb; c.lineWidth = 2; c.shadowColor = '#fff'; c.shadowBlur = 8;
+            c.beginPath(); c.moveTo(42, -12); c.lineTo(14, 0); c.stroke(); c.restore();
+        }
+        if (fx === 'prism' && layer === 'front') {
+            for (let k = 0; k < 5; k++) { const ph = (T * 0.9 + k * 0.2) % 1, x = -6 + k * 6, y = -9 + Math.sin(k * 2.1) * 4;
+                c.globalAlpha = Math.max(0, Math.sin(ph * Math.PI)); c.fillStyle = `hsl(${k * 60 + T * 90},100%,80%)`; c.beginPath(); c.moveTo(x, y - 2.2); c.lineTo(x + 0.6, y); c.lineTo(x, y + 2.2); c.lineTo(x - 0.6, y); c.closePath(); c.fill(); }
+            c.globalAlpha = 1;
+        }
+        // ★ Titan: a golden aura and a crown of stars orbiting the rocket
+        if (fx === 'crown') {
+            const star = (x, y, r, rot) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); };
+            c.save(); c.translate(4, 0);
+            if (layer === 'back') {
+                const p = 0.6 + 0.4 * Math.sin(T * 3);
+                const g = c.createRadialGradient(0, 0, 4, 0, 0, 40); g.addColorStop(0, `rgba(253,224,71,${0.4 * p})`); g.addColorStop(0.6, `rgba(217,119,6,${0.18 * p})`); g.addColorStop(1, 'rgba(217,119,6,0)');
+                c.fillStyle = g; c.beginPath(); c.arc(0, 0, 40, 0, Math.PI * 2); c.fill();
+                c.strokeStyle = `rgba(253,224,71,${0.35 + 0.25 * p})`; c.lineWidth = 1; c.beginPath(); c.ellipse(0, 0, 30, 10, -0.2, Math.PI, Math.PI * 2); c.stroke();
+            } else { c.strokeStyle = 'rgba(253,224,71,0.6)'; c.lineWidth = 1; c.beginPath(); c.ellipse(0, 0, 30, 10, -0.2, 0, Math.PI); c.stroke(); }
+            for (let k = 0; k < 8; k++) {
+                const a = T * 1.4 + k * Math.PI / 4, n = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                if ((layer === 'front') !== (n < Math.PI)) continue;
+                const ex = Math.cos(a) * 30, ey = Math.sin(a) * 10, x = ex * Math.cos(-0.2) - ey * Math.sin(-0.2), y = ex * Math.sin(-0.2) + ey * Math.cos(-0.2);
+                c.fillStyle = k % 2 ? '#fde047' : '#fffbeb'; c.shadowColor = '#f59e0b'; c.shadowBlur = 8; star(x, y, layer === 'front' ? 3.2 : 2.4, T * 3 + k);
+            }
+            c.restore();
+        }
+        // ✦ MYTHIC Infinity: a living nebula, an infinity sign of light, a halo and orbiting worlds
+        if (fx === 'infinity') {
+            const hue = (T * 60) % 360;
+            c.save(); c.translate(4, 0);
+            if (layer === 'back') {
+                // breathing rainbow nebula
+                const br = 1 + 0.12 * Math.sin(T * 2.4);
+                const neb = c.createRadialGradient(0, 0, 3, 0, 0, 50 * br);
+                neb.addColorStop(0, `hsla(${hue},100%,80%,0.55)`); neb.addColorStop(0.45, `hsla(${(hue + 80) % 360},100%,60%,0.25)`); neb.addColorStop(1, `hsla(${(hue + 160) % 360},100%,50%,0)`);
+                c.fillStyle = neb; c.beginPath(); c.arc(0, 0, 50 * br, 0, Math.PI * 2); c.fill();
+                // spiral galaxy arms
+                c.globalCompositeOperation = 'lighter';
+                for (let arm = 0; arm < 3; arm++) for (let i = 0; i < 18; i++) {
+                    const r = 8 + i * 2.2, a = -T * 1.2 + arm * (Math.PI * 2 / 3) + i * 0.32;
+                    c.fillStyle = `hsla(${(hue + i * 14 + arm * 40) % 360},100%,70%,${0.75 - i * 0.035})`;
+                    c.beginPath(); c.arc(Math.cos(a) * r, Math.sin(a) * r * 0.6, 1.5 - i * 0.05, 0, Math.PI * 2); c.fill();
+                }
+                // infinity sign of light behind the tail, with a bright spark racing along it
+                c.lineWidth = 2.2; c.shadowBlur = 12;
+                const inf = (u) => { const d = 1 + Math.sin(u) * Math.sin(u); return [-34 + 14 * Math.cos(u) / d, 14 * Math.sin(u) * Math.cos(u) / d]; };
+                for (let i = 0; i < 64; i++) {
+                    const u0 = i / 64 * Math.PI * 2, u1 = (i + 1) / 64 * Math.PI * 2, [x0, y0] = inf(u0), [x1, y1] = inf(u1);
+                    c.strokeStyle = c.shadowColor = `hsl(${(hue + i * 6) % 360},100%,65%)`; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+                }
+                const [sx, sy] = inf(T * 3); c.fillStyle = '#fff'; c.shadowColor = '#fff'; c.shadowBlur = 16; c.beginPath(); c.arc(sx, sy, 2.4, 0, Math.PI * 2); c.fill();
+                c.globalCompositeOperation = 'source-over';
+                // golden halo, back half
+                c.shadowBlur = 10; c.shadowColor = '#fde047'; c.strokeStyle = 'rgba(253,224,71,0.85)'; c.lineWidth = 1.4;
+                c.beginPath(); c.ellipse(2, 0, 34, 12, -0.3, Math.PI, Math.PI * 2); c.stroke();
+            } else {
+                // halo front half with rotating sparkle gaps
+                c.shadowBlur = 10; c.shadowColor = '#fde047'; c.strokeStyle = 'rgba(253,230,138,0.95)'; c.lineWidth = 1.4;
+                c.setLineDash([10, 4]); c.lineDashOffset = -T * 40; c.beginPath(); c.ellipse(2, 0, 34, 12, -0.3, 0, Math.PI); c.stroke(); c.setLineDash([]);
+                // twinkling four-point stars
+                for (let k = 0; k < 7; k++) {
+                    const ph = (T * 0.7 + k * 0.143) % 1, a = k * 2.4, r = 22 + (k % 3) * 9, x = Math.cos(a) * r, y = Math.sin(a) * r * 0.7, s = 3.5 * Math.sin(ph * Math.PI);
+                    c.fillStyle = `hsl(${(hue + k * 50) % 360},100%,88%)`; c.shadowColor = c.fillStyle; c.shadowBlur = 8;
+                    c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * 0.25, y); c.lineTo(x, y + s); c.lineTo(x - s * 0.25, y); c.closePath(); c.fill();
+                    c.beginPath(); c.moveTo(x - s, y); c.lineTo(x, y + s * 0.25); c.lineTo(x + s, y); c.lineTo(x, y - s * 0.25); c.closePath(); c.fill();
+                }
+            }
+            // three little worlds orbiting on tilted paths (behind on one side, in front on the other)
+            [[26, 9, 1.6, 0, '#fde047'], [34, 13, -1.1, 2.1, '#22d3ee'], [40, 15, 0.8, 4.2, '#f472b6']].forEach(([rx, ry, sp, off, col], k) => {
+                const a = T * sp + off, n = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                if ((layer === 'front') !== (n < Math.PI)) return;
+                const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry, tilt = -0.3 + k * 0.25, x = ex * Math.cos(tilt) - ey * Math.sin(tilt), y = ex * Math.sin(tilt) + ey * Math.cos(tilt);
+                const g = c.createRadialGradient(x - 0.8, y - 0.8, 0.3, x, y, 3); g.addColorStop(0, '#fff'); g.addColorStop(1, col);
+                c.fillStyle = g; c.shadowColor = col; c.shadowBlur = 10; c.beginPath(); c.arc(x, y, layer === 'front' ? 2.8 : 2.1, 0, Math.PI * 2); c.fill();
+            });
+            c.restore();
+        }
         if (fx === 'phoenix' && layer === 'back') {
             // two flapping wings of fire
             const flap = Math.sin(T * 7) * 0.35;
@@ -2254,7 +2349,7 @@
         const sk = opts.skin || DEFAULT_SKIN, tr = opts.trail || null;
         const shape = ghost ? 'classic' : sk.shape;
         let accent = sk.accent || color;
-        if (sk.fx === 'rainbow') accent = `hsl(${(t / 8) % 360},90%,62%)`;
+        if (sk.fx === 'rainbow' || sk.fx === 'infinity') accent = `hsl(${(t / 8) % 360},90%,62%)`;
         if (sk.fx === 'quasar') accent = `hsl(${180 + 60 * Math.sin(t / 600)},100%,65%)`;
         c.save();
         c.translate(x, y); c.scale(scale, scale);
@@ -2303,7 +2398,9 @@
         else { bg.addColorStop(0, sk.body[0]); bg.addColorStop(0.55, sk.body[1]); bg.addColorStop(1, sk.body[2]); }
         if (legend === 'aurora') { const h = (t / 25) % 360; bg.addColorStop(0, `hsl(${h},85%,80%)`); bg.addColorStop(0.5, `hsl(${(h + 60) % 360},85%,55%)`); bg.addColorStop(1, `hsl(${(h + 120) % 360},80%,35%)`); }
         c.fillStyle = bg;
-        if (legend === 'blackhole' || legend === 'nova' || legend === 'shield') { c.shadowColor = sk.accent; c.shadowBlur = 12; }
+        if (legend === 'blackhole' || legend === 'nova' || legend === 'shield' || legend === 'crown') { c.shadowColor = sk.accent; c.shadowBlur = 12; }
+        if (legend === 'infinity') { c.shadowColor = `hsl(${(t / 6) % 360},100%,70%)`; c.shadowBlur = 16; }
+        if (legend === 'prism') { c.shadowColor = '#ffffff'; c.shadowBlur = 10; }
         bodyPath(c, shape, tail); c.fill(); c.shadowBlur = 0;
         if (legend === 'galaxy') {   // the hull is a window into deep space
             c.save(); bodyPath(c, shape, tail); c.clip();
@@ -2762,7 +2859,7 @@
                 c.fillStyle = e.me ? '#7dd3fc' : '#f8fafc';
                 c.fillText((e.me ? '⭐ ' : '') + (e.name || 'Racer') + (e.me ? ' (you)' : ''), x, y - 15 * scale);
                 const sk = e.skinObj;
-                if (sk && sk.id !== 'classic') { c.font = `600 ${Math.round(9 * scale)}px Rajdhani, sans-serif`; c.fillStyle = sk.legend ? '#fde68a' : 'rgba(148,163,184,0.85)'; c.textAlign = 'left'; c.fillText((sk.legend ? '★ ' : '') + sk.name, x + 32 * scale, y + 4); }
+                if (sk && sk.id !== 'classic') { c.font = `600 ${Math.round(9 * scale)}px Rajdhani, sans-serif`; c.fillStyle = sk.mythic ? `hsl(${(t / 6) % 360},95%,72%)` : sk.legend ? '#fde68a' : 'rgba(148,163,184,0.85)'; c.textAlign = 'left'; c.fillText((sk.mythic ? '✦ ' : sk.legend ? '★ ' : '') + sk.name, x + 32 * scale, y + 4); }
                 c.restore();
             });
             this.raf = requestAnimationFrame(() => this.frame());
