@@ -19,7 +19,10 @@
     const NAME_KEY = 'astro_geo_player_callsign';
     const ME = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
     const WORD_SECS = 30, GUESS_SECS = 25, TB_SECS = 20, MAX_WORDS = 10, ROOM_MAX = 4, BOT_WAIT_MS = 20000;
-    const BOT_NAMES = ['Nova', 'Orbit', 'Comet', 'Pixel', 'Atlas', 'Luna', 'Rover', 'Quasar', 'Echo', 'Zephyr', 'Sputnik', 'Vega'];
+    const BOT_NAMES = ['Nova', 'Orbit', 'Comet', 'Pixel', 'Atlas', 'Luna', 'Rover', 'Quasar', 'Echo', 'Zephyr', 'Sputnik', 'Vega', 'Cosmo', 'Nebula', 'Stella', 'Juno', 'Apollo', 'Kepler', 'Astra', 'Rocket'];
+    const AV = window.DuoAvatar;
+    let myAv = AV.load();
+    const avOf = p => p ? (p.bot ? AV.forBot(p.name) : (p.av || '')) : '';   // bots always look the same; Sputnik is a potato
     const BOT_SKILL = { easy: 0.3, normal: 0.62, hard: 0.9 };
     const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     const now = () => Date.now();
@@ -187,6 +190,17 @@
         render() { const p = this.get(); document.querySelectorAll('[data-pref]').forEach(b => { const [k, v] = b.dataset.pref.split(':'); b.classList.toggle('on', String(p[k]) === v); }); }
     };
     Prefs.render();
+    // 🎨 your character
+    function paintMyAv() { $('myAv').innerHTML = AV.svg(myAv, 74); }
+    function toggleAvEditor(open) {
+        const ed = $('avEditor'), show = open == null ? ed.classList.contains('hidden') : open;
+        ed.classList.toggle('hidden', !show);
+        if (show) AV.editor(ed, myAv, (a, done) => { myAv = a; paintMyAv(); if (Room.ch) Room.track(); if (done) toggleAvEditor(false); });
+        $('avEditBtn').textContent = show ? '✓ Done' : '🎨 Customize your character';
+    }
+    paintMyAv();
+    $('myAv').onclick = () => { SND.click(); toggleAvEditor(); };
+    $('avEditBtn').onclick = () => { SND.click(); toggleAvEditor(); };
     document.querySelectorAll('[data-pref]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.pref.split(':'); Prefs.set(k, k === 'target' ? +v : v); SND.click(); });
 
     // ---------- background music: the site-wide shuffled player (site-music.js) ----------
@@ -221,7 +235,7 @@
             ch.subscribe(st => { if (st === 'SUBSCRIBED') this.track(); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') $('lobbyStatus').textContent = 'Connection problem. Trying again…'; });
             return true;
         },
-        track() { if (!this.ch) return; const meta = { name: this.name, joinedAt: this.joinedAt, team: this.team, pub: myPub, inGame: !!(G && !G.over) };
+        track() { if (!this.ch) return; const meta = { name: this.name, av: AV.encode(myAv), joinedAt: this.joinedAt, team: this.team, pub: myPub, inGame: !!(G && !G.over) };
             if (this.isHost) { meta.settings = this.settings; meta.quick = this.quick; meta.created = this.quickCreated; }
             return this.ch.track(meta); },
         onPresence() {
@@ -258,8 +272,8 @@
             $('lobbyTitle').textContent = this.quick ? '⚡ ONLINE MATCH' : '🔒 PRIVATE ROOM';
             $('codeBox').classList.toggle('hidden', this.quick);
             $('roomCode').textContent = this.code;
-            const L = this.lineup(), slot = p => p ? (p.bot ? `<div class="slot bot">🤖 ${esc(p.name)} <small>${esc(p.level || 'normal')}</small>${this.isHost && !this.quick ? `<button class="x mv" data-mvbot="${esc(p.id)}" title="Move to the other team">⇄</button><button class="x" data-unbot="${esc(p.id)}" title="Remove bot">✕</button>` : ''}</div>`
-                : `<div class="slot${p.id === ME ? ' me' : ''}">${p.id === this.hostId ? '👑 ' : ''}${esc(p.name || 'Player')}${p.id === ME ? ' (you)' : ''}</div>`) : '<div class="slot empty">waiting…</div>';
+            const L = this.lineup(), slot = p => p ? (p.bot ? `<div class="slot bot">${AV.svg(avOf(p), 30)}<span class="nm">${esc(p.name)} <small>🤖 ${esc(p.level || 'normal')}</small></span>${this.isHost && !this.quick ? `<button class="x mv" data-mvbot="${esc(p.id)}" title="Move to the other team">⇄</button><button class="x" data-unbot="${esc(p.id)}" title="Remove bot">✕</button>` : ''}</div>`
+                : `<div class="slot${p.id === ME ? ' me' : ''}">${AV.svg(p.id === ME ? myAv : avOf(p), 30)}${p.id === this.hostId ? '👑 ' : ''}${esc(p.name || 'Player')}${p.id === ME ? ' (you)' : ''}</div>`) : '<div class="slot empty">waiting…</div>';
             $('teamRed').innerHTML = slot(L.red[0]) + slot(L.red[1]); $('teamBlue').innerHTML = slot(L.blue[0]) + slot(L.blue[1]);
             document.querySelectorAll('.addbot').forEach(b => { b.classList.toggle('hidden', !this.isHost || this.quick); b.disabled = L[b.dataset.team].length >= 2; });
             document.querySelectorAll('[data-botlvl]').forEach(b => { b.classList.toggle('on', b.dataset.botlvl === (this.settings.botLevel || 'normal')); b.disabled = !this.isHost || this.quick; });
@@ -340,7 +354,7 @@
         try {
             await authReady;
             const lobby = sb.channel('duo-quick-lobby', { config: { presence: { key: ME } } });
-            const want = Prefs.get();
+            const want = { ...Prefs.get(), target: 5, bots: 'normal' };   // online matches: always first to 5 with normal bots
             const openRooms = () => Object.values(lobby.presenceState()).map(m => m[m.length - 1]).filter(m => m && m.room && m.open && m.count < ROOM_MAX && (m.places || 'mix') === want.places && (m.target || 3) === want.target);
             const pickRoom = () => openRooms().sort((a, b) => b.count - a.count || a.created - b.created)[0] || null;
             const found = await new Promise(res => { let done = false; const fin = v => { if (!done) { done = true; res(v); } };
@@ -370,10 +384,10 @@
         if (!Room.isHost || (G && !G.over)) return;
         const L = Room.lineup(); if (L.red.length < 2 || L.blue.length < 2) return;
         const teams = { red: L.red.map(p => p.id), blue: L.blue.map(p => p.id) }, names = {};
-        [...L.red, ...L.blue].forEach(p => { names[p.id] = p.bot ? '🤖 ' + p.name : (p.name || 'Player'); });
+        const avatars = {}; [...L.red, ...L.blue].forEach(p => { names[p.id] = p.bot ? '🤖 ' + p.name : (p.name || 'Player'); avatars[p.id] = p.bot ? AV.encode(AV.forBot(p.name)) : (p.id === ME ? AV.encode(myAv) : (p.av || '')); });
         const bots = {}; [...L.red, ...L.blue].filter(p => p.bot).forEach(p => { bots[p.id] = BOT_SKILL[p.level] || BOT_SKILL.normal; });
         const first = rand(2) ? 'us' : 'world';
-        send('start', { gid: Room.code + ':' + now(), teams, names, bots, target: Room.settings.target || 3, places: Room.settings.places, first });
+        send('start', { gid: Room.code + ':' + now(), teams, names, avatars, bots, target: Room.settings.target || 3, places: Room.settings.places, first });
     }
     function hostRound(r) {
         if (!Room.isHost || !G) return;
@@ -443,7 +457,7 @@
         if (ev === 'start') {
             if (G && G.gid === p.gid) return;
             if (![...p.teams.red, ...p.teams.blue].includes(ME)) { Room.note = 'A game started without you. You can join the next one!'; Room.render(); return; }
-            G = { gid: p.gid, teams: p.teams, names: p.names, bots: p.bots || {}, target: p.target || 3, places: p.places, first: p.first, roster: [...p.teams.red, ...p.teams.blue], score: { red: 0, blue: 0 }, log: [], used: [], usedQ: [], r: 0, over: false };
+            G = { gid: p.gid, teams: p.teams, names: p.names, avatars: p.avatars || {}, bots: p.bots || {}, target: p.target || 3, places: p.places, first: p.first, roster: [...p.teams.red, ...p.teams.blue], score: { red: 0, blue: 0 }, log: [], used: [], usedQ: [], r: 0, over: false };
             R = null; TB = null; Room.note = ''; Room.track(); clearTimeout(Room.autoT); Room.autoT = 0;
             if (Room.lobbyCh) Room.quickTick();
             show('game'); renderGame(); Music.mode('game');
@@ -817,7 +831,8 @@
     const nm = id => esc((G && G.names[id]) || 'Player');
     function renderScore() {
         $('sbRed').textContent = G.score.red; $('sbBlue').textContent = G.score.blue;
-        $('sbRedNames').textContent = G.teams.red.map(id => G.names[id]).join(' & '); $('sbBlueNames').textContent = G.teams.blue.map(id => G.names[id]).join(' & ');
+        const avs = t => `<span class="sb-av">${G.teams[t].map(id => AV.svg(G.avatars[id] || '', 26)).join('')}</span>`;
+        $('sbRedNames').innerHTML = avs('red') + esc(G.teams.red.map(id => G.names[id]).join(' & ')); $('sbBlueNames').innerHTML = esc(G.teams.blue.map(id => G.names[id]).join(' & ')) + avs('blue');
         $('roundLbl').textContent = `ROUND ${Math.max(1, G.r)} · FIRST TO ${G.target}`;
     }
     function renderGame() {
@@ -826,7 +841,7 @@
         const tm = myTeam(), T = R.teams[tm], O = R.teams[other(tm)], giver = amGiver(), kindWord = R.kind === 'us' ? 'state' : 'country';
         $('kindLbl').textContent = R.kind === 'us' ? '🗽 U.S. STATE' : '🌍 COUNTRY';
         const mate = G.teams[tm].find(x => x !== ME);
-        $('roleLbl').textContent = giver ? `🗝️ YOU GIVE THE CLUES · ${G.names[mate]} GUESSES` : `🔎 YOU GUESS · ${G.names[mate]} GIVES THE CLUES`;
+        $('roleLbl').innerHTML = AV.svg(G.avatars[mate] || '', 30) + ' ' + esc(giver ? `🗝️ YOU GIVE THE CLUES · ${G.names[mate]} GUESSES` : `🔎 YOU GUESS · ${G.names[mate]} GIVES THE CLUES`);
         $('secretBox').classList.toggle('hidden', !giver); $('guessHead').classList.toggle('hidden', giver);
         $('secretName').textContent = giver ? (R.answer || 'Locking in…') : '';
         const tb = giver && R.answer ? tabooOf(R.answer, R.kind) : [];
@@ -894,6 +909,7 @@
         $('finWinner').textContent = w ? `${w === 'red' ? '🔴 RED' : '🔵 BLUE'} WINS!` : '🤝 IT\'S A DRAW';
         $('finScore').innerHTML = `<span style="color:var(--red)">${s.red}</span> – <span style="color:var(--blue)">${s.blue}</span>`;
         $('finLog').innerHTML = G.log.map(l => `<li>${l.r === 'SD' ? 'Sudden death' : 'Round ' + l.r}: <b>${esc(l.answer)}</b> · ${l.winner === 'draw' ? 'draw' : (l.winner === 'red' ? '🔴 Red' : '🔵 Blue') + ' won'} (${esc(l.how)})</li>`).join('');
+        $('finTeams').innerHTML = ['red', 'blue'].map(t => `<div class="fin-team ${t}${w === t ? ' win' : ''}">${G.teams[t].map(id => `<div class="who">${AV.svg(G.avatars[id] || '', 64)}<span style="color:var(--${t})">${nm(id)}</span></div>`).join('')}</div>`).join('');
         $('againBtn').textContent = Room.quick ? '⚡ FIND A NEW MATCH' : Room.isHost ? '🔁 BACK TO ROOM' : '🔁 BACK TO ROOM';
         if (w === myTeam()) SND.win();
     }

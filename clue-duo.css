@@ -109,3 +109,37 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 .duo-about p { margin: 8px 0; }
 .duo-about a, .mini-foot a { color: #7dd3fc; }
 .mini-foot { margin-top: 10px; font-size: .8rem; text-align: center; opacity: .8; }
+
+/* smaller menu box */
+#menu { max-width: 440px; padding: 12px 14px; border-radius: 18px; }
+#menu .logo { font-size: 1.5rem; } #menu .tag { font-size: .58rem; letter-spacing: 1.5px; } #menu .how { font-size: .8rem; margin: 4px 0 8px; padding-left: 18px; }
+#menu .btn { padding: 8px 12px; font-size: .85rem; border-radius: 12px; } #menu .btn span { font-size: .7rem; } #menu .inp { padding: 7px 10px; font-size: .95rem; border-radius: 10px; }
+#menu .inp.code { max-width: 120px; letter-spacing: 4px; } #menu .chip { padding: 4px 10px; font-size: .82rem; } #menu .btn-col { gap: 7px; margin-top: 8px; } #menu .small { font-size: .75rem; }
+.online-places { flex-wrap: wrap; gap: 6px; } .online-places > span { font-family: Orbitron, sans-serif; font-size: .58rem; letter-spacing: 1.5px; color: var(--sky); margin-right: 2px; }
+/* characters */
+.me-row { display: flex; gap: 10px; align-items: center; }
+.me-col { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; } .me-col .lbl { margin: 0; }
+.my-av { flex: none; width: 74px; height: 74px; border-radius: 50%; padding: 0; border: 2px solid rgba(253,224,71,.6); background: radial-gradient(circle at 50% 35%, #334155, #0b1220); cursor: pointer; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
+.my-av svg { width: 100%; height: 100%; display: block; } .my-av:hover { border-color: var(--gold); transform: scale(1.04); }
+.av-edit-btn { align-self: flex-start; }
+.av-editor { margin-top: 8px; background: rgba(2,6,23,.6); border: 1px solid rgba(56,189,248,.25); border-radius: 14px; padding: 8px 10px; }
+.av-editor.hidden { display: none; }
+.av-ed-top { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; } .av-ed-big { border-radius: 50%; background: radial-gradient(circle at 50% 35%, #334155, #0b1220); }
+.av-ed-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.av-ed-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; } .av-ed-row > span { width: 72px; flex: none; font-size: .75rem; color: var(--mut); font-weight: 700; }
+.av-ed-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+.av-opt { width: 38px; height: 38px; padding: 0; border-radius: 10px; border: 2px solid transparent; background: #0f172a; cursor: pointer; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.av-opt.on { border-color: var(--gold); background: #1e293b; } .av-opt:hover { background: #1e293b; }
+.av-sw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); cursor: pointer; padding: 0; } .av-sw.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(253,224,71,.35); }
+.av { flex: none; vertical-align: middle; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #334155, #0b1220); }
+.slot { display: flex; align-items: center; gap: 6px; } .slot .av { margin-right: 2px; }
+.sb-av { display: inline-flex; gap: 2px; vertical-align: middle; margin: 0 4px; } .sb-av .av { width: 26px; height: 26px; }
+.fin-teams { display: flex; justify-content: center; gap: 22px; margin: 8px 0; flex-wrap: wrap; } .fin-team { display: flex; gap: 6px; align-items: flex-end; padding: 6px 10px; border-radius: 14px; }
+.fin-team.win { background: rgba(253,224,71,.12); box-shadow: 0 0 18px rgba(253,224,71,.25); } .fin-team.win .av { animation: avHop .7s ease-in-out infinite alternate; }
+.fin-team .who { display: flex; flex-direction: column; align-items: center; font-size: .78rem; font-weight: 700; }
+@keyframes avHop { to { transform: translateY(-6px); } }
+
+.online-places > span { flex-basis: 100%; }
+.slot .nm { flex: 1; min-width: 0; } .slot.bot .nm small { opacity: .75; }
+#roleLbl .av { margin-right: 4px; }
+@media (max-width: 560px) { .sb span { display: inline-flex !important; align-items: center; font-size: 0; } .sb span .sb-av { font-size: 1rem; } }
