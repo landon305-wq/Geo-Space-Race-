@@ -261,11 +261,16 @@
             const host = list[0];
             if (host && host.id !== ME && host.settings) { this.settings = host.settings; if (host.quick) this.quick = true; if (host.created) this.quickCreated = host.created; }
             if (this.isHost && !wasHost) this.track();
-            if (list.findIndex(p => p.id === ME) >= ROOM_MAX - (this.settings.bots || []).length && !(G && G.roster.includes(ME))) { const c = this.code; this.leave().then(() => { if (this.quickPending) quickMatch(); else alert(`Room ${c} is full (4 players).`); }); return; }
+            if (this.isHost && !this.quick && !(G && !G.over)) {   // a friend arrived: a bot gives up its seat
+                let bots = [...(this.settings.bots || [])]; while (bots.length && Math.min(list.length, ROOM_MAX) + bots.length > ROOM_MAX) bots.pop();
+                if (bots.length !== (this.settings.bots || []).length) { this.settings = { ...this.settings, bots }; this.track(); }
+            }
+            if (list.findIndex(p => p.id === ME) >= ROOM_MAX && !(G && G.roster.includes(ME))) { const c = this.code; this.leave().then(() => { if (this.quickPending) quickMatch(); else alert(`Room ${c} is full (4 players).`); }); return; }
             // someone in the game left
             if (G && !G.over) { const here = new Set(list.map(p => p.id)); const gone = G.roster.filter(id => !isBot(id) && !here.has(id));
                 if (gone.length && this.isHost) send('abort', { gid: G.gid, why: `${G.names[gone[0]] || 'A player'} left the game.` }); }
             if (this.quick) this.quickTick();
+            if (!this.team && !this.quick && list.some(p => p.id === ME)) { const L = this.lineup(); const t = L.red.some(p => p.id === ME) ? 'red' : L.blue.some(p => p.id === ME) ? 'blue' : null; if (t) { this.team = t; this.track(); } }
             this.render();
         },
         lineup() {   // who's on which team: bots keep their seat, then players by join order (and each player's pick)
@@ -281,12 +286,14 @@
             $('lobbyTitle').textContent = this.quick ? '⚡ ONLINE MATCH' : '🔒 PRIVATE ROOM';
             $('codeBox').classList.toggle('hidden', this.quick);
             $('roomCode').textContent = this.code;
-            const L = this.lineup(), slot = p => p ? (p.bot ? `<div class="slot bot">🤖 ${esc(p.name)} <small>${esc(p.level || 'normal')}</small>${this.isHost && !this.quick ? `<button class="x" data-unbot="${esc(p.id)}" title="Remove bot">✕</button>` : ''}</div>`
+            const L = this.lineup(), slot = p => p ? (p.bot ? `<div class="slot bot">🤖 ${esc(p.name)} <small>${esc(p.level || 'normal')}</small>${this.isHost && !this.quick ? `<button class="x mv" data-mvbot="${esc(p.id)}" title="Move to the other team">⇄</button><button class="x" data-unbot="${esc(p.id)}" title="Remove bot">✕</button>` : ''}</div>`
                 : `<div class="slot${p.id === ME ? ' me' : ''}">${p.id === this.hostId ? '👑 ' : ''}${esc(p.name || 'Player')}${p.id === ME ? ' (you)' : ''}</div>`) : '<div class="slot empty">waiting…</div>';
             $('teamRed').innerHTML = slot(L.red[0]) + slot(L.red[1]); $('teamBlue').innerHTML = slot(L.blue[0]) + slot(L.blue[1]);
             document.querySelectorAll('.addbot').forEach(b => { b.classList.toggle('hidden', !this.isHost || this.quick); b.disabled = L[b.dataset.team].length >= 2; });
             document.querySelectorAll('[data-botlvl]').forEach(b => { b.classList.toggle('on', b.dataset.botlvl === (this.settings.botLevel || 'normal')); b.disabled = !this.isHost || this.quick; });
-            document.querySelectorAll('.pick').forEach(b => { b.classList.toggle('hidden', this.quick); b.disabled = (L[b.dataset.team].some(p => p.id === ME)) || L[b.dataset.team].length >= 2; });
+            document.querySelectorAll('.pick').forEach(b => { const T = L[b.dataset.team], mine = T.some(p => p.id === ME), full = T.length >= 2, botSeat = T.some(p => p.bot);
+                b.classList.toggle('hidden', this.quick); b.disabled = mine || (full && !botSeat);
+                b.textContent = mine ? '✓ Your team' : full && botSeat ? `⇄ Swap with a bot` : full ? 'Team full' : `Join ${b.dataset.team === 'red' ? 'Red' : 'Blue'}`; });
             document.querySelectorAll('[data-target]').forEach(b => { b.classList.toggle('on', +b.dataset.target === this.settings.target); b.disabled = !this.isHost || this.quick; });
             document.querySelectorAll('[data-places]').forEach(b => { b.classList.toggle('on', b.dataset.places === this.settings.places); b.disabled = !this.isHost || this.quick; });
             const nb = (this.settings.bots || []).length, nh = Math.min(ROOM_MAX - nb, this.players.length), n = nh + nb, busy = this.players.some(p => p.inGame) && !(G && G.roster.includes(ME));
@@ -314,7 +321,23 @@
                 bots.push({ id: 'bot:' + Math.random().toString(36).slice(2, 8), name, team: t, level: this.settings.botLevel || 'normal' }); } });
             this.settings = { ...this.settings, bots }; this.track();
         },
-        pickTeam(t) { this.team = t; this.note = ''; this.track(); this.render(); },
+        pickTeam(t) {
+            const L = this.lineup();
+            if (L[t].some(p => p.id === ME)) return;
+            if (L[t].length >= 2) {
+                const bot = [...L[t]].reverse().find(p => p.bot);
+                if (!bot) { this.note = 'That team is full.'; this.render(); return; }
+                if (this.isHost) this.moveBot(bot.id, true); else send('teamReq', { team: t });   // the host swaps the bot over
+            }
+            this.team = t; this.note = ''; this.track(); this.render();
+        },
+        moveBot(id, force) {   // host: send a bot to the other team
+            if (!this.isHost) return;
+            const bots = (this.settings.bots || []).map(b => ({ ...b })), b = bots.find(x => x.id === id); if (!b) return;
+            const to = b.team === 'red' ? 'blue' : 'red', L = this.lineup();
+            if (!force && L[to].length >= 2) { this.note = `The ${to} team is full.`; this.render(); return; }
+            b.team = to; this.settings = { ...this.settings, bots }; this.track(); this.render();
+        },
         setSetting(k, v) { if (!this.isHost) return; this.settings = { ...this.settings, [k]: v };
             if (k === 'botLevel') this.settings.bots = (this.settings.bots || []).map(b => ({ ...b, level: v }));
             this.track(); this.render(); },
@@ -360,7 +383,7 @@
     // GAME (state + events)
     // ======================================================================
     let G = null, R = null, TB = null;
-    const EVENTS = ['start', 'round', 'commit', 'tkey', 'tkeyReveal', 'giveup', 'word', 'guess', 'res', 'reveal', 'needReveal', 'verdict', 'tb', 'tbc', 'tbend', 'tbr', 'tbv', 'final', 'abort', 'lobby'];
+    const EVENTS = ['teamReq', 'start', 'round', 'commit', 'tkey', 'tkeyReveal', 'giveup', 'word', 'guess', 'res', 'reveal', 'needReveal', 'verdict', 'tb', 'tbc', 'tbend', 'tbr', 'tbv', 'final', 'abort', 'lobby'];
     function send(ev, payload) { return sendAs(ME, ev, payload); }
     function sendAs(who, ev, payload) { payload = { ...payload, from: who }; try { Room.ch && Room.ch.send({ type: 'broadcast', event: ev, payload }); } catch (e) {} handle(ev, payload); }
     const teamOf = id => G && (G.teams.red.includes(id) ? 'red' : G.teams.blue.includes(id) ? 'blue' : null);
@@ -441,6 +464,10 @@
     // ---------- event handling (every player, host included) ----------
     async function handle(ev, p) {
         if (!p) return;
+        if (ev === 'teamReq') {   // someone wants a seat that a bot is sitting in
+            if (Room.isHost && !Room.quick && !(G && !G.over)) { const L = Room.lineup(), bot = [...L[p.team]].reverse().find(x => x.bot); if (bot && L[p.team].length >= 2) Room.moveBot(bot.id, true); }
+            return;
+        }
         if (ev === 'start') {
             if (G && G.gid === p.gid) return;
             if (![...p.teams.red, ...p.teams.blue].includes(ME)) { Room.note = 'A game started without you. You can join the next one!'; Room.render(); return; }
@@ -912,7 +939,7 @@
     $('startBtn').onclick = () => { SND.click(); hostStart(); };
     document.querySelectorAll('.addbot').forEach(b => b.onclick = () => { SND.click(); Room.addBot(b.dataset.team); });
     document.querySelectorAll('[data-botlvl]').forEach(b => b.onclick = () => Room.setSetting('botLevel', b.dataset.botlvl));
-    document.querySelector('.teams').addEventListener('click', e => { const x = e.target.closest('[data-unbot]'); if (x) Room.removeBot(x.dataset.unbot); });
+    document.querySelector('.teams').addEventListener('click', e => { const x = e.target.closest('[data-unbot]'); if (x) Room.removeBot(x.dataset.unbot); const m = e.target.closest('[data-mvbot]'); if (m) Room.moveBot(m.dataset.mvbot); });
     $('playBtn').onclick = submitPlay;
     $('giveUpBtn').onclick = () => { if (R && G) { SND.click(); send('giveup', { gid: G.gid, r: R.r, team: myTeam() }); } };
     $('playIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitPlay(); } });
