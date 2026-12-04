@@ -8,12 +8,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗣️</text></svg>">
-    <link rel="stylesheet" href="clue-duo.css?v=3">
+    <link rel="stylesheet" href="clue-duo.css?v=5">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <canvas id="sky"></canvas>
-<button id="soundBtn" class="sound-btn" title="Sound on/off">🔊</button>
+<button id="soundBtn" class="sound-btn" title="Sound effects on/off">🔊</button><button id="musicBtn" class="sound-btn music-btn" title="Music on/off">🎵</button>
 <main id="app">
 
     <!-- ===== MENU ===== -->
@@ -24,13 +24,19 @@
         <ol class="how">
             <li>Two teams of two. Each round, <b>one teammate sees a secret state or country</b>.</li>
             <li>They give <b>one word</b> at a time (no names, capitals or cities!). Their partner gets one guess per word.</li>
-            <li>The team that gets it in the <b>fewest words</b> wins the round.</li>
+            <li>The team that gets it in the <b>fewest words</b> wins the round. <b>First team to 3 (or 5) points wins!</b></li>
             <li>Tie? Everyone answers a trivia question, and the team with the <b>rarest answers</b> takes it.</li>
         </ol>
         <label class="lbl" for="nameIn">YOUR NAME</label>
         <input id="nameIn" class="inp" maxlength="18" placeholder="Pick a name" autocomplete="off">
         <div class="btn-col">
-            <button id="quickBtn" class="btn btn-main">⚡ PLAY ONLINE <span>Get matched with other players (bots fill in after 20s)</span></button>
+            <div class="prefs">
+                <div class="prefs-title">ONLINE MATCH SETTINGS</div>
+                <div class="set-row"><span>PLACES</span><button class="chip" data-pref="places:us">🇺🇸 USA</button><button class="chip" data-pref="places:world">🌍 World</button><button class="chip" data-pref="places:mix">🔀 Mixed</button></div>
+                <div class="set-row"><span>FIRST TO</span><button class="chip" data-pref="target:3">3 points</button><button class="chip" data-pref="target:5">5 points</button></div>
+                <div class="set-row"><span>BOTS</span><button class="chip" data-pref="bots:easy">Easy</button><button class="chip" data-pref="bots:normal">Normal</button><button class="chip" data-pref="bots:hard">Hard</button></div>
+            </div>
+            <button id="quickBtn" class="btn btn-main">⚡ PLAY ONLINE <span>Matched with players who picked the same settings · bots fill in after 20s</span></button>
             <button id="createBtn" class="btn btn-alt">🔒 CREATE PRIVATE ROOM <span>Play with your friends</span></button>
             <div class="join-row"><input id="codeIn" class="inp code" maxlength="4" placeholder="CODE" autocomplete="off"><button id="joinBtn" class="btn btn-ghost">JOIN ROOM</button></div>
         </div>
@@ -47,7 +53,7 @@
             <div class="team blue"><div class="team-name">🔵 BLUE TEAM</div><div id="teamBlue" class="slots"></div><button class="btn btn-ghost btn-sm pick" data-team="blue">Join Blue</button> <button class="btn btn-ghost btn-sm addbot" data-team="blue">🤖 Add bot</button></div>
         </div>
         <div id="settings" class="settings">
-            <div class="set-row"><span>ROUNDS</span><button class="chip" data-rounds="3">3</button><button class="chip" data-rounds="5">5</button></div>
+            <div class="set-row"><span>FIRST TO</span><button class="chip" data-target="3">3 points</button><button class="chip" data-target="5">5 points</button></div>
             <div class="set-row"><span>PLACES</span><button class="chip" data-places="us">🇺🇸 States</button><button class="chip" data-places="world">🌍 Countries</button><button class="chip" data-places="mix">🔀 Mixed</button></div>
             <div class="set-row"><span>BOTS</span><button class="chip" data-botlvl="easy">Easy</button><button class="chip" data-botlvl="normal">Normal</button><button class="chip" data-botlvl="hard">Hard</button></div>
         </div>
@@ -113,6 +119,6 @@
 
 <script src="space-race-answers.js?v=6"></script>
 <script src="clue-duo-data.js?v=4"></script>
-<script src="clue-duo.js?v=5"></script>
+<script src="clue-duo.js?v=6"></script>
 </body>
 </html>

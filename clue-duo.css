@@ -41,7 +41,7 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 .slot.empty { color: #475569; border: 1px dashed #334155; background: transparent; }
 .slot.me { outline: 2px solid var(--gold); }
 .settings { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
-.set-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .set-row > span { font-family: Orbitron, sans-serif; font-size: .7rem; letter-spacing: 2px; color: var(--mut); width: 72px; }
+.set-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .set-row > span { font-family: Orbitron, sans-serif; font-size: .7rem; letter-spacing: 2px; color: var(--mut); width: 86px; white-space: nowrap; }
 .chip { background: rgba(30, 41, 59, .9); color: var(--txt); border: 1px solid rgba(148, 163, 184, .3); border-radius: 999px; padding: 7px 14px; font: 700 .95rem Rajdhani, sans-serif; cursor: pointer; }
 .chip.on { background: var(--sky); color: #04111f; border-color: var(--sky); } .chip:disabled { cursor: default; } .chip:disabled:not(.on) { opacity: .5; }
 .status { text-align: center; color: #cbd5e1; margin: 10px 0; min-height: 1.3em; }
@@ -93,3 +93,6 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 .slot .x { background: none; border: 0; color: var(--bad); cursor: pointer; font-weight: 700; margin-left: 4px; }
 .team .btn-sm { margin-top: 2px; }
 .taboo { margin-top: 8px; font-size: .85rem; line-height: 1.35; color: #fecaca; background: rgba(248, 113, 113, .08); border: 1px solid rgba(248, 113, 113, .35); border-radius: 10px; padding: 6px 9px; } .taboo b { color: var(--bad); margin-right: 4px; }
+.music-btn { right: 62px; } .music-btn.off { opacity: .4; filter: grayscale(1); }
+.prefs { background: rgba(2, 6, 23, .5); border: 1px solid rgba(56, 189, 248, .2); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.prefs-title { font-family: Orbitron, sans-serif; font-size: .65rem; letter-spacing: 2px; color: var(--sky); }

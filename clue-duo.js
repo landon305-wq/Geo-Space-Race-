@@ -160,18 +160,65 @@
     function myName() { const v = $('nameIn').value.trim().slice(0, 18); if (v) { try { localStorage.setItem(NAME_KEY, v); } catch (e) {} } return v || 'Player-' + ME.slice(0, 4).toUpperCase(); }
     try { $('nameIn').value = localStorage.getItem(NAME_KEY) || ''; } catch (e) {}
 
+    // ---------- what kind of online match you want ----------
+    const Prefs = {
+        get() { let p = {}; try { p = JSON.parse(localStorage.getItem('geo_duo_prefs')) || {}; } catch (e) {} return { places: ['us', 'world', 'mix'].includes(p.places) ? p.places : 'mix', target: p.target === 5 ? 5 : 3, bots: ['easy', 'normal', 'hard'].includes(p.bots) ? p.bots : 'normal' }; },
+        set(k, v) { const p = this.get(); p[k] = v; try { localStorage.setItem('geo_duo_prefs', JSON.stringify(p)); } catch (e) {} this.render(); },
+        render() { const p = this.get(); document.querySelectorAll('[data-pref]').forEach(b => { const [k, v] = b.dataset.pref.split(':'); b.classList.toggle('on', String(p[k]) === v); }); }
+    };
+    Prefs.render();
+    document.querySelectorAll('[data-pref]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.pref.split(':'); Prefs.set(k, k === 'target' ? +v : v); SND.click(); });
+
+    // ---------- background music (made right here with WebAudio: an original, looping space groove) ----------
+    const Music = (function () {
+        let on = localStorage.getItem('geo_duo_music') !== '0', started = false, master = null, timer = 0, step = 0, nextT = 0, intense = false;
+        const BPM = 92, S16 = 60 / BPM / 4;
+        // Am – F – C – G, then Am – F – G – E (one chord per bar)
+        const CH = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]];
+        const MEL = [0, 2, 1, 2, 0, 1, 2, 1, 0, 2, 1, 2, 3, 2, 1, 2];   // arpeggio pattern (index into chord, 3 = octave up)
+        const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+        function ctx() { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (!master) { master = ac.createGain(); master.gain.value = on ? 0.5 : 0; const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination); } return ac; }
+        function voice(type, f, t, dur, vol, cut, att = 0.01) {
+            const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(); o.type = type; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = cut;
+            g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+        }
+        function hat(t, vol) { const n = Math.floor(ac.sampleRate * 0.05), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+            const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = b; hp.type = 'highpass'; hp.frequency.value = 7000; g.gain.value = vol; src.connect(hp); hp.connect(g); g.connect(master); src.start(t); }
+        function kick(t) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.3); }
+        function tick() {
+            while (nextT < ac.currentTime + 0.25) {
+                const bar = Math.floor(step / 16) % CH.length, s = step % 16, ch = CH[bar], t = nextT;
+                if (s === 0) { ch.forEach(m => { voice('sawtooth', hz(m), t, 16 * S16 * 1.05, 0.022, 900, 0.6); voice('triangle', hz(m + 12), t, 16 * S16, 0.012, 2000, 0.8); }); }   // pad
+                if (s % 4 === 0) voice('sine', hz(ch[0] - 24), t, S16 * 3.5, 0.11, 400);                                                                                           // bass
+                if (s % 2 === 0 || intense) { const i = MEL[s], m = i === 3 ? ch[0] + 12 : ch[i]; voice('triangle', hz(m + 12), t, S16 * 1.6, intense ? 0.035 : 0.028, 3500); }        // arp
+                if (intense) { if (s % 4 === 0) kick(t); if (s % 2 === 1) hat(t, 0.05); } else if (s % 4 === 2) hat(t, 0.025);
+                nextT += S16; step++;
+            }
+        }
+        function start() { if (started) return; started = true; ctx(); if (ac.state === 'suspended') ac.resume(); nextT = ac.currentTime + 0.1; timer = setInterval(tick, 60); }
+        const paint = () => { const b = $('musicBtn'); if (b) { b.textContent = on ? '🎵' : '🎵'; b.classList.toggle('off', !on); b.title = on ? 'Music on (click to mute)' : 'Music off (click to play)'; } };
+        function toggle() { on = !on; localStorage.setItem('geo_duo_music', on ? '1' : '0'); if (on) start(); if (master) master.gain.setTargetAtTime(on ? 0.5 : 0, ac.currentTime, 0.2); paint(); }
+        // browsers only allow sound after the first click or key press
+        const kick0 = () => { if (on) start(); removeEventListener('pointerdown', kick0); removeEventListener('keydown', kick0); };
+        addEventListener('pointerdown', kick0); addEventListener('keydown', kick0);
+        paint();
+        return { toggle, mode(m) { intense = m === 'game'; } };
+    })();
+    $('musicBtn').onclick = e => { e.stopPropagation(); Music.toggle(); };
+
     // ======================================================================
     // ROOM
     // ======================================================================
     const Room = {
         code: null, quick: false, ch: null, players: [], hostId: null, joinedAt: 0, name: '', team: null, lobbyCh: null, quickCreated: 0, autoT: 0,
-        settings: { rounds: 3, places: 'mix' }, inGame: false, note: '',
+        settings: { target: 3, places: 'mix' }, inGame: false, note: '', finished: false,
         get isHost() { return this.hostId === ME; },
         newCode() { let c = ''; for (let i = 0; i < 4; i++) c += CODE_LETTERS[rand(CODE_LETTERS.length)]; return c; },
         async open(code, opts = {}) {
             if (!sb) { alert('Online play needs an internet connection. Please try again.'); return false; }
             await this.leave(true); await keysReady; await authReady;
-            Object.assign(this, { code: code.toUpperCase(), quick: !!opts.quick, joinedAt: now(), players: [], hostId: null, name: myName(), team: null, inGame: false, note: '', settings: { rounds: 3, places: 'mix' } });
+            Object.assign(this, { code: code.toUpperCase(), quick: !!opts.quick, joinedAt: now(), players: [], hostId: null, name: myName(), team: null, inGame: false, note: '', finished: false, settings: { target: 3, places: 'mix', botLevel: 'normal', ...(opts.settings || {}) } });
             G = null; R = null; TB = null;
             show('lobby'); this.render();
             try { history.replaceState(null, '', this.quick ? 'clue-duo.html' : 'clue-duo.html?room=' + this.code); } catch (e) {}
@@ -220,7 +267,7 @@
             document.querySelectorAll('.addbot').forEach(b => { b.classList.toggle('hidden', !this.isHost || this.quick); b.disabled = L[b.dataset.team].length >= 2; });
             document.querySelectorAll('[data-botlvl]').forEach(b => { b.classList.toggle('on', b.dataset.botlvl === (this.settings.botLevel || 'normal')); b.disabled = !this.isHost || this.quick; });
             document.querySelectorAll('.pick').forEach(b => { b.classList.toggle('hidden', this.quick); b.disabled = (L[b.dataset.team].some(p => p.id === ME)) || L[b.dataset.team].length >= 2; });
-            document.querySelectorAll('[data-rounds]').forEach(b => { b.classList.toggle('on', +b.dataset.rounds === this.settings.rounds); b.disabled = !this.isHost || this.quick; });
+            document.querySelectorAll('[data-target]').forEach(b => { b.classList.toggle('on', +b.dataset.target === this.settings.target); b.disabled = !this.isHost || this.quick; });
             document.querySelectorAll('[data-places]').forEach(b => { b.classList.toggle('on', b.dataset.places === this.settings.places); b.disabled = !this.isHost || this.quick; });
             const nb = (this.settings.bots || []).length, nh = Math.min(ROOM_MAX - nb, this.players.length), n = nh + nb, busy = this.players.some(p => p.inGame) && !(G && G.roster.includes(ME));
             let s;
@@ -244,7 +291,7 @@
         fillBots() {   // quick match: fill every empty seat with a bot
             const L = this.lineup(), bots = [...(this.settings.bots || [])], taken = new Set(bots.map(b => b.name));
             ['red', 'blue'].forEach(t => { for (let i = L[t].length; i < 2; i++) { const pool = BOT_NAMES.filter(n => !taken.has(n)), name = pool[rand(pool.length)]; taken.add(name);
-                bots.push({ id: 'bot:' + Math.random().toString(36).slice(2, 8), name, team: t, level: 'normal' }); } });
+                bots.push({ id: 'bot:' + Math.random().toString(36).slice(2, 8), name, team: t, level: this.settings.botLevel || 'normal' }); } });
             this.settings = { ...this.settings, bots }; this.track();
         },
         pickTeam(t) { this.team = t; this.note = ''; this.track(); this.render(); },
@@ -260,10 +307,10 @@
         },
         // quick match: the room's host advertises it in a shared lobby until 4 players are in, then starts
         quickTick() {
-            if (!this.isHost || !this.quick) return;
+            if (!this.isHost || !this.quick || this.finished) return;   // a finished match never starts another one by itself
             const nb = (this.settings.bots || []).length, n = Math.min(ROOM_MAX, this.players.length + nb), busy = !!(G && !G.over);
             const waited = now() - (this.quickCreated || this.joinedAt);
-            if (this.lobbyCh) this.lobbyCh.track({ room: this.code, open: n < ROOM_MAX && !busy && waited < BOT_WAIT_MS - 1500, count: n, created: this.quickCreated || this.joinedAt });
+            if (this.lobbyCh) this.lobbyCh.track({ room: this.code, open: n < ROOM_MAX && !busy && waited < BOT_WAIT_MS - 1500, count: n, created: this.quickCreated || this.joinedAt, places: this.settings.places, target: this.settings.target });
             if (!busy && n < ROOM_MAX && waited >= BOT_WAIT_MS && this.players.length >= 1) { this.fillBots(); return this.quickTick(); }
             if (n >= ROOM_MAX && !busy) { if (!this.autoT) this.autoT = setTimeout(() => { this.autoT = 0; if (Math.min(ROOM_MAX, this.players.length + (this.settings.bots || []).length) >= ROOM_MAX && !(G && !G.over)) hostStart(); else this.quickTick(); }, 2500); }
             else { clearTimeout(this.autoT); this.autoT = 0; }
@@ -276,13 +323,14 @@
         try {
             await authReady;
             const lobby = sb.channel('duo-quick-lobby', { config: { presence: { key: ME } } });
-            const openRooms = () => Object.values(lobby.presenceState()).map(m => m[m.length - 1]).filter(m => m && m.room && m.open && m.count < ROOM_MAX);
+            const want = Prefs.get();
+            const openRooms = () => Object.values(lobby.presenceState()).map(m => m[m.length - 1]).filter(m => m && m.room && m.open && m.count < ROOM_MAX && (m.places || 'mix') === want.places && (m.target || 3) === want.target);
             const pickRoom = () => openRooms().sort((a, b) => b.count - a.count || a.created - b.created)[0] || null;
             const found = await new Promise(res => { let done = false; const fin = v => { if (!done) { done = true; res(v); } };
                 lobby.on('presence', { event: 'sync' }, () => { const r = pickRoom(); if (r) fin(r); });
                 lobby.subscribe(st => { if (st === 'SUBSCRIBED') setTimeout(() => fin(pickRoom()), 1500); }); setTimeout(() => fin(pickRoom()), 4000); });
             if (found) { sb.removeChannel(lobby); await Room.open(found.room, { quick: true }); Room.quickPending = true; }
-            else { const code = 'Q' + Room.newCode().slice(1); await Room.open(code, { quick: true }); Room.lobbyCh = lobby; Room.quickCreated = now(); Room.quickPending = true; Room.track(); Room.quickTick(); }
+            else { const code = 'Q' + Room.newCode().slice(1); await Room.open(code, { quick: true, settings: { places: want.places, target: want.target, botLevel: want.bots } }); Room.lobbyCh = lobby; Room.quickCreated = now(); Room.quickPending = true; Room.track(); Room.quickTick(); }
         } finally { $('quickBtn').disabled = false; }
     }
 
@@ -308,7 +356,7 @@
         [...L.red, ...L.blue].forEach(p => { names[p.id] = p.bot ? '🤖 ' + p.name : (p.name || 'Player'); });
         const bots = {}; [...L.red, ...L.blue].filter(p => p.bot).forEach(p => { bots[p.id] = BOT_SKILL[p.level] || BOT_SKILL.normal; });
         const first = rand(2) ? 'us' : 'world';
-        send('start', { gid: Room.code + ':' + now(), teams, names, bots, rounds: Room.settings.rounds, places: Room.settings.places, first });
+        send('start', { gid: Room.code + ':' + now(), teams, names, bots, target: Room.settings.target || 3, places: Room.settings.places, first });
     }
     function hostRound(r) {
         if (!Room.isHost || !G) return;
@@ -335,11 +383,9 @@
     }
     function hostAfterRound(winnerKnown) {
         if (!Room.isHost || !G) return;
-        const done = G.r >= G.rounds, decided = Math.max(G.score.red, G.score.blue) > G.rounds / 2;
-        if (done || decided) {
-            if (G.score.red === G.score.blue && !G.suddenDone) { G.suddenDone = true; setTimeout(() => hostTB(G.r, 1, true), 4500); return; }
-            setTimeout(() => send('final', { gid: G.gid, score: G.score, log: G.log }), winnerKnown ? 6500 : 4000);
-        } else setTimeout(() => hostRound(G.r + 1), 7000);
+        // first team to the target score wins; no fixed number of rounds
+        if (Math.max(G.score.red, G.score.blue) >= G.target) setTimeout(() => send('final', { gid: G.gid, score: G.score, log: G.log }), winnerKnown ? 6500 : 4000);
+        else setTimeout(() => hostRound(G.r + 1), 7000);
     }
     function hostTB(r, k, sudden) {
         if (!Room.isHost || !G) return;
@@ -373,10 +419,10 @@
         if (ev === 'start') {
             if (G && G.gid === p.gid) return;
             if (![...p.teams.red, ...p.teams.blue].includes(ME)) { Room.note = 'A game started without you. You can join the next one!'; Room.render(); return; }
-            G = { gid: p.gid, teams: p.teams, names: p.names, bots: p.bots || {}, rounds: p.rounds, places: p.places, first: p.first, roster: [...p.teams.red, ...p.teams.blue], score: { red: 0, blue: 0 }, log: [], used: [], usedQ: [], r: 0, over: false };
+            G = { gid: p.gid, teams: p.teams, names: p.names, bots: p.bots || {}, target: p.target || 3, places: p.places, first: p.first, roster: [...p.teams.red, ...p.teams.blue], score: { red: 0, blue: 0 }, log: [], used: [], usedQ: [], r: 0, over: false };
             R = null; TB = null; Room.note = ''; Room.track(); clearTimeout(Room.autoT); Room.autoT = 0;
             if (Room.lobbyCh) Room.quickTick();
-            show('game'); renderGame();
+            show('game'); renderGame(); Music.mode('game');
             if (Room.isHost) setTimeout(() => hostRound(1), 1200);
             return;
         }
@@ -477,9 +523,9 @@
                 }
                 break;
             }
-            case 'final': { if (from !== Room.hostId) return; G.over = true; G.score = p.score; G.log = p.log || G.log; renderFinal(); Room.track(); if (Room.quick) Room.quickTick(); break; }
+            case 'final': { if (from !== Room.hostId) return; G.over = true; G.score = p.score; G.log = p.log || G.log; Room.finished = true; clearTimeout(Room.autoT); Room.autoT = 0; renderFinal(); Room.track(); if (Room.lobbyCh) { try { Room.lobbyCh.untrack(); } catch (e) {} } Music.mode('menu'); break; }
             case 'abort': { if (from !== Room.hostId) return; G = null; R = null; TB = null; Room.note = '⚠️ ' + (p.why || 'The game was stopped.'); Room.track(); show('lobby'); Room.render(); break; }
-            case 'lobby': { if (from !== Room.hostId) return; G = null; R = null; TB = null; Room.note = ''; Room.track(); show('lobby'); Room.render(); break; }
+            case 'lobby': { if (from !== Room.hostId) return; Room.finished = false; G = null; R = null; TB = null; Room.note = ''; Room.track(); show('lobby'); Room.render(); break; }
         }
     }
 
@@ -686,7 +732,7 @@
     function renderScore() {
         $('sbRed').textContent = G.score.red; $('sbBlue').textContent = G.score.blue;
         $('sbRedNames').textContent = G.teams.red.map(id => G.names[id]).join(' & '); $('sbBlueNames').textContent = G.teams.blue.map(id => G.names[id]).join(' & ');
-        $('roundLbl').textContent = `ROUND ${Math.max(1, G.r)} / ${G.rounds}`;
+        $('roundLbl').textContent = `ROUND ${Math.max(1, G.r)} · FIRST TO ${G.target}`;
     }
     function renderGame() {
         if (!G) return; renderScore();
@@ -736,7 +782,7 @@
         const mine = v.winner === myTeam();
         $('resWinner').innerHTML = v.winner === 'tie' ? '⚖️ It\'s a tie! Tiebreak trivia coming up…' : `${v.winner === 'red' ? '🔴 RED' : '🔵 BLUE'} wins the round${mine ? '! 🎉' : '.'}`;
         $('resNote').textContent = `Score: Red ${v.score.red}, Blue ${v.score.blue}`;
-        $('resNext').textContent = v.winner === 'tie' ? '' : (G.r >= G.rounds || Math.max(v.score.red, v.score.blue) > G.rounds / 2) ? 'Final results coming up…' : 'Next round in a few seconds…';
+        $('resNext').textContent = v.winner === 'tie' ? '' : Math.max(v.score.red, v.score.blue) >= G.target ? 'Final results coming up…' : 'Next round in a few seconds…';
         if (v.winner === 'tie') SND.word(); else if (mine) SND.win(); else SND.wrong();
     }
     function renderTB() {
@@ -772,7 +818,7 @@
     $('leaveBtn').onclick = () => Room.leave();
     $('copyBtn').onclick = () => { const url = `${location.origin}${location.pathname}?room=${Room.code}`; (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { $('copyBtn').textContent = '✅ Copied!'; setTimeout(() => $('copyBtn').textContent = '📋 Copy invite link', 1500); }, () => prompt('Copy this link:', url)); };
     document.querySelectorAll('.pick').forEach(b => b.onclick = () => { SND.click(); Room.pickTeam(b.dataset.team); });
-    document.querySelectorAll('[data-rounds]').forEach(b => b.onclick = () => Room.setSetting('rounds', +b.dataset.rounds));
+    document.querySelectorAll('[data-target]').forEach(b => b.onclick = () => Room.setSetting('target', +b.dataset.target));
     document.querySelectorAll('[data-places]').forEach(b => b.onclick = () => Room.setSetting('places', b.dataset.places));
     $('startBtn').onclick = () => { SND.click(); hostStart(); };
     document.querySelectorAll('.addbot').forEach(b => b.onclick = () => { SND.click(); Room.addBot(b.dataset.team); });
