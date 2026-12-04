@@ -189,41 +189,13 @@
     Prefs.render();
     document.querySelectorAll('[data-pref]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.pref.split(':'); Prefs.set(k, k === 'target' ? +v : v); SND.click(); });
 
-    // ---------- background music (made right here with WebAudio: an original, looping space groove) ----------
+    // ---------- background music: the site-wide shuffled player (site-music.js) ----------
     const Music = (function () {
-        let on = localStorage.getItem('geo_duo_music') !== '0', started = false, master = null, timer = 0, step = 0, nextT = 0, intense = false;
-        const BPM = 92, S16 = 60 / BPM / 4;
-        // Am – F – C – G, then Am – F – G – E (one chord per bar)
-        const CH = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]];
-        const MEL = [0, 2, 1, 2, 0, 1, 2, 1, 0, 2, 1, 2, 3, 2, 1, 2];   // arpeggio pattern (index into chord, 3 = octave up)
-        const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-        function ctx() { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (!master) { master = ac.createGain(); master.gain.value = on ? 0.5 : 0; const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination); } return ac; }
-        function voice(type, f, t, dur, vol, cut, att = 0.01) {
-            const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(); o.type = type; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = cut;
-            g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-            o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
-        }
-        function hat(t, vol) { const n = Math.floor(ac.sampleRate * 0.05), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-            const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = b; hp.type = 'highpass'; hp.frequency.value = 7000; g.gain.value = vol; src.connect(hp); hp.connect(g); g.connect(master); src.start(t); }
-        function kick(t) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.3); }
-        function tick() {
-            while (nextT < ac.currentTime + 0.25) {
-                const bar = Math.floor(step / 16) % CH.length, s = step % 16, ch = CH[bar], t = nextT;
-                if (s === 0) { ch.forEach(m => { voice('sawtooth', hz(m), t, 16 * S16 * 1.05, 0.022, 900, 0.6); voice('triangle', hz(m + 12), t, 16 * S16, 0.012, 2000, 0.8); }); }   // pad
-                if (s % 4 === 0) voice('sine', hz(ch[0] - 24), t, S16 * 3.5, 0.11, 400);                                                                                           // bass
-                if (s % 2 === 0 || intense) { const i = MEL[s], m = i === 3 ? ch[0] + 12 : ch[i]; voice('triangle', hz(m + 12), t, S16 * 1.6, intense ? 0.035 : 0.028, 3500); }        // arp
-                if (intense) { if (s % 4 === 0) kick(t); if (s % 2 === 1) hat(t, 0.05); } else if (s % 4 === 2) hat(t, 0.025);
-                nextT += S16; step++;
-            }
-        }
-        function start() { if (started) return; started = true; ctx(); if (ac.state === 'suspended') ac.resume(); nextT = ac.currentTime + 0.1; timer = setInterval(tick, 60); }
-        const paint = () => { const b = $('musicBtn'); if (b) { b.textContent = on ? '🎵' : '🎵'; b.classList.toggle('off', !on); b.title = on ? 'Music on (click to mute)' : 'Music off (click to play)'; } };
-        function toggle() { on = !on; localStorage.setItem('geo_duo_music', on ? '1' : '0'); if (on) start(); if (master) master.gain.setTargetAtTime(on ? 0.5 : 0, ac.currentTime, 0.2); paint(); }
-        // browsers only allow sound after the first click or key press
-        const kick0 = () => { if (on) start(); removeEventListener('pointerdown', kick0); removeEventListener('keydown', kick0); };
-        addEventListener('pointerdown', kick0); addEventListener('keydown', kick0);
+        const SM = () => window.SiteMusic;
+        const paint = () => { const b = $('musicBtn'), on = SM() ? SM().isOn() : false; if (b) { b.classList.toggle('off', !on); b.title = on ? 'Music on (click to mute)' : 'Music off (click to play)'; } };
+        if (SM()) SM().onChange(paint);
         paint();
-        return { toggle, mode(m) { intense = m === 'game'; } };
+        return { toggle() { if (SM()) SM().toggle(); paint(); }, mode() {} };
     })();
     $('musicBtn').onclick = e => { e.stopPropagation(); Music.toggle(); };
 

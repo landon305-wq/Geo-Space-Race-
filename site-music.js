@@ -1,0 +1,72 @@
+// GEO-SPACERACE background music: original tracks made for this site, played in shuffled order.
+// Remembers on/off (localStorage) and keeps playing from the same spot when you move between pages (sessionStorage).
+// Browsers only allow sound after a click or key press, so music starts on your first interaction.
+(function () {
+    if (window.SiteMusic) return;
+    const TRACKS = [
+        { file: 'orbit-lounge.mp3', title: 'Orbit Lounge' },
+        { file: 'passport.mp3', title: 'Passport' },
+        { file: 'starlight.mp3', title: 'Starlight' },
+        { file: 'fiesta-plaza.mp3', title: 'Fiesta Plaza' },
+        { file: 'night-drive.mp3', title: 'Night Drive' }
+    ];
+    const base = (document.currentScript && document.currentScript.src.replace(/site-music\.js.*$/, '')) || '';
+    const VOL = 0.3, KEY = 'geo_music_on', SKEY = 'geo_music_state';
+    let on = (() => { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } })();
+    let st = (() => { try { return JSON.parse(sessionStorage.getItem(SKEY)) || null; } catch (e) { return null; } })();
+    const shuffle = (avoid) => { const o = TRACKS.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+        if (o[0] === avoid && o.length > 1) [o[0], o[1]] = [o[1], o[0]]; return o; };
+    if (!st || !Array.isArray(st.order) || st.order.length !== TRACKS.length) st = { order: shuffle(-1), idx: 0, t: 0 };
+    const audio = new Audio(); audio.preload = 'none'; audio.volume = 0;
+    let started = false, fadeT = 0;
+    const cur = () => TRACKS[st.order[st.idx % st.order.length]];
+    const save = () => { try { st.t = audio.currentTime || st.t || 0; sessionStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} };
+    function fadeTo(v, ms, then) { clearInterval(fadeT); const from = audio.volume, steps = Math.max(1, ms / 50); let i = 0;
+        fadeT = setInterval(() => { i++; audio.volume = Math.max(0, Math.min(1, from + (v - from) * i / steps)); if (i >= steps) { clearInterval(fadeT); then && then(); } }, 50); }
+    function load(resumeAt) {
+        audio.src = base + 'music/' + cur().file;
+        if (resumeAt) audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = Math.min(resumeAt, (audio.duration || 0) - 1); } catch (e) {} }, { once: true });
+        paint();
+    }
+    function play() { if (!on) return; if (!audio.src) load(st.t); const p = audio.play(); if (p && p.catch) p.catch(() => {}); fadeTo(VOL, 1200); started = true; paint(); }
+    function next() {
+        const last = st.order[st.idx % st.order.length];
+        st.idx++; if (st.idx >= st.order.length) { st.order = shuffle(last); st.idx = 0; }
+        st.t = 0; load(0); if (on && started) { audio.volume = 0; const p = audio.play(); if (p && p.catch) p.catch(() => {}); fadeTo(VOL, 800); } save();
+    }
+    audio.addEventListener('ended', next);
+    audio.addEventListener('error', () => setTimeout(next, 1000));
+    setInterval(save, 2000); addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+    function setOn(v) { on = v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
+        if (on) play(); else fadeTo(0, 400, () => audio.pause()); paint(); (window.__musicListeners || []).forEach(f => { try { f(on); } catch (e) {} }); }
+    // first click / key press starts the music
+    const kick = () => { removeEventListener('pointerdown', kick, true); removeEventListener('keydown', kick, true); if (on) play(); };
+    addEventListener('pointerdown', kick, true); addEventListener('keydown', kick, true);
+
+    // ---------- the little player ----------
+    let pill = null;
+    function paint() {
+        if (!pill) return;
+        pill.classList.toggle('off', !on);
+        pill.querySelector('.sm-t').textContent = on ? (started ? '♪ ' + cur().title : '♪ Music on') : 'Music off';
+        pill.querySelector('.sm-play').textContent = on ? '⏸' : '▶';
+        pill.querySelector('.sm-play').title = on ? 'Turn music off' : 'Turn music on';
+    }
+    function mount() {
+        if (window.SITE_MUSIC_NO_PILL || document.getElementById('site-music')) return;
+        const css = document.createElement('style');
+        css.textContent = `#site-music{position:fixed;left:12px;bottom:12px;z-index:9999;display:flex;align-items:center;gap:4px;padding:4px 6px 4px 10px;border-radius:999px;background:rgba(15,23,42,.82);border:1px solid rgba(56,189,248,.35);color:#e2e8f0;font:600 12px/1.2 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(6px);opacity:.85;transition:opacity .2s}
+#site-music:hover{opacity:1}#site-music.off{opacity:.55}#site-music .sm-t{max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:2px}
+#site-music button{border:0;background:rgba(56,189,248,.18);color:#e2e8f0;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:12px;line-height:26px;padding:0}#site-music button:hover{background:rgba(56,189,248,.35)}
+@media (max-width:520px){#site-music .sm-t{display:none}}`;
+        document.head.appendChild(css);
+        pill = document.createElement('div'); pill.id = 'site-music';
+        pill.innerHTML = '<span class="sm-t"></span><button class="sm-play" aria-label="Music on or off"></button><button class="sm-next" title="Next song" aria-label="Next song">⏭</button>';
+        pill.querySelector('.sm-play').onclick = e => { e.stopPropagation(); setOn(!on); };
+        pill.querySelector('.sm-next').onclick = e => { e.stopPropagation(); if (!on) setOn(true); else { started = true; next(); } };
+        document.body.appendChild(pill); paint();
+    }
+    if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+    window.SiteMusic = { toggle: () => setOn(!on), set: setOn, isOn: () => on, next, onChange: f => { (window.__musicListeners = window.__musicListeners || []).push(f); }, title: () => cur().title };
+})();
