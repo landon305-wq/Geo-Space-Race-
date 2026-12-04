@@ -40,7 +40,7 @@ const WORLD_CAPITALS = Object.assign({}, EUROPE_CAPITALS, {
         'Central African Republic': 'Bangui', 'Chad': "N'Djamena", 'Chile': 'Santiago', 'China': 'Beijing', 'Colombia': 'Bogotá',
         'Comoros': 'Moroni', 'Costa Rica': 'San José', "Côte d'Ivoire": 'Yamoussoukro', 'Cuba': 'Havana',
         'Democratic Republic of the Congo': 'Kinshasa', 'Djibouti': 'Djibouti', 'Dominica': 'Roseau', 'Dominican Republic': 'Santo Domingo',
-        'Ecuador': 'Quito', 'Egypt': 'Cairo', 'El Salvador': 'San Salvador', 'Equatorial Guinea': 'Malabo', 'Eritrea': 'Asmara',
+        'Ecuador': 'Quito', 'Egypt': 'Cairo', 'El Salvador': 'San Salvador', 'Equatorial Guinea': 'Ciudad de la Paz', 'Eritrea': 'Asmara',
         'Eswatini': 'Mbabane', 'Ethiopia': 'Addis Ababa', 'Fiji': 'Suva', 'Gabon': 'Libreville', 'Gambia': 'Banjul',
         'Georgia': 'Tbilisi', 'Ghana': 'Accra', 'Grenada': "St. George's", 'Guatemala': 'Guatemala City', 'Guinea': 'Conakry',
         'Guinea-Bissau': 'Bissau', 'Guyana': 'Georgetown', 'Haiti': 'Port-au-Prince', 'Honduras': 'Tegucigalpa', 'India': 'New Delhi',

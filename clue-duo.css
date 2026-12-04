@@ -102,3 +102,10 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 #menu .btn { padding: 10px 14px; font-size: .95rem; } #menu .btn span { font-size: .78rem; } #menu .inp { padding: 9px 12px; font-size: 1rem; }
 #menu .prefs { padding: 8px 10px; gap: 6px; } #menu .chip { padding: 5px 11px; font-size: .88rem; } #menu .btn-col { gap: 8px; margin-top: 10px; }
 .slot .x.mv { color: var(--sky); }
+
+/* about text and links under the menu */
+.duo-about { margin-top: 14px; text-align: left; font-size: .9rem; line-height: 1.45; opacity: .9; border-top: 1px solid rgba(148,163,184,.25); padding-top: 10px; }
+.duo-about summary { cursor: pointer; font-weight: 700; }
+.duo-about p { margin: 8px 0; }
+.duo-about a, .mini-foot a { color: #7dd3fc; }
+.mini-foot { margin-top: 10px; font-size: .8rem; text-align: center; opacity: .8; }

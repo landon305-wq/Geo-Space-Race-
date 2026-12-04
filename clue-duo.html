@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗣️</text></svg>">
-    <link rel="stylesheet" href="clue-duo.css?v=7">
+    <link rel="stylesheet" href="clue-duo.css?v=8">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -42,6 +42,16 @@
             <div class="join-row"><input id="codeIn" class="inp code" maxlength="4" placeholder="CODE" autocomplete="off"><button id="joinBtn" class="btn btn-ghost">JOIN ROOM</button></div>
         </div>
         <p class="muted small"><a href="how-to-play.html#clue-duo">Full rules</a> · 4 players, 2 per team. 🤖 Bots fill any empty spots.</p>
+    
+        <details class="duo-about">
+            <summary>About Clue Duo and how it works</summary>
+            <p>Clue Duo is a team geography word game for four players in two teams of two. Each round, one teammate (the clue giver) secretly sees a U.S. state or a country. They give one-word clues, one at a time, and their partner tries to guess the place. The team that guesses it with the fewest clue words wins the round. The first team to 3 points (or 5, if you choose a longer game) wins the match.</p>
+            <p><b>Fair clues only.</b> The place's name, parts of its name, its capital, its big cities and the word for its people are off limits, and the game checks every clue. A Taboo card shows the clue giver what they can't say. Clues must be a single real word, with no spelling tricks or hyphens.</p>
+            <p><b>Ties.</b> If both teams use the same number of words, all four players answer a trivia question with many possible answers. Rare answers score more, so the team that thinks of the less obvious answers wins the round.</p>
+            <p><b>Play with friends or online.</b> Create a private room and share the code, or use Online Match to play with other people, choosing U.S. states, world countries or both. Empty seats can be filled with computer players at three skill levels. World games use larger, well-known countries.</p>
+            <p>Want to give better clues? Our <a href="guides.html">geography guides</a> cover state nicknames, regions, capitals and famous facts. See <a href="how-to-play.html#clue-duo">How to Play</a> for the full rules.</p>
+        </details>
+        <nav class="mini-foot"><a href="index.html">Home</a> · <a href="how-to-play.html">How to Play</a> · <a href="guides.html">Guides</a> · <a href="about.html">About</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav>
     </section>
 
     <!-- ===== LOBBY ===== -->
@@ -119,7 +129,7 @@
 </main>
 <footer class="foot">Clue Duo is part of <a href="index.html">GEO-SPACERACE</a> · <a href="how-to-play.html#clue-duo">How to play</a></footer>
 
-<script src="space-race-answers.js?v=6"></script>
+<script src="space-race-answers.js?v=7"></script>
 <script src="clue-duo-data.js?v=5"></script>
 <script>window.SITE_MUSIC_NO_PILL = true;</script>
 <script src="site-music.js?v=5"></script>

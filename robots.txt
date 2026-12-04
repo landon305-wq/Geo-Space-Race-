@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /kssl/
 
 Sitemap: https://geospacerace.com/sitemap.xml

@@ -1,20 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://geospacerace.com/</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://geospacerace.com/</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://geospacerace.com/how-to-play.html</loc><lastmod>2026-11-24</lastmod></url>
-  <url><loc>https://geospacerace.com/space-race.html</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://geospacerace.com/space-race.html</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://geospacerace.com/about.html</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://geospacerace.com/contact.html</loc><lastmod>2026-11-24</lastmod></url>
-  <url><loc>https://geospacerace.com/privacy.html</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://geospacerace.com/privacy.html</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://geospacerace.com/terms.html</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://geospacerace.com/us-regions.html</loc><lastmod>2026-11-22</lastmod></url>
   <url><loc>https://geospacerace.com/state-capitals.html</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://geospacerace.com/state-nicknames.html</loc><lastmod>2026-11-22</lastmod></url>
   <url><loc>https://geospacerace.com/europe-guide.html</loc><lastmod>2026-11-24</lastmod></url>
-  <url><loc>https://geospacerace.com/guides.html</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://geospacerace.com/guides.html</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://geospacerace.com/world-capitals.html</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://geospacerace.com/us-geography-facts.html</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://geospacerace.com/geography-tips.html</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://geospacerace.com/temple/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://geospacerace.com/clue-duo.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://geospacerace.com/clue-duo.html</loc><lastmod>2026-12-04</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://geospacerace.com/south-america-guide.html</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://geospacerace.com/africa-guide.html</loc><lastmod>2026-12-04</lastmod></url>
 </urlset>
