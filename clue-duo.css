@@ -89,3 +89,6 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 .sound-btn { position: fixed; top: 12px; right: 12px; z-index: 5; background: rgba(15, 23, 42, .8); border: 1px solid var(--line); border-radius: 50%; width: 42px; height: 42px; font-size: 1.1rem; cursor: pointer; }
 .foot { position: relative; z-index: 1; text-align: center; color: var(--mut); font-size: .85rem; padding-bottom: 20px; }
 @media (max-width: 560px) { .logo { font-size: 1.8rem; } .secret { flex-direction: column; text-align: center; } .room-code { font-size: 2rem; } .sb span { display: none; } .inrow { flex-wrap: wrap; } .inrow .inp { flex: 1 1 60%; } .btn-go { width: 100%; } }
+.slot.bot { color: #c4b5fd; display: flex; align-items: center; justify-content: center; gap: 6px; } .slot.bot small { color: var(--mut); font-size: .75rem; }
+.slot .x { background: none; border: 0; color: var(--bad); cursor: pointer; font-weight: 700; margin-left: 4px; }
+.team .btn-sm { margin-top: 2px; }

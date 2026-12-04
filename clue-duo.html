@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗣️</text></svg>">
-    <link rel="stylesheet" href="clue-duo.css?v=1">
+    <link rel="stylesheet" href="clue-duo.css?v=2">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -30,11 +30,11 @@
         <label class="lbl" for="nameIn">YOUR NAME</label>
         <input id="nameIn" class="inp" maxlength="18" placeholder="Pick a name" autocomplete="off">
         <div class="btn-col">
-            <button id="quickBtn" class="btn btn-main">⚡ PLAY ONLINE <span>Get matched with 3 other players</span></button>
+            <button id="quickBtn" class="btn btn-main">⚡ PLAY ONLINE <span>Get matched with other players (bots fill in after 20s)</span></button>
             <button id="createBtn" class="btn btn-alt">🔒 CREATE PRIVATE ROOM <span>Play with your friends</span></button>
             <div class="join-row"><input id="codeIn" class="inp code" maxlength="4" placeholder="CODE" autocomplete="off"><button id="joinBtn" class="btn btn-ghost">JOIN ROOM</button></div>
         </div>
-        <p class="muted small"><a href="how-to-play.html#clue-duo">Full rules</a> · You need 4 players: 2 per team.</p>
+        <p class="muted small"><a href="how-to-play.html#clue-duo">Full rules</a> · 4 players, 2 per team. 🤖 Bots fill any empty spots.</p>
     </section>
 
     <!-- ===== LOBBY ===== -->
@@ -43,12 +43,13 @@
         <div id="codeBox" class="code-box"><div class="kicker">ROOM CODE</div><div id="roomCode" class="room-code">----</div>
             <button id="copyBtn" class="btn btn-ghost btn-sm">📋 Copy invite link</button></div>
         <div class="teams">
-            <div class="team red"><div class="team-name">🔴 RED TEAM</div><div id="teamRed" class="slots"></div><button class="btn btn-ghost btn-sm pick" data-team="red">Join Red</button></div>
-            <div class="team blue"><div class="team-name">🔵 BLUE TEAM</div><div id="teamBlue" class="slots"></div><button class="btn btn-ghost btn-sm pick" data-team="blue">Join Blue</button></div>
+            <div class="team red"><div class="team-name">🔴 RED TEAM</div><div id="teamRed" class="slots"></div><button class="btn btn-ghost btn-sm pick" data-team="red">Join Red</button> <button class="btn btn-ghost btn-sm addbot" data-team="red">🤖 Add bot</button></div>
+            <div class="team blue"><div class="team-name">🔵 BLUE TEAM</div><div id="teamBlue" class="slots"></div><button class="btn btn-ghost btn-sm pick" data-team="blue">Join Blue</button> <button class="btn btn-ghost btn-sm addbot" data-team="blue">🤖 Add bot</button></div>
         </div>
         <div id="settings" class="settings">
             <div class="set-row"><span>ROUNDS</span><button class="chip" data-rounds="3">3</button><button class="chip" data-rounds="5">5</button></div>
             <div class="set-row"><span>PLACES</span><button class="chip" data-places="us">🇺🇸 States</button><button class="chip" data-places="world">🌍 Countries</button><button class="chip" data-places="mix">🔀 Mixed</button></div>
+            <div class="set-row"><span>BOTS</span><button class="chip" data-botlvl="easy">Easy</button><button class="chip" data-botlvl="normal">Normal</button><button class="chip" data-botlvl="hard">Hard</button></div>
         </div>
         <div id="lobbyStatus" class="status">Connecting…</div>
         <button id="startBtn" class="btn btn-main">▶ START GAME</button>
@@ -111,7 +112,7 @@
 <footer class="foot">Clue Duo is part of <a href="index.html">GEO-SPACERACE</a> · <a href="how-to-play.html#clue-duo">How to play</a></footer>
 
 <script src="space-race-answers.js?v=6"></script>
-<script src="clue-duo-data.js?v=1"></script>
-<script src="clue-duo.js?v=1"></script>
+<script src="clue-duo-data.js?v=3"></script>
+<script src="clue-duo.js?v=3"></script>
 </body>
 </html>

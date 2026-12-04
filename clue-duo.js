@@ -18,7 +18,9 @@
     const SUPABASE_URL = 'https://ccjlpsapefnnikbschpj.supabase.co', SUPABASE_KEY = 'sb_publishable_q1GbjeHYP7X3Z3DTz4Eftg_0L2toKwO';
     const NAME_KEY = 'astro_geo_player_callsign';
     const ME = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
-    const WORD_SECS = 30, GUESS_SECS = 25, TB_SECS = 20, MAX_WORDS = 10, ROOM_MAX = 4;
+    const WORD_SECS = 30, GUESS_SECS = 25, TB_SECS = 20, MAX_WORDS = 10, ROOM_MAX = 4, BOT_WAIT_MS = 20000;
+    const BOT_NAMES = ['Nova', 'Orbit', 'Comet', 'Pixel', 'Atlas', 'Luna', 'Rover', 'Quasar', 'Echo', 'Zephyr', 'Sputnik', 'Vega'];
+    const BOT_SKILL = { easy: 0.5, normal: 0.75, hard: 0.93 };
     const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     const now = () => Date.now();
 
@@ -179,15 +181,17 @@
             const host = list[0];
             if (host && host.id !== ME && host.settings) { this.settings = host.settings; if (host.quick) this.quick = true; if (host.created) this.quickCreated = host.created; }
             if (this.isHost && !wasHost) this.track();
-            if (list.findIndex(p => p.id === ME) >= ROOM_MAX && !(G && G.roster.includes(ME))) { const c = this.code; this.leave().then(() => { if (this.quickPending) quickMatch(); else alert(`Room ${c} is full (4 players).`); }); return; }
+            if (list.findIndex(p => p.id === ME) >= ROOM_MAX - (this.settings.bots || []).length && !(G && G.roster.includes(ME))) { const c = this.code; this.leave().then(() => { if (this.quickPending) quickMatch(); else alert(`Room ${c} is full (4 players).`); }); return; }
             // someone in the game left
-            if (G && !G.over) { const here = new Set(list.map(p => p.id)); const gone = G.roster.filter(id => !here.has(id));
+            if (G && !G.over) { const here = new Set(list.map(p => p.id)); const gone = G.roster.filter(id => !isBot(id) && !here.has(id));
                 if (gone.length && this.isHost) send('abort', { gid: G.gid, why: `${G.names[gone[0]] || 'A player'} left the game.` }); }
             if (this.quick) this.quickTick();
             this.render();
         },
-        lineup() {   // who's on which team, by join order (and each player's pick)
-            const red = [], blue = [], ps = this.players.slice(0, ROOM_MAX);
+        lineup() {   // who's on which team: bots keep their seat, then players by join order (and each player's pick)
+            const red = [], blue = [], bots = (this.settings.bots || []).map(b => ({ ...b, bot: true }));
+            bots.forEach(b => { const t = b.team === 'red' ? red : blue; if (t.length < 2) t.push(b); });
+            const ps = this.players.slice(0, ROOM_MAX - red.length - blue.length);
             ps.forEach(p => { if (p.team === 'red' && red.length < 2) red.push(p); else if (p.team === 'blue' && blue.length < 2) blue.push(p); });
             ps.forEach(p => { if (red.includes(p) || blue.includes(p)) return; (red.length <= blue.length && red.length < 2 ? red : blue.length < 2 ? blue : red).push(p); });
             return { red, blue };
@@ -197,24 +201,43 @@
             $('lobbyTitle').textContent = this.quick ? '⚡ ONLINE MATCH' : '🔒 PRIVATE ROOM';
             $('codeBox').classList.toggle('hidden', this.quick);
             $('roomCode').textContent = this.code;
-            const L = this.lineup(), slot = p => p ? `<div class="slot${p.id === ME ? ' me' : ''}">${p.id === this.hostId ? '👑 ' : ''}${esc(p.name || 'Player')}${p.id === ME ? ' (you)' : ''}</div>` : '<div class="slot empty">waiting…</div>';
+            const L = this.lineup(), slot = p => p ? (p.bot ? `<div class="slot bot">🤖 ${esc(p.name)} <small>${esc(p.level || 'normal')}</small>${this.isHost && !this.quick ? `<button class="x" data-unbot="${esc(p.id)}" title="Remove bot">✕</button>` : ''}</div>`
+                : `<div class="slot${p.id === ME ? ' me' : ''}">${p.id === this.hostId ? '👑 ' : ''}${esc(p.name || 'Player')}${p.id === ME ? ' (you)' : ''}</div>`) : '<div class="slot empty">waiting…</div>';
             $('teamRed').innerHTML = slot(L.red[0]) + slot(L.red[1]); $('teamBlue').innerHTML = slot(L.blue[0]) + slot(L.blue[1]);
+            document.querySelectorAll('.addbot').forEach(b => { b.classList.toggle('hidden', !this.isHost || this.quick); b.disabled = L[b.dataset.team].length >= 2; });
+            document.querySelectorAll('[data-botlvl]').forEach(b => { b.classList.toggle('on', b.dataset.botlvl === (this.settings.botLevel || 'normal')); b.disabled = !this.isHost || this.quick; });
             document.querySelectorAll('.pick').forEach(b => { b.classList.toggle('hidden', this.quick); b.disabled = (L[b.dataset.team].some(p => p.id === ME)) || L[b.dataset.team].length >= 2; });
             document.querySelectorAll('[data-rounds]').forEach(b => { b.classList.toggle('on', +b.dataset.rounds === this.settings.rounds); b.disabled = !this.isHost || this.quick; });
             document.querySelectorAll('[data-places]').forEach(b => { b.classList.toggle('on', b.dataset.places === this.settings.places); b.disabled = !this.isHost || this.quick; });
-            const n = Math.min(ROOM_MAX, this.players.length), busy = this.players.some(p => p.inGame) && !(G && G.roster.includes(ME));
+            const nb = (this.settings.bots || []).length, nh = Math.min(ROOM_MAX - nb, this.players.length), n = nh + nb, busy = this.players.some(p => p.inGame) && !(G && G.roster.includes(ME));
             let s;
             if (this.note) s = this.note;
             else if (busy) s = 'A game is in progress in this room. You can play the next one!';
-            else if (this.quick) s = n >= 4 ? '⚡ Match found! Starting…' : `🔎 Finding players… ${n} / 4`;
-            else if (n < 4) s = `${n} / 4 players. ${this.isHost ? 'Share the code with 3 friends!' : 'Waiting for more players…'}`;
+            else if (this.quick) { const left = Math.max(0, Math.ceil((BOT_WAIT_MS - (now() - (this.quickCreated || this.joinedAt))) / 1000));
+                s = n >= 4 ? '⚡ Match found! Starting…' : `🔎 Finding players… ${n} / 4` + (left > 0 ? ` · 🤖 bots fill the empty spots in ${left}s` : ' · 🤖 adding bots…'); }
+            else if (n < 4) s = `${n} / 4 players. ${this.isHost ? 'Share the code with friends, or add 🤖 bots to fill the spots.' : 'Waiting for more players…'}`;
             else s = this.isHost ? 'Everyone is here. Press start!' : 'Waiting for the host to start…';
             $('lobbyStatus').textContent = s;
             $('startBtn').classList.toggle('hidden', !this.isHost || this.quick);
             $('startBtn').disabled = n < 4 || busy;
         },
+        addBot(team) {
+            if (!this.isHost) return; const L = this.lineup(); if (L[team].length >= 2) return;
+            const taken = new Set((this.settings.bots || []).map(b => b.name)), name = BOT_NAMES.filter(n => !taken.has(n))[rand(BOT_NAMES.length - taken.size)] || 'Bot';
+            this.settings = { ...this.settings, bots: [...(this.settings.bots || []), { id: 'bot:' + Math.random().toString(36).slice(2, 8), name, team, level: this.settings.botLevel || 'normal' }] };
+            this.track(); this.render();
+        },
+        removeBot(id) { if (!this.isHost) return; this.settings = { ...this.settings, bots: (this.settings.bots || []).filter(b => b.id !== id) }; this.track(); this.render(); },
+        fillBots() {   // quick match: fill every empty seat with a bot
+            const L = this.lineup(), bots = [...(this.settings.bots || [])], taken = new Set(bots.map(b => b.name));
+            ['red', 'blue'].forEach(t => { for (let i = L[t].length; i < 2; i++) { const pool = BOT_NAMES.filter(n => !taken.has(n)), name = pool[rand(pool.length)]; taken.add(name);
+                bots.push({ id: 'bot:' + Math.random().toString(36).slice(2, 8), name, team: t, level: 'normal' }); } });
+            this.settings = { ...this.settings, bots }; this.track();
+        },
         pickTeam(t) { this.team = t; this.note = ''; this.track(); this.render(); },
-        setSetting(k, v) { if (!this.isHost) return; this.settings = { ...this.settings, [k]: v }; this.track(); this.render(); },
+        setSetting(k, v) { if (!this.isHost) return; this.settings = { ...this.settings, [k]: v };
+            if (k === 'botLevel') this.settings.bots = (this.settings.bots || []).map(b => ({ ...b, level: v }));
+            this.track(); this.render(); },
         async leave(silent) {
             clearTimeout(this.autoT); this.autoT = 0; this.quickPending = false;
             if (this.lobbyCh) { try { await this.lobbyCh.untrack(); sb.removeChannel(this.lobbyCh); } catch (e) {} this.lobbyCh = null; }
@@ -225,9 +248,11 @@
         // quick match: the room's host advertises it in a shared lobby until 4 players are in, then starts
         quickTick() {
             if (!this.isHost || !this.quick) return;
-            const n = Math.min(ROOM_MAX, this.players.length), busy = !!(G && !G.over);
-            if (this.lobbyCh) this.lobbyCh.track({ room: this.code, open: n < ROOM_MAX && !busy, count: n, created: this.quickCreated || this.joinedAt });
-            if (n >= ROOM_MAX && !busy) { if (!this.autoT) this.autoT = setTimeout(() => { this.autoT = 0; if (this.players.length >= ROOM_MAX && !(G && !G.over)) hostStart(); else this.quickTick(); }, 2500); }
+            const nb = (this.settings.bots || []).length, n = Math.min(ROOM_MAX, this.players.length + nb), busy = !!(G && !G.over);
+            const waited = now() - (this.quickCreated || this.joinedAt);
+            if (this.lobbyCh) this.lobbyCh.track({ room: this.code, open: n < ROOM_MAX && !busy && waited < BOT_WAIT_MS - 1500, count: n, created: this.quickCreated || this.joinedAt });
+            if (!busy && n < ROOM_MAX && waited >= BOT_WAIT_MS && this.players.length >= 1) { this.fillBots(); return this.quickTick(); }
+            if (n >= ROOM_MAX && !busy) { if (!this.autoT) this.autoT = setTimeout(() => { this.autoT = 0; if (Math.min(ROOM_MAX, this.players.length + (this.settings.bots || []).length) >= ROOM_MAX && !(G && !G.over)) hostStart(); else this.quickTick(); }, 2500); }
             else { clearTimeout(this.autoT); this.autoT = 0; }
         }
     };
@@ -253,10 +278,13 @@
     // ======================================================================
     let G = null, R = null, TB = null;
     const EVENTS = ['start', 'round', 'commit', 'word', 'guess', 'res', 'reveal', 'needReveal', 'verdict', 'tb', 'tbc', 'tbend', 'tbr', 'tbv', 'final', 'abort', 'lobby'];
-    function send(ev, payload) { payload = { ...payload, from: ME }; try { Room.ch && Room.ch.send({ type: 'broadcast', event: ev, payload }); } catch (e) {} handle(ev, payload); }
+    function send(ev, payload) { return sendAs(ME, ev, payload); }
+    function sendAs(who, ev, payload) { payload = { ...payload, from: who }; try { Room.ch && Room.ch.send({ type: 'broadcast', event: ev, payload }); } catch (e) {} handle(ev, payload); }
     const teamOf = id => G && (G.teams.red.includes(id) ? 'red' : G.teams.blue.includes(id) ? 'blue' : null);
     const other = t => t === 'red' ? 'blue' : 'red';
-    const pubOf = id => { const p = Room.players.find(x => x.id === id); return p && p.pub; };
+    const isBot = id => typeof id === 'string' && id.startsWith('bot:');
+    const controls = id => id === ME || (isBot(id) && Room.isHost);      // the host's browser plays the bots
+    const pubOf = id => { if (isBot(id)) { const h = Room.players.find(x => x.id === Room.hostId); return h ? h.pub : myPub; } const p = Room.players.find(x => x.id === id); return p && p.pub; };
     const newTeam = () => ({ words: [], guesses: [], oks: [], stage: 'wait', deadline: 0, solved: false, failed: false });
 
     // ---------- host ----------
@@ -264,9 +292,10 @@
         if (!Room.isHost || (G && !G.over)) return;
         const L = Room.lineup(); if (L.red.length < 2 || L.blue.length < 2) return;
         const teams = { red: L.red.map(p => p.id), blue: L.blue.map(p => p.id) }, names = {};
-        [...L.red, ...L.blue].forEach(p => { names[p.id] = p.name || 'Player'; });
+        [...L.red, ...L.blue].forEach(p => { names[p.id] = p.bot ? '🤖 ' + p.name : (p.name || 'Player'); });
+        const bots = {}; [...L.red, ...L.blue].filter(p => p.bot).forEach(p => { bots[p.id] = BOT_SKILL[p.level] || BOT_SKILL.normal; });
         const first = rand(2) ? 'us' : 'world';
-        send('start', { gid: Room.code + ':' + now(), teams, names, rounds: Room.settings.rounds, places: Room.settings.places, first });
+        send('start', { gid: Room.code + ':' + now(), teams, names, bots, rounds: Room.settings.rounds, places: Room.settings.places, first });
     }
     function hostRound(r) {
         if (!Room.isHost || !G) return;
@@ -331,7 +360,7 @@
         if (ev === 'start') {
             if (G && G.gid === p.gid) return;
             if (![...p.teams.red, ...p.teams.blue].includes(ME)) { Room.note = 'A game started without you. You can join the next one!'; Room.render(); return; }
-            G = { gid: p.gid, teams: p.teams, names: p.names, rounds: p.rounds, places: p.places, first: p.first, roster: [...p.teams.red, ...p.teams.blue], score: { red: 0, blue: 0 }, log: [], used: [], usedQ: [], r: 0, over: false };
+            G = { gid: p.gid, teams: p.teams, names: p.names, bots: p.bots || {}, rounds: p.rounds, places: p.places, first: p.first, roster: [...p.teams.red, ...p.teams.blue], score: { red: 0, blue: 0 }, log: [], used: [], usedQ: [], r: 0, over: false };
             R = null; TB = null; Room.note = ''; Room.track(); clearTimeout(Room.autoT); Room.autoT = 0;
             if (Room.lobbyCh) Room.quickTick();
             show('game'); renderGame();
@@ -342,18 +371,19 @@
         const from = p.from;
         switch (ev) {
             case 'round': {
-                if (R && R.r === p.r) { if (ME === R.picker && R.commitMsg) send('commit', R.commitMsg); return; }
+                if (R && R.r === p.r) { if (controls(R.picker) && R.commitMsg) sendAs(R.picker, 'commit', R.commitMsg); return; }
                 G.r = p.r; G.used = p.used || G.used;
                 R = { r: p.r, kind: p.kind, givers: p.givers, picker: p.picker, guessers: { red: G.teams.red.find(x => x !== p.givers.red), blue: G.teams.blue.find(x => x !== p.givers.blue) },
                     teams: { red: newTeam(), blue: newTeam() }, hash: null, answer: null, startedAt: now() };
                 TB = null; show('game'); renderGame();
-                if (ME === R.picker) pickSecret();
+                R.sched = {};
+                if (controls(R.picker)) pickSecret();
                 break;
             }
             case 'commit': {
                 if (!R || R.r !== p.r || R.hash || from !== R.picker) return;
                 R.hash = p.hash;
-                if (ME === R.givers.blue && ME !== R.picker) { try { const o = await open(pubOf(R.picker), p.box); R.answer = o.answer; } catch (e) { console.warn('[ClueDuo] decrypt', e); } }
+                if (controls(R.givers.blue) && !controls(R.picker)) { try { const o = await open(pubOf(R.picker), p.box); R.answer = o.answer; } catch (e) { console.warn('[ClueDuo] decrypt', e); } }
                 ['red', 'blue'].forEach(t => { const T = R.teams[t]; T.stage = 'word'; T.deadline = now() + WORD_SECS * 1000; });
                 renderGame(); if (amGiver()) { drawShape(R.answer, R.kind); focusInput(); }
                 break;
@@ -367,7 +397,7 @@
             case 'guess': {
                 const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage !== 'guess' || p.i !== T.guesses.length || from !== R.guessers[p.team]) return;
                 T.guesses.push(String(p.guess || '').slice(0, 40)); T.stage = 'check';
-                if (ME === R.givers[p.team]) { const ok = isRight(p.guess, R.answer, R.kind); send('res', { gid: G.gid, r: R.r, team: p.team, i: p.i, ok }); }
+                if (controls(R.givers[p.team])) { const ok = isRight(p.guess, R.answer, R.kind); sendAs(R.givers[p.team], 'res', { gid: G.gid, r: R.r, team: p.team, i: p.i, ok }); }
                 renderGame(); break;
             }
             case 'res': {
@@ -401,14 +431,17 @@
                 if (from !== Room.hostId) return;
                 if (TB && TB.r === p.r && TB.k === p.k) return;
                 G.usedQ.push(p.qid);
-                TB = { r: p.r, k: p.k, qid: p.qid, sudden: p.sudden, deadline: now() + TB_SECS * 1000, commits: {}, reveals: {}, mine: null, ended: false };
-                renderTB(); break;
+                TB = { r: p.r, k: p.k, qid: p.qid, sudden: p.sudden, deadline: now() + TB_SECS * 1000, commits: {}, reveals: {}, mine: null, ended: false, bot: {} };
+                renderTB();
+                if (Room.isHost) G.roster.filter(isBot).forEach(id => setTimeout(() => Bot.trivia(id, TB, p), 2500 + Math.random() * 9000));
+                break;
             }
             case 'tbc': if (TB && TB.r === p.r && TB.k === p.k && !TB.ended && G.roster.includes(from)) TB.commits[from] = p.hash; break;
             case 'tbend': {
                 if (!TB || TB.r !== p.r || TB.k !== p.k || from !== Room.hostId) return;
                 TB.ended = true; $('tbIn').disabled = true; $('tbBtn').disabled = true; $('tbT').textContent = '✓';
                 if (TB.mine) send('tbr', { gid: G.gid, r: TB.r, k: TB.k, ans: TB.mine.ans, salt: TB.mine.salt });
+                if (Room.isHost) Object.entries(TB.bot).forEach(([id, b]) => sendAs(id, 'tbr', { gid: G.gid, r: TB.r, k: TB.k, ans: b.ans, salt: b.salt }));
                 $('tbMsg').textContent = '⏳ Revealing answers…'; $('tbMsg').className = 'msg';
                 if (Room.isHost) setTimeout(hostTBScore, 2500);
                 break;
@@ -447,13 +480,87 @@
         for (let i = 0; i < 20 && !box; i++) { const pub = pubOf(R.givers.blue); if (pub) { try { box = await seal(pub, { answer }); } catch (e) {} } if (!box) await new Promise(r => setTimeout(r, 300)); }
         if (!R || R.r !== r) return;
         R.commitMsg = { gid: G.gid, r, hash, box };
-        send('commit', R.commitMsg);
+        sendAs(R.picker, 'commit', R.commitMsg);
     }
     function maybeReveal(force) {
-        if (!R || ME !== R.picker || !R.answer || R.revealSent && !force) return;
+        if (!R || !controls(R.picker) || !R.answer || R.revealSent && !force) return;
         if (R.teams.red.stage !== 'done' || R.teams.blue.stage !== 'done') return;
-        R.revealSent = true; send('reveal', { gid: G.gid, r: R.r, answer: R.answer, salt: R.salt });
+        R.revealSent = true; sendAs(R.picker, 'reveal', { gid: G.gid, r: R.r, answer: R.answer, salt: R.salt });
     }
+
+    setInterval(() => { if (Room.code && $('lobby').classList.contains('active')) { if (Room.quick) Room.quickTick(); Room.render(); } }, 1000);
+
+    // ======================================================================
+    // BOTS: what they know comes from the site's clue banks (DUO_DATA.know)
+    // ======================================================================
+    const Bot = (function () {
+        const KNOW = {}, DF = {};
+        Object.entries(D.know).forEach(([p, s]) => { const m = new Map(); s.split(' ').forEach(e => { const i = e.lastIndexOf(':'); if (i > 0) m.set(e.slice(0, i), +e.slice(i + 1) / 2); }); KNOW[p] = m; m.forEach((w, k) => { DF[k] = (DF[k] || 0) + 1; }); });
+        const N = Object.keys(KNOW).length, idf = k => Math.log((N + 1) / ((DF[k] || 0) + 0.5));
+        const GIVE = {}; Object.entries(D.give).forEach(([p, str]) => { GIVE[p] = str.split(' ').filter(Boolean).map(w => ({ w: w.replace(/^~/, ''), k: norm(w), tier: w[0] === '~' ? 2 : 1 })); });
+        // every bot knows only part of the clue bank (Hard bots know more), so bot teammates don't read each other's minds
+        const h01 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+        let mind = null;   // which bot is thinking right now
+        const knows = (place, k, wt) => !mind || h01(mind.id + '|' + place + '|' + k) < Math.min(0.97, 0.12 + mind.skill * 0.55 + (wt - 1) * 0.1);
+        const think = (id, fn) => { const prev = mind; mind = { id, skill: (G && G.bots[id]) || 0.75 }; try { return fn(); } finally { mind = prev; } };
+        const deck = kind => kind === 'us' ? STATES : COUNTRIES;
+        const KK = (place, kind) => (kind === 'world' && place === 'Georgia') ? 'Georgia (country)' : place;   // the state and the country share a name
+        function fit(word, place0, kind) {   // how strongly one clue word points to a place
+            const place = KK(place0, kind), m = KNOW[place]; if (!m) return 0;
+            const w = norm(word); if (!w) return 0;
+            if (m.has(w)) return knows(place, w, m.get(w)) ? m.get(w) * idf(w) : 0;
+            let best = 0;
+            if (w.length >= 4) m.forEach((wt, k) => { if (k.length < 4 || !knows(place, k, wt)) return; let s = 0;
+                if (k.startsWith(w) || w.startsWith(k)) s = 0.75; else if (w.length >= 6 && k.length >= 6 && k.slice(0, 5) === w.slice(0, 5)) s = 0.6; else if (w.length >= 6 && Math.abs(k.length - w.length) <= 1 && lev(k, w) <= 1) s = 0.6;
+                if (s) best = Math.max(best, s * wt * idf(k)); });
+            const pl = A.match(word, kind === 'us' ? 'states' : 'countries') || A.match(word, kind === 'us' ? 'countries' : 'states');   // a neighbor's name
+            if (pl && D.adj[place] && D.adj[place].includes(pl) && knows(place, 'nb:' + pl, 3)) best = Math.max(best, 2 * idf(norm(pl)));
+            return best;
+        }
+        function ranking(words, kind, exclude) {
+            return deck(kind).filter(p => !exclude.includes(p)).map(p => ({ p, s: words.reduce((a, w) => a + fit(w, p, kind), 0) + Math.random() * 0.01 })).sort((a, b) => b.s - a.s);
+        }
+        function guess(words, kind, tried, skill) {
+            const r = ranking(words, kind, tried);
+            if (!r.length) return '';
+            if (r[0].s < 0.05) return r[rand(Math.min(r.length, 25))].p;                    // no idea: a hunch
+            if (Math.random() < skill) return r[0].p;
+            const near = r.slice(1, 5).filter(x => x.s > r[0].s * 0.35);
+            return near.length ? near[rand(near.length)].p : r[0].p;
+        }
+        function clue(answer, kind, used, tried, skill) {
+            const key = KK(answer, kind), m = KNOW[key] || new Map();
+            const cands = (GIVE[key] || []).filter(c => knows(key, c.k, m.get(c.k) || 2) && !used.some(u => norm(u) === c.k) && !clueProblem(c.w, answer, kind, used));
+            if (!cands.length) return null;
+            // pick the word that makes the answer stand out most (as this bot sees it), preferring clean one-word names
+            const scored = cands.map(c => { const r = ranking(used.concat(c.w), kind, tried); const me = r.find(x => x.p === answer), top = r.find(x => x.p !== answer);
+                return { w: c.w, m: ((me ? me.s : 0) - (top ? top.s : 0)) * (c.tier === 2 ? 0.6 : 1) }; }).sort((a, b) => b.m - a.m);
+            const pick = Math.random() < skill ? scored[0] : scored[rand(Math.min(6, scored.length))];
+            return pick.w;
+        }
+        function drive(tm) {
+            const T = R.teams[tm], giver = R.givers[tm], guesser = R.guessers[tm];
+            const act = (key, delay, fn) => { const k = tm + key; if (!R.sched[k]) R.sched[k] = now() + delay; else if (R.sched[k] > 0 && now() >= R.sched[k]) { R.sched[k] = -1; fn(); } };
+            if (T.stage === 'word' && isBot(giver) && R.answer) act(':w' + T.words.length, 2500 + Math.random() * 4500, () => {
+                if (T.stage !== 'word') return;
+                const w = think(giver, () => clue(R.answer, R.kind, T.words.filter(x => !x.pass).map(x => x.w), T.guesses.filter(Boolean).map(g => A.match(g, poolOf(R.kind))).filter(Boolean), G.bots[giver] || 0.75));
+                sendAs(giver, 'word', w ? { gid: G.gid, r: R.r, team: tm, i: T.words.length, word: w } : { gid: G.gid, r: R.r, team: tm, i: T.words.length, pass: true });
+            });
+            if (T.stage === 'guess' && isBot(guesser)) act(':g' + T.guesses.length, 2000 + Math.random() * 4500, () => {
+                if (T.stage !== 'guess') return;
+                const tried = T.guesses.map(g => A.match(g, poolOf(R.kind))).filter(Boolean);
+                sendAs(guesser, 'guess', { gid: G.gid, r: R.r, team: tm, i: T.guesses.length, guess: think(guesser, () => guess(T.words.filter(x => !x.pass).map(x => x.w), R.kind, tried, G.bots[guesser] || 0.75)) });
+            });
+        }
+        async function trivia(id, tb, p) {
+            if (!TB || TB !== tb || TB.ended) return;
+            const q = D.trivia.find(x => x.id === p.qid), rare = q.all.filter(x => !q.common.includes(x)), skill = G.bots[id] || 0.75;
+            const ans = (Math.random() < 0.35 + skill * 0.4 && rare.length) ? rare[rand(rare.length)] : q.common[rand(q.common.length)];
+            const s = salt(); TB.bot[id] = { ans, salt: s };
+            sendAs(id, 'tbc', { gid: G.gid, r: TB.r, k: TB.k, hash: await sha(`${G.gid}|tb${TB.r}.${TB.k}|${id}|${ans}|${s}`) });
+        }
+        return { drive, trivia, guess, clue, ranking, think };
+    })();
 
     // ---------- my actions ----------
     const myTeam = () => teamOf(ME);
@@ -500,6 +607,8 @@
             if (mine && mine.stage === 'guess' && amGuesser() && t > mine.deadline && mine.blankSent !== mine.guesses.length) { mine.blankSent = mine.guesses.length; send('guess', { gid: G.gid, r: R.r, team: myTeam(), i: mine.guesses.length, guess: '' }); }
             paintTimer();
         }
+        // the host's browser plays the bots
+        if (Room.isHost && R && R.hash && !R.verdict) ['red', 'blue'].forEach(tm => Bot.drive(tm));
         // the host keeps things moving if someone's connection drops
         if (Room.isHost && R) {
             if (!R.hash && t - R.startedAt > 4000 && !R.roundResent) { R.roundResent = true; Room.ch && Room.ch.send({ type: 'broadcast', event: 'round', payload: { gid: G.gid, r: R.r, kind: R.kind, givers: R.givers, picker: R.picker, used: G.used, from: ME } }); }
@@ -616,6 +725,9 @@
     document.querySelectorAll('[data-rounds]').forEach(b => b.onclick = () => Room.setSetting('rounds', +b.dataset.rounds));
     document.querySelectorAll('[data-places]').forEach(b => b.onclick = () => Room.setSetting('places', b.dataset.places));
     $('startBtn').onclick = () => { SND.click(); hostStart(); };
+    document.querySelectorAll('.addbot').forEach(b => b.onclick = () => { SND.click(); Room.addBot(b.dataset.team); });
+    document.querySelectorAll('[data-botlvl]').forEach(b => b.onclick = () => Room.setSetting('botLevel', b.dataset.botlvl));
+    document.querySelector('.teams').addEventListener('click', e => { const x = e.target.closest('[data-unbot]'); if (x) Room.removeBot(x.dataset.unbot); });
     $('playBtn').onclick = submitPlay;
     $('playIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitPlay(); } });
     $('playIn').addEventListener('paste', e => { if (amGiver()) e.preventDefault(); });
@@ -626,5 +738,5 @@
     const qp = new URLSearchParams(location.search).get('room');
     if (qp && /^[A-Za-z]{4}$/.test(qp)) { show('menu'); setTimeout(() => { if (!$('nameIn').value.trim()) { $('nameIn').focus(); $('nameIn').placeholder = 'Pick a name, then press Join'; $('codeIn').value = qp.toUpperCase(); } else Room.open(qp); }, 50); }
 
-    window.ClueDuo = { __send: send, clueProblem, bannedFor, isRight, state: () => ({ G, R, TB, room: { code: Room.code, host: Room.hostId, players: Room.players.length } }), me: ME, submitPlay, submitTB };
+    window.ClueDuo = { Bot, __send: send, clueProblem, bannedFor, isRight, state: () => ({ G, R, TB, room: { code: Room.code, host: Room.hostId, players: Room.players.length } }), me: ME, submitPlay, submitTB };
 })();
