@@ -860,7 +860,7 @@
         const tb = giver && R.answer ? tabooOf(R.answer, R.kind) : [];
         $('tabooCard').classList.toggle('hidden', !tb.length);
         $('tabooCard').innerHTML = tb.length ? `<b>🚫 OFF LIMITS</b> its name, nicknames, ${R.kind === 'us' ? 'state abbreviation' : 'nationality, other-language names'} and these cities: ${tb.slice(0, 14).map(esc).join(' · ')}${tb.length > 14 ? ` · +${tb.length - 14} more` : ''}` : '';
-        $('kindWord').textContent = kindWord;
+        $('kindWord').textContent = 'question';
         $('words').innerHTML = T.words.length ? T.words.map((w, i) => `<span class="word${w.pass ? ' pass' : ''}"><i>${i + 1}</i>${w.hidden ? '🔒' : w.pass ? 'no clue (time)' : esc(w.w)}</span>`).join('') : `<span class="small muted">${T.stage === 'wait' ? 'Locking in the secret place…' : giver ? 'Type your first clue word below.' : 'Waiting for the first clue…'}</span>`;
         const wrong = T.guesses.filter((g, i) => T.oks[i] === false);
         $('wrongLine').classList.toggle('hidden', !wrong.length); $('wrongs').innerHTML = wrong.map(g => `<span class="wrong">${esc(g || '(no guess)')}</span>`).join(' ');
