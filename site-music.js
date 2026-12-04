@@ -13,7 +13,12 @@
         { file: 'awestruck.mp3', title: 'Awestruck', by: 'isaiah658' },
         { file: 'stage-select-mix.mp3', title: 'Sci-fi Puzzle Stage Select (mix)', by: 'glitchart, MintoDog, Joth & ERH' },
         { file: 'gone-fishin.mp3', title: "Gone Fishin'", by: 'Memoraphile' },
-        { file: 'nighttime-solitude.mp3', title: 'Nighttime Solitude', by: 'celestialghost8' }
+        { file: 'nighttime-solitude.mp3', title: 'Nighttime Solitude', by: 'celestialghost8' },
+        { file: 'out-there.mp3', title: 'Out There', by: 'yd' },
+        { file: 'observing-the-star.mp3', title: 'Observing the Star', by: 'yd' },
+        { file: 'space-echo.mp3', title: 'Space Echo', by: 'Centurion_of_war' },
+        { file: 'outer-space-loop.mp3', title: 'Outer Space Loop', by: 'wipics' },
+        { file: 'spacy-loop.mp3', title: 'SpacyLoop', by: 'ElectronicFreaker' }
     ];
     const base = (document.currentScript && document.currentScript.src.replace(/site-music\.js.*$/, '')) || '';
     const VOL = 0.3, KEY = 'geo_music_on', SKEY = 'geo_music_state';
