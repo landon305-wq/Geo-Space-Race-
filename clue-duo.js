@@ -73,12 +73,25 @@
         const w = String(raw || '').trim();
         if (!w) return 'Type a clue word.';
         if (/\s/.test(w)) return 'One word only! No spaces.';
-        if (!/^[\p{L}\p{N}'’.-]+$/u.test(w)) return 'Use letters only: one plain word.';
+        if (/[\u200B-\u200F\u2060\uFEFF\u00AD]/.test(w)) return 'Hidden characters aren\'t allowed.';
+        if (!/^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u017F0-9'’.-]+$/.test(w)) return 'Use normal letters only: one plain English word.';
         const n = norm(w);
         if (n.length < 2) return 'That word is too short.';
         if (n.length > 24) return 'That word is too long.';
         if ((prev || []).some(p => norm(p) === n)) return 'You already used that word.';
         const B = bannedFor(answer, kind), sk = A.soundKey(n);
+        // capital letters hiding a hint inside a word ("delmarVA", "bigTEXan")
+        const caps = (w.slice(1).match(/[A-Z]{2,}/g) || []).map(c => c.toLowerCase());
+        if (caps.some(c => B.whole.includes(c) || B.toks.some(t => t === c || (c.length >= 3 && t.startsWith(c))))) return `🚫 "${w}" hides part of the answer in capital letters.`;
+        // disguised spellings: numbers for letters (T3xas), stretched letters (Texxxas), backwards (saxet), scrambled
+        const leet = norm(w.toLowerCase().replace(/0/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/[4@]/g, 'a').replace(/[5$]/g, 's').replace(/7/g, 't').replace(/8/g, 'b').replace(/9/g, 'g'));
+        const squash = x => x.replace(/(.)\1+/g, '$1'), rev = x => [...x].reverse().join(''), sorted = x => [...x].sort().join('');
+        const disguises = [...new Set([leet, squash(n), squash(leet), rev(n), rev(leet)])].filter(v => v && v !== n);
+        for (const v of disguises) for (const b of [...B.whole, ...B.toks]) {
+            if (b.length < 3) continue;
+            if (v === b || squash(v) === squash(b) || (b.length >= 4 && v.includes(b)) || (b.length >= 6 && lev(v, b) <= 1)) return `🚫 "${w}" is the name in disguise.`;
+        }
+        for (const b of B.toks) if (b.length >= 5 && n.length === b.length && sorted(n) === sorted(b)) return `🚫 "${w}" is the name scrambled.`;
         for (const b of B.whole) { if (n === b) return n === norm(answer) ? `🚫 That's the answer! Describe it without naming it.` : `🚫 "${w}" is another name for it (or comes from its name).`; }
         for (const b of B.toks) {
             if (n === b) return `🚫 "${w}" is part of the name. Pick a different word.`;
@@ -103,6 +116,7 @@
         }
         return null;
     }
+    const plainCase = w => { const s2 = String(w || '').toLowerCase(); return s2.charAt(0).toUpperCase() + s2.slice(1); };
     const isRight = (guess, answer, kind) => !!guess && A.match(guess, poolOf(kind)) === answer;
 
     // ---------- crypto helpers ----------
@@ -118,6 +132,11 @@
         return crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, myKeys.privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     }
     async function seal(pubJwk, obj) { const k = await sharedKey(pubJwk), iv = crypto.getRandomValues(new Uint8Array(12)); return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(obj)))) }; }
+    const aesCache = {};
+    const newKey = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+    const aes = k => aesCache[k] || (aesCache[k] = crypto.subtle.importKey('raw', unb64(k), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']));
+    async function lock(k, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)); return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(k), new TextEncoder().encode(JSON.stringify(obj)))) }; }
+    async function unlock(k, box) { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, await aes(k), unb64(box.ct)))); }
     async function open(pubJwk, box) { const k = await sharedKey(pubJwk); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, k, unb64(box.ct)))); }
 
     // ---------- sound + sky ----------
@@ -338,7 +357,7 @@
     // GAME (state + events)
     // ======================================================================
     let G = null, R = null, TB = null;
-    const EVENTS = ['start', 'round', 'commit', 'word', 'guess', 'res', 'reveal', 'needReveal', 'verdict', 'tb', 'tbc', 'tbend', 'tbr', 'tbv', 'final', 'abort', 'lobby'];
+    const EVENTS = ['start', 'round', 'commit', 'tkey', 'tkeyReveal', 'word', 'guess', 'res', 'reveal', 'needReveal', 'verdict', 'tb', 'tbc', 'tbend', 'tbr', 'tbv', 'final', 'abort', 'lobby'];
     function send(ev, payload) { return sendAs(ME, ev, payload); }
     function sendAs(who, ev, payload) { payload = { ...payload, from: who }; try { Room.ch && Room.ch.send({ type: 'broadcast', event: ev, payload }); } catch (e) {} handle(ev, payload); }
     const teamOf = id => G && (G.teams.red.includes(id) ? 'red' : G.teams.blue.includes(id) ? 'blue' : null);
@@ -365,17 +384,20 @@
         send('round', { gid: G.gid, r, kind, givers, picker: givers.red, used: G.used });
     }
     function hostVerdict() {
-        if (!Room.isHost || !R || R.verdictSent || !R.answer) return;
+        if (!Room.isHost || !R || R.verdictSent || !R.answer || !R.revealed) return;
+        const keysIn = ['red', 'blue'].every(t => R.keyIn && R.keyIn[t]);
+        if (!keysIn && now() - (R.revealAt || now()) < 6000) { clearTimeout(R.vT); R.vT = setTimeout(hostVerdict, 1000); return; }
         R.verdictSent = true;
         const out = {};
         ['red', 'blue'].forEach(t => {
             const T = R.teams[t], flags = [];
             const prev = [];
-            T.words.forEach(w => { if (w.pass) return; const p = clueProblem(w.w, R.answer, R.kind, prev); if (p) flags.push(`banned clue "${w.w}"`); prev.push(w.w); });
+            if (!(R.keyIn && R.keyIn[t]) || T.words.some(w => w.hidden || w.bad)) flags.push('didn\'t unlock its clues for checking');
+            T.words.forEach(w => { if (w.pass || w.hidden) return; const p = clueProblem(w.w, R.answer, R.kind, prev); if (p) flags.push(`banned clue "${w.w}"`); prev.push(w.w); });
             const lastGuess = T.guesses[T.guesses.length - 1];
             if (T.solved && !isRight(lastGuess, R.answer, R.kind)) flags.push('marked a wrong guess as correct');
             const n = T.words.length;
-            out[t] = { n, solved: T.solved && !flags.length, flags, count: flags.length ? 99 : T.solved ? n : MAX_WORDS + 1, words: T.words.map(w => w.pass ? '(no clue)' : w.w), guesses: T.guesses };
+            out[t] = { n, solved: T.solved && !flags.length, flags, count: flags.length ? 99 : T.solved ? n : MAX_WORDS + 1, words: T.words.map(w => w.hidden ? '(locked)' : w.pass ? '(no clue)' : w.w), guesses: T.guesses };
         });
         const winner = out.red.count < out.blue.count ? 'red' : out.blue.count < out.red.count ? 'blue' : 'tie';
         const score = { ...G.score }; if (winner !== 'tie') score[winner]++;
@@ -443,21 +465,39 @@
                 if (!R || R.r !== p.r || R.hash || from !== R.picker) return;
                 R.hash = p.hash;
                 if (controls(R.givers.blue) && !controls(R.picker)) { try { const o = await open(pubOf(R.picker), p.box); R.answer = o.answer; } catch (e) { console.warn('[ClueDuo] decrypt', e); } }
+                R.tk = R.tk || {}; R.keyIn = {};
+                for (const t of ['red', 'blue']) if (controls(R.givers[t])) {     // team chat is locked so the other team can't read it
+                    const k = newKey(); R.tk[t] = k;
+                    seal(pubOf(R.guessers[t]), { k }).then(box => sendAs(R.givers[t], 'tkey', { gid: G.gid, r: R.r, team: t, box })).catch(e => console.warn('[ClueDuo] tkey', e));
+                }
                 ['red', 'blue'].forEach(t => { const T = R.teams[t]; T.stage = 'word'; T.deadline = now() + WORD_SECS * 1000; });
                 renderGame(); if (amGiver()) { drawShape(R.answer, R.kind); focusInput(); }
                 break;
             }
+            case 'tkey': {
+                if (!R || R.r !== p.r || from !== R.givers[p.team] || !controls(R.guessers[p.team]) || (R.tk && R.tk[p.team])) return;
+                try { const o = await open(pubOf(R.givers[p.team]), p.box); R.tk = R.tk || {}; R.tk[p.team] = o.k; await readTeam(p.team); } catch (e) { console.warn('[ClueDuo] team key', e); }
+                break;
+            }
+            case 'tkeyReveal': {     // after the round, each team's key is shared so everyone can check the clues
+                if (!R || R.r !== p.r || from !== R.givers[p.team] || !p.k) return;
+                R.tk = R.tk || {}; if (!R.tk[p.team]) R.tk[p.team] = p.k;
+                if (R.tk[p.team] !== p.k) return;
+                await readTeam(p.team); R.keyIn = R.keyIn || {}; R.keyIn[p.team] = true; hostVerdict();
+                break;
+            }
             case 'word': {
                 const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage !== 'word' || p.i !== T.words.length || from !== R.givers[p.team]) return;
-                T.words.push({ w: p.pass ? '' : String(p.word).slice(0, 30), pass: !!p.pass }); T.stage = 'guess'; T.deadline = now() + GUESS_SECS * 1000;
+                T.words.push({ box: p.box, hidden: true, w: '', pass: false }); T.stage = 'guess'; T.deadline = now() + GUESS_SECS * 1000;
                 if (teamOf(ME) === p.team) { SND.word(); if (amGuesser()) focusInput(); }
-                renderGame(); break;
+                renderGame(); readTeam(p.team); break;
             }
             case 'guess': {
                 const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage !== 'guess' || p.i !== T.guesses.length || from !== R.guessers[p.team]) return;
-                T.guesses.push(String(p.guess || '').slice(0, 40)); T.stage = 'check';
-                if (controls(R.givers[p.team])) { const ok = isRight(p.guess, R.answer, R.kind); sendAs(R.givers[p.team], 'res', { gid: G.gid, r: R.r, team: p.team, i: p.i, ok }); }
-                renderGame(); break;
+                T.guesses.push(''); T.gbox = T.gbox || []; T.gbox[p.i] = p.box; T.stage = 'check';
+                renderGame(); await readTeam(p.team);
+                if (controls(R.givers[p.team]) && R.r === p.r) { const ok = isRight(T.guesses[p.i], R.answer, R.kind); sendAs(R.givers[p.team], 'res', { gid: G.gid, r: R.r, team: p.team, i: p.i, ok }); }
+                break;
             }
             case 'res': {
                 const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage === 'done') return;
@@ -469,14 +509,14 @@
                     else { T.stage = 'word'; T.deadline = now() + WORD_SECS * 1000; } }
                 if (teamOf(ME) === p.team) { if (T.solved) SND.right(); else SND.wrong(); if (amGiver() && T.stage === 'word') focusInput(); }
                 if (R.teams.red.stage === 'done' && R.teams.blue.stage === 'done') R.doneAt = now();
-                renderGame(); maybeReveal(); break;
+                renderGame(); maybeReveal(); shareKeys(); break;
             }
-            case 'needReveal': maybeReveal(true); break;
+            case 'needReveal': maybeReveal(true); shareKeys(true); break;
             case 'reveal': {
                 if (!R || R.r !== p.r || R.revealed || from !== R.picker) return;
                 const h = await sha(`${G.gid}|${R.r}|${p.answer}|${p.salt}`);
                 if (h !== R.hash) { if (Room.isHost) send('abort', { gid: G.gid, why: 'The secret place didn\'t match what was locked in, so the game was stopped.' }); return; }
-                R.answer = p.answer; R.revealed = true; hostVerdict(); break;
+                R.answer = p.answer; R.revealed = true; R.revealAt = now(); hostVerdict(); break;
             }
             case 'verdict': {
                 if (from !== Room.hostId || !R || R.r !== p.r) return;
@@ -545,6 +585,19 @@
         if (!R || !controls(R.picker) || !R.answer || R.revealSent && !force) return;
         if (R.teams.red.stage !== 'done' || R.teams.blue.stage !== 'done') return;
         R.revealSent = true; sendAs(R.picker, 'reveal', { gid: G.gid, r: R.r, answer: R.answer, salt: R.salt });
+    }
+    function shareKeys(force) {   // round over: unlock our team's clues for everyone
+        if (!R || (R.keysShared && !force) || R.teams.red.stage !== 'done' || R.teams.blue.stage !== 'done') return;
+        R.keysShared = true;
+        ['red', 'blue'].forEach(t => { if (controls(R.givers[t]) && R.tk && R.tk[t]) sendAs(R.givers[t], 'tkeyReveal', { gid: G.gid, r: R.r, team: t, k: R.tk[t] }); });
+    }
+    // read the clues/guesses of a team whose key we have
+    async function readTeam(team) {
+        if (!R || !R.tk || !R.tk[team]) return;
+        const T = R.teams[team], k = R.tk[team]; let changed = false;
+        for (const e of T.words) if (e.hidden && e.box) { try { const o = await unlock(k, e.box); e.pass = !!o.pass; e.w = o.pass ? '' : plainCase(String(o.w || '').slice(0, 30)); e.hidden = false; changed = true; } catch (err) { e.bad = true; } }
+        for (let i = 0; i < T.guesses.length; i++) { const b = T.gbox && T.gbox[i]; if (b && !b.done) { try { const o = await unlock(k, b); T.guesses[i] = String(o.g || '').slice(0, 40); b.done = true; changed = true; } catch (err) { b.bad = true; } } }
+        if (changed) renderGame();
     }
 
     setInterval(() => { if (Room.code && $('lobby').classList.contains('active')) { if (Room.quick) Room.quickTick(); Room.render(); } }, 1000);
@@ -633,16 +686,18 @@
         }
         function drive(tm) {
             const T = R.teams[tm], giver = R.givers[tm], guesser = R.guessers[tm];
+            if (!R.tk || !R.tk[tm] || T.words.some(x => x.hidden)) return;
             const act = (key, delay, fn) => { const k = tm + key; if (!R.sched[k]) R.sched[k] = now() + delay; else if (R.sched[k] > 0 && now() >= R.sched[k]) { R.sched[k] = -1; fn(); } };
             if (T.stage === 'word' && isBot(giver) && R.answer) act(':w' + T.words.length, 2500 + Math.random() * 4500, () => {
                 if (T.stage !== 'word') return;
                 const w = think(giver, () => clue(R.answer, R.kind, T.words.filter(x => !x.pass).map(x => x.w), T.guesses.filter(Boolean).map(g => A.match(g, poolOf(R.kind))).filter(Boolean), G.bots[giver] || 0.75));
-                sendAs(giver, 'word', w ? { gid: G.gid, r: R.r, team: tm, i: T.words.length, word: w } : { gid: G.gid, r: R.r, team: tm, i: T.words.length, pass: true });
+                const i = T.words.length, r = R.r; lock(R.tk[tm], w ? { w: plainCase(w) } : { pass: true }).then(box => sendAs(giver, 'word', { gid: G.gid, r, team: tm, i, box }));
             });
             if (T.stage === 'guess' && isBot(guesser)) act(':g' + T.guesses.length, 2000 + Math.random() * 4500, () => {
                 if (T.stage !== 'guess') return;
                 const tried = T.guesses.map(g => A.match(g, poolOf(R.kind))).filter(Boolean);
-                sendAs(guesser, 'guess', { gid: G.gid, r: R.r, team: tm, i: T.guesses.length, guess: think(guesser, () => guess(T.words.filter(x => !x.pass).map(x => x.w), R.kind, tried, G.bots[guesser] || 0.75)) });
+                const g = think(guesser, () => guess(T.words.filter(x => !x.pass).map(x => x.w), R.kind, tried, G.bots[guesser] || 0.75)), i = T.guesses.length, r = R.r;
+                lock(R.tk[tm], { g }).then(box => sendAs(guesser, 'guess', { gid: G.gid, r, team: tm, i, box }));
             });
         }
         async function trivia(id, tb, p) {
@@ -669,12 +724,15 @@
             const prob = clueProblem(v, R.answer, R.kind, T.words.filter(w => !w.pass).map(w => w.w));
             if (prob) { SND.bad(); playMsg(esc(prob), 'bad'); shake(); return; }
             $('playIn').value = ''; playMsg('');
-            send('word', { gid: G.gid, r: R.r, team: myTeam(), i: T.words.length, word: v });
+            const i = T.words.length, r = R.r, tm = myTeam();
+            lock(R.tk[tm], { w: plainCase(v) }).then(box => send('word', { gid: G.gid, r, team: tm, i, box }));
         } else if (amGuesser() && T.stage === 'guess') {
             if (!v) return;
             if (!A.match(v, poolOf(R.kind))) { SND.bad(); playMsg(`🤔 "${esc(v)}" isn't a ${R.kind === 'us' ? 'U.S. state' : 'country'} I know. Check the spelling.`, 'bad'); shake(); return; }
+            if (!R.tk || !R.tk[myTeam()]) { playMsg('Connecting to your teammate… try again in a second.', 'bad'); return; }
             $('playIn').value = ''; playMsg('');
-            send('guess', { gid: G.gid, r: R.r, team: myTeam(), i: T.guesses.length, guess: v });
+            const i = T.guesses.length, r = R.r, tm = myTeam();
+            lock(R.tk[tm], { g: v }).then(box => send('guess', { gid: G.gid, r, team: tm, i, box }));
         }
     }
     function shake() { const i = $('playIn'); i.classList.remove('shake'); void i.offsetWidth; i.classList.add('shake'); }
@@ -696,8 +754,8 @@
         if (R && $('game').classList.contains('active')) {
             const mine = R.teams[myTeam()];
             // my own timeouts
-            if (mine && mine.stage === 'word' && amGiver() && t > mine.deadline && mine.passFor !== mine.words.length) { mine.passFor = mine.words.length; send('word', { gid: G.gid, r: R.r, team: myTeam(), i: mine.words.length, pass: true }); }
-            if (mine && mine.stage === 'guess' && amGuesser() && t > mine.deadline && mine.blankSent !== mine.guesses.length) { mine.blankSent = mine.guesses.length; send('guess', { gid: G.gid, r: R.r, team: myTeam(), i: mine.guesses.length, guess: '' }); }
+            if (mine && mine.stage === 'word' && amGiver() && t > mine.deadline && mine.passFor !== mine.words.length) { mine.passFor = mine.words.length; const i = mine.words.length, r = R.r, tm = myTeam(); lock(R.tk[tm], { pass: true }).then(box => send('word', { gid: G.gid, r, team: tm, i, box })); }
+            if (mine && mine.stage === 'guess' && amGuesser() && t > mine.deadline && mine.blankSent !== mine.guesses.length) { mine.blankSent = mine.guesses.length; const i = mine.guesses.length, r = R.r, tm = myTeam(); if (R.tk && R.tk[tm]) lock(R.tk[tm], { g: '' }).then(box => send('guess', { gid: G.gid, r, team: tm, i, box })); }
             paintTimer();
         }
         // the host's browser plays the bots
@@ -747,7 +805,7 @@
         $('tabooCard').classList.toggle('hidden', !tb.length);
         $('tabooCard').innerHTML = tb.length ? `<b>🚫 OFF LIMITS</b> its name, nicknames, ${R.kind === 'us' ? 'state abbreviation' : 'nationality, other-language names'} and these cities: ${tb.slice(0, 14).map(esc).join(' · ')}${tb.length > 14 ? ` · +${tb.length - 14} more` : ''}` : '';
         $('kindWord').textContent = kindWord;
-        $('words').innerHTML = T.words.length ? T.words.map((w, i) => `<span class="word${w.pass ? ' pass' : ''}"><i>${i + 1}</i>${w.pass ? 'no clue (time)' : esc(w.w)}</span>`).join('') : `<span class="small muted">${T.stage === 'wait' ? 'Locking in the secret place…' : giver ? 'Type your first clue word below.' : 'Waiting for the first clue…'}</span>`;
+        $('words').innerHTML = T.words.length ? T.words.map((w, i) => `<span class="word${w.pass ? ' pass' : ''}"><i>${i + 1}</i>${w.hidden ? '🔒' : w.pass ? 'no clue (time)' : esc(w.w)}</span>`).join('') : `<span class="small muted">${T.stage === 'wait' ? 'Locking in the secret place…' : giver ? 'Type your first clue word below.' : 'Waiting for the first clue…'}</span>`;
         const wrong = T.guesses.filter((g, i) => T.oks[i] === false);
         $('wrongLine').classList.toggle('hidden', !wrong.length); $('wrongs').innerHTML = wrong.map(g => `<span class="wrong">${esc(g || '(no guess)')}</span>`).join(' ');
         const inp = $('playIn'), btn = $('playBtn');
@@ -834,5 +892,5 @@
     const qp = new URLSearchParams(location.search).get('room');
     if (qp && /^[A-Za-z]{4}$/.test(qp)) { show('menu'); setTimeout(() => { if (!$('nameIn').value.trim()) { $('nameIn').focus(); $('nameIn').placeholder = 'Pick a name, then press Join'; $('codeIn').value = qp.toUpperCase(); } else Room.open(qp); }, 50); }
 
-    window.ClueDuo = { Bot, __send: send, clueProblem, bannedFor, isRight, state: () => ({ G, R, TB, room: { code: Room.code, host: Room.hostId, players: Room.players.length } }), me: ME, submitPlay, submitTB };
+    window.ClueDuo = { Bot, __send: send, __lock: lock, clueProblem, bannedFor, isRight, state: () => ({ G, R, TB, room: { code: Room.code, host: Room.hostId, players: Room.players.length } }), me: ME, submitPlay, submitTB };
 })();
