@@ -94,7 +94,7 @@
         races100:   { label: 'Finish 100 races',                      goal: 100,   get: s => s.races },
         wins10:     { label: 'Win 10 races',                          goal: 10,    get: s => s.wins },
         rare50:     { label: 'Find 50 💎 rare answers',               goal: 50,    get: s => s.rare },
-        streak15:   { label: 'Get a 15-answer streak',                goal: 15,    get: s => s.bestStreak },
+        streak15:   { label: 'Get a 15-answer streak (carries over between races)',                goal: 15,    get: s => s.bestStreak },
         fast60:     { label: 'Finish a 15-point race in under 1:00',  goal: 1,     get: s => (s.best && s.best < 60000 ? 1 : 0) },
         humanwins3: { label: 'Win 3 races against real people',       goal: 3,     get: s => s.humanWins },
         daily7:     { label: 'Race the daily race on 7 different days', goal: 7,   get: s => s.dailyDays },
@@ -103,7 +103,7 @@
         // legendary
         rare1000:     { label: 'Find 1,000 💎 rare answers',                goal: 1000,   get: s => s.rare },
         wins250:      { label: 'Win 250 races',                            goal: 250,    get: s => s.wins },
-        streak40:     { label: 'Get a 40-answer streak',                   goal: 40,     get: s => s.bestStreak },
+        streak40:     { label: 'Get a 40-answer streak (carries over between races)',                   goal: 40,     get: s => s.bestStreak },
         fast30:       { label: 'Finish a 15-point race in under 0:30 without boosts', goal: 1, get: s => (s.bestNoBoost && s.bestNoBoost < 30000 ? 1 : 0) },
         fast25:       { label: 'Finish a 15-point race in under 0:25 without boosts', goal: 1, get: s => (s.bestNoBoost && s.bestNoBoost < 25000 ? 1 : 0) },
         races1000:    { label: 'Finish 1,000 races',                       goal: 1000,   get: s => s.races },

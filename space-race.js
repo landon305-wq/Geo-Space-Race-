@@ -1241,7 +1241,7 @@
         // 🟢 easy races only count toward rare answers (and cash): no races, wins, streaks or times
         if (raceMode !== 'easy') {
             st.races++; if (place === 1) st.wins++; if (place <= 3) st.podiums++;
-            st.bestStreak = Math.max(st.bestStreak, bestStreak);
+            st.bestStreak = Math.max(st.bestStreak, bestStreak, runBest);
         }
         st.rare += answerLog.filter(e => e.rare).length; st.answers += rightN;
         let pb = false;
@@ -1263,6 +1263,10 @@
     let racers = [];             // [{name, kind:'you'|'bot'|'ghost', color, splits, misses, finish, p, dp, knock, ...}]
     let me = null;
     let state = 'lobby';         // lobby | countdown | racing | finale | done
+    // career streak: right answers in a row across races (a miss or skip ends it; boosts and Easy Mode don't count)
+    const RUN_KEY = 'sr_run_streak';
+    let runStreak = (() => { try { return +localStorage.getItem(RUN_KEY) || 0; } catch (e) { return 0; } })(), runBest = 0;
+    const saveRunStreak = () => { try { localStorage.setItem(RUN_KEY, String(runStreak)); } catch (e) {} };
     let raceStart = 0, stalledUntil = 0, streak = 0, bestStreak = 0, attempts = 0, rightN = 0, landedBeforeMe = 0, answerLog = [];
     let lineupData = null, isOfficial = true, raceSeed = DAY;
     let suggestions = [], hiIdx = 0;
@@ -1334,7 +1338,7 @@
             field = TARGET === DAILY_TARGET ? lineupData : lineupData.map(f => f.kind !== 'ghost' ? f
                 : { ...f, kind: 'bot', skill: (BOT_SKILLS.find(sk => f.finish <= sk.mean * DAILY_TARGET * 1000 * 1.15) || BOT_SKILLS[BOT_SKILLS.length - 1]).label });
         }
-        qIndex = 0; streak = 0; bestStreak = 0; attempts = 0; rightN = 0; landedBeforeMe = 0; answerLog = []; stalledUntil = 0;
+        runBest = 0; qIndex = 0; streak = 0; bestStreak = 0; attempts = 0; rightN = 0; landedBeforeMe = 0; answerLog = []; stalledUntil = 0;
         FX.finaleStart = 0; FX.landedDust = false; FX.flagAt = 0; FX.confetti = [];
         racers = field.map((f, i) => ({
             ...f, lane: i, p: 0, dp: 0, knock: 0, count: 0, finished: false, place: 0,
@@ -1477,6 +1481,8 @@
     function onCorrect(pick) {
         const t = raceTime();
         streak++; bestStreak = Math.max(bestStreak, streak); rightN++;
+        if (raceMode !== 'easy') { runStreak++; runBest = Math.max(runBest, runStreak); saveRunStreak();
+            if (runStreak > 15) { const st = loadStats(); if (runStreak > st.bestStreak) { st.bestStreak = runStreak; saveStats(st); } } }   // keep long streaks even if you leave mid-race
         // distance: 1 per right answer, RARE answers to many-answer questions fly 2, and a 3+ streak adds ½
         const rare = !!(q.multi && q.rare.includes(pick));
         const boosted = streak >= 3;
@@ -1502,6 +1508,7 @@
         me.misses.push(Math.round(raceTime()));
         Room.send('miss', {});
         answerLog.push({ q, pick, ok: false });
+        if (raceMode !== 'easy') { runStreak = 0; saveRunStreak(); }
         streak = 0; $('sr-streak').textContent = '0'; $('sr-streak').classList.remove('hot');
         $('sr-input').className = 'bad';
         const right = q.multi ? `e.g. ${q.examples.join(' or ')}` : `It was ${q.answer}`;
