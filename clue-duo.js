@@ -793,8 +793,7 @@
             if (!R.hash && t - R.startedAt > 15000 && !R.aborted) { R.aborted = true; send('abort', { gid: G.gid, why: 'The clue giver lost connection.' }); }
             ['red', 'blue'].forEach(tm => { const T = R.teams[tm], O = R.teams[other(tm)];
                 if (T.stage !== 'done' && T.stage !== 'wait' && t > T.deadline + 10000 && !T.forced) { T.forced = true; send('res', { gid: G.gid, r: R.r, team: tm, fail: true }); }
-                // the other team already won it and this team can't even tie: end their round
-                if (T.stage === 'word' && O.stage === 'done' && O.solved && T.words.length >= O.words.length && !T.forced) { T.forced = true; send('res', { gid: G.gid, r: R.r, team: tm, fail: true, beaten: true }); } });
+                void O; });   // a team that can't win any more keeps playing unless it chooses Skip round
             if (R.doneAt && !R.revealed && t - R.doneAt > 5000 && !R.askedReveal) { R.askedReveal = true; send('needReveal', { gid: G.gid, r: R.r }); }
             if (R.doneAt && !R.revealed && t - R.doneAt > 15000 && !R.aborted) { R.aborted = true; send('abort', { gid: G.gid, why: 'The secret place couldn\'t be revealed (a player lost connection).' }); }
         }
