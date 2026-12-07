@@ -546,3 +546,6 @@ body {
 @property --my-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @keyframes srMySpin { to { --my-a: 360deg; } }
 @keyframes srMyGlow { 0%, 100% { box-shadow: 0 0 14px rgba(217,70,239,.35), 0 0 2px rgba(255,255,255,.4) inset; } 50% { box-shadow: 0 0 30px rgba(34,211,238,.55), 0 0 6px rgba(255,255,255,.6) inset; } }
+
+/* the site music player sits where you type on phones, so hide it during a race (music keeps playing) */
+body.sr-racing #site-music { display: none !important; }

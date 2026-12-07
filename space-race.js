@@ -1682,6 +1682,7 @@
 
     function showScreen(id) {
         document.querySelectorAll('.sr-screen').forEach(s => s.classList.toggle('active', s.id === id));
+        document.body.classList.toggle('sr-racing', id === 'sr-race');   // hides the music player so it can't cover the answer box
         $('sr-results').classList.add('hidden');
         if (id === 'sr-race') requestAnimationFrame(resize);
     }
