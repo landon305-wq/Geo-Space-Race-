@@ -132,7 +132,11 @@
     // Supernova used to need under 0:35; anyone who already earned it that way keeps it
     if (!G.novaKept) { if (G.bestNoBoost && G.bestNoBoost < 35000 && !G.owned.includes('supernova')) G.owned.push('supernova'); G.novaKept = 1; try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
     function load() { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return fresh(); } }
+    // cash is shared with the GeoSpace shop (Clue Duo, Elimination, character items) on other pages and tabs,
+    // so read the latest saved cash before every change and before saving
+    function syncCash() { try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); if (typeof d.cash === 'number') G.cash = d.cash; if (typeof d.earned === 'number') G.earned = Math.max(G.earned || 0, d.earned); } catch (e) {} }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
+    window.addEventListener('storage', e => { if (e.key === KEY) { syncCash(); try { if (overlay && !overlay.classList.contains('hidden')) render(); } catch (er) {} } });
 
     let statsFn = () => ({});                       // space-race.js supplies its stats (races, wins, rare, best…)
     let drawFn = null;                              // space-race.js supplies drawRocket
@@ -155,6 +159,7 @@
         let bonus = 0;
         if (G.bonusDay !== info.day) { G.bonusDay = info.day; bonus = DAILY_BONUS; }
         const total = base + bonus;
+        syncCash();
         G.cash += total; G.earned += total;
         if (!info.easy && !info.dnf && info.place === 1 && info.humans >= 2) G.humanWins++;
         if (!info.easy && !info.dnf && info.place === 1 && info.misses === 0) G.perfectWins++;
@@ -271,6 +276,7 @@
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlay && !overlay.classList.contains('hidden')) close(); });
     }
     function action(act, id) {
+        syncCash();
         if (act === 'boost1' || act === 'boostpack') {
             const n = act === 'boost1' ? 1 : BOOST_PACK.n, price = boostCost(act !== 'boost1');
             if (G.cash < price) return toast(`You need ${money(price - G.cash)} more`);
@@ -310,7 +316,7 @@
         return `<div class="sr-shuffle${on ? ' on' : ''}"><div><b>🔀 Shuffle my ${what}</b><span>${n < 2 ? `Own 2 or more ${what} to shuffle` : on ? 'A random one each race · equipping one turns shuffle off' : 'Get a random one of yours every race'}</span></div>
             <button class="sr-shuffle-tog" data-act="shuffle" data-id="${k}" ${n < 2 && !on ? 'disabled' : ''} aria-pressed="${on}"><i></i></button></div>`;
     }
-    function render() {
+    function render() { syncCash();
         overlay.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
         overlay.querySelector('#sr-gar-wallet').innerHTML = `<span>💰 <b>${money(G.cash)}</b></span><span>⚡ <b>${G.boosts}</b></span>`;
         const tabs = mode === 'shop' ? [['rockets', '🚀 Rockets'], ['trails', '🔥 Trails'], ['sounds', '🎵 Sounds'], ['boosts', '⚡ Boosts']] : [['rockets', '🚀 Rockets'], ['trails', '🔥 Trails'], ['sounds', '🎵 Sounds'], ['challenges', '🏅 Challenges']];
@@ -413,7 +419,7 @@
         PAYOUT, LAST_PAY, BOOSTS_PER_RACE, SKINS, TRAILS, SOUNDS,
         victory: () => (SOUNDS.some(x => x.id === G.victory) && owns(SOUNDS.find(x => x.id === G.victory)) ? G.victory : 'snd_classic'),
         setPlayer: fn => { playFn = fn; },
-        get cash() { return G.cash; }, get boosts() { return G.boosts; }, get usedThisRace() { return G.usedThisRace || 0; },
+        get cash() { syncCash(); return G.cash; }, get boosts() { return G.boosts; }, get usedThisRace() { return G.usedThisRace || 0; },
         skin: id => skin(id || G.skin), trail: id => trail(id || G.trail),
         equipped: () => ({ skin: G.skin, trail: G.trail }),
         // random cosmetics for computer racers (seeded so everyone in a room sees the same)

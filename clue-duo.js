@@ -196,7 +196,58 @@
         const ed = $('avEditor'), show = open == null ? ed.classList.contains('hidden') : open;
         ed.classList.toggle('hidden', !show);
         if (show) AV.editor(ed, myAv, (a, done) => { myAv = a; paintMyAv(); if (Room.ch) Room.track(); if (done) toggleAvEditor(false); });
-        $('avEditBtn').textContent = show ? '✓ Done' : '🎨 Customize your character';
+        $('avEditBtn').textContent = show ? '✓ Done' : '✏️ Edit character';
+        if (show) toggleStats(false);
+    }
+    // the shop can change what you wear, so repaint when it does
+    if (window.GeoShop) GeoShop.onChange(() => { const now = AV.load(); if (AV.encode(now) === AV.encode(myAv)) return; myAv = now; paintMyAv(); if (Room.ch) Room.track(); if (!$('avEditor').classList.contains('hidden')) toggleAvEditor(true); });
+
+    // 📊 your Clue Duo stats (saved on this device)
+    const Stats = {
+        KEY: 'geo_duo_stats',
+        get() { let s = {}; try { s = JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) {} return Object.assign({ games: 0, wins: 0, losses: 0, draws: 0, roundsWon: 0, roundsLost: 0, solved: 0, words: 0, best: 0, clues: 0, rightGuesses: 0, tbPlayed: 0, tbWon: 0, streak: 0, bestStreak: 0, cash: 0, done: [] }, s); },
+        set(s) { try { localStorage.setItem(this.KEY, JSON.stringify(s)); } catch (e) {} },
+        // each round, tiebreak and game is counted once, even if a message arrives twice
+        once(key, f) { const s = this.get(); if (s.done.includes(key)) return null; s.done.push(key); if (s.done.length > 60) s.done = s.done.slice(-60); f(s); this.set(s); return s; }
+    };
+    function toggleStats(open) {
+        const box = $('statsBox'), show = open == null ? box.classList.contains('hidden') : open;
+        box.classList.toggle('hidden', !show);
+        if (!show) return;
+        toggleAvEditor(false);
+        const s = Stats.get(), pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
+        const tiles = [[s.games, 'games'], [s.wins, 'wins'], [s.losses, 'losses'], [s.draws, 'draws'], [pct(s.wins, s.games), 'win rate'], [s.streak, 'win streak 🔥'], [s.bestStreak, 'best streak'],
+            [s.roundsWon, 'rounds won'], [s.roundsLost, 'rounds lost'], [s.solved, 'places solved'], [s.solved ? (s.words / s.solved).toFixed(1) : '—', 'avg words to solve'], [s.best || '—', 'fewest words'],
+            [s.clues, 'clue words given'], [s.rightGuesses, 'right guesses'], [s.tbPlayed ? `${s.tbWon}/${s.tbPlayed}` : '—', 'tiebreaks won'], ['$' + s.cash.toLocaleString('en-US'), 'cash earned']];
+        box.innerHTML = `<div class="lbl">📊 YOUR CLUE DUO STATS</div><div class="stats-grid">${tiles.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>`
+            + `<p class="small muted">Saved on this device. Win $200, tie $100, lose $60, plus $20 for each round your team wins. Spend it in the 🛍️ Shop.</p>`;
+    }
+    $('statsBtn').onclick = () => { SND.click(); toggleStats(); };
+    function statRound(p) {
+        if (!G || !p.teams) return;
+        const t = myTeam(), T = p.teams[t] || {}, giver = amGiver(), guesser = amGuesser();
+        Stats.once(`${G.gid}|r${p.r}`, s => {
+            if (p.winner === t) s.roundsWon++; else if (p.winner !== 'tie') s.roundsLost++;
+            if (T.solved) { s.solved++; s.words += T.n || 0; if (T.n && (!s.best || T.n < s.best)) s.best = T.n; if (guesser) s.rightGuesses++; }
+            if (giver) s.clues += (T.words || []).filter(w => !w.pass).length || T.n || 0;
+        });
+    }
+    function statTB(p) {
+        if (!G) return;
+        const t = myTeam();
+        Stats.once(`${G.gid}|tb${p.r}.${p.k}`, s => { s.tbPlayed++; if (p.winner === t) s.tbWon++; if (!p.sudden && p.winner !== 'tie') { if (p.winner === t) s.roundsWon++; else s.roundsLost++; } });
+    }
+    // returns the cash you earned for this game (0 if it was already counted)
+    function statFinal(w) {
+        const t = myTeam(), sc = G.score[t] || 0, pay = (w === t ? 200 : w ? 60 : 100) + 20 * sc;
+        const s = Stats.once(`${G.gid}|final`, s => {
+            s.games++;
+            if (w === t) { s.wins++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); } else if (w) { s.losses++; s.streak = 0; } else s.draws++;
+            s.cash += pay;
+        });
+        if (!s) return 0;
+        if (window.GeoShop) GeoShop.earn(pay);
+        return pay;
     }
     paintMyAv();
     $('myAv').onclick = () => { SND.click(); toggleAvEditor(); };
@@ -545,7 +596,7 @@
                 if (from !== Room.hostId || !R || R.r !== p.r) return;
                 R.verdict = p; G.score = p.score; G.used.push(p.answer);
                 if (p.winner !== 'tie') G.log.push({ r: p.r, answer: p.answer, winner: p.winner, how: `${p.teams[p.winner].n} word${p.teams[p.winner].n === 1 ? '' : 's'}` });
-                renderVerdict(p);
+                renderVerdict(p); statRound(p);
                 if (Room.isHost) { if (p.winner === 'tie') setTimeout(() => hostTB(p.r, 1), 5000); else hostAfterRound(true); }
                 break;
             }
@@ -577,7 +628,7 @@
             }
             case 'tbv': {
                 if (from !== Room.hostId || !TB) return;
-                G.score = p.score; renderTBResult(p);
+                G.score = p.score; renderTBResult(p); statTB(p);
                 if (p.winner !== 'tie') { if (!p.sudden) G.log.push({ r: p.r, answer: R && R.verdict ? R.verdict.answer : '?', winner: p.winner, how: 'tiebreak' }); else G.log.push({ r: 'SD', answer: '—', winner: p.winner, how: 'sudden-death trivia' }); }
                 if (Room.isHost) {
                     if (p.winner === 'tie' && p.k < 3) setTimeout(() => hostTB(p.r, p.k + 1, p.sudden), 6000);
@@ -912,6 +963,8 @@
         $('finTeams').innerHTML = ['red', 'blue'].map(t => `<div class="fin-team ${t}${w === t ? ' win' : ''}">${G.teams[t].map(id => `<div class="who">${AV.svg(G.avatars[id] || '', 64)}<span style="color:var(--${t})">${nm(id)}</span></div>`).join('')}</div>`).join('');
         $('againBtn').textContent = Room.quick ? '⚡ FIND A NEW MATCH' : Room.isHost ? '🔁 BACK TO ROOM' : '🔁 BACK TO ROOM';
         if (w === myTeam()) SND.win();
+        const pay = G._pay != null ? G._pay : (G._pay = statFinal(w));   // the screen can be drawn twice; pay once
+        $('finCash').innerHTML = pay ? `💰 +$${pay} cash · you have ${window.GeoShop ? GeoShop.money(GeoShop.cash()) : ''} · <a href="#" data-geo-shop="char">🛍️ Shop</a>` : '';
     }
 
     // ---------- wiring ----------

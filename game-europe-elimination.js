@@ -825,9 +825,11 @@ window.createEuropeElimination = (cfg = {}) => {
         if (correct) {
             eliminatedStates.add(selectedNameNorm);
             
-            selected.layer.setStyle({ color: '#22c55e', weight: 3, fillColor: '#22c55e', fillOpacity: 1 });
+            const okC = window.GeoShop ? GeoShop.correctColor() : '#22c55e';   // shop: your correct-answer color
+            if (window.GeoShop) GeoShop.elimCorrect();   // +cash and your celebration
+            selected.layer.setStyle({ color: okC, weight: 3, fillColor: okC, fillOpacity: 1 });
             if (selected.circleMarker) {
-                selected.circleMarker.setStyle({ color: '#22c55e', weight: 3, fillColor: '#22c55e', fillOpacity: 0.8 });
+                selected.circleMarker.setStyle({ color: okC, weight: 3, fillColor: okC, fillOpacity: 0.8 });
             }
             
             euUpdateStatus();
@@ -955,6 +957,7 @@ window.createEuropeElimination = (cfg = {}) => {
     }
 
     function euShowModal(title, description, gameOver, isCorrect) {
+        if (gameOver && window.GeoShop) description += GeoShop.elimFinish(!!isCorrect && /MOON|LUNAR/.test(title));   // cash earned this game
         euStopTimer();
         let modal = euGet('feedback-modal');
         if (!modal) {

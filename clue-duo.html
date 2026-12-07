@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗣️</text></svg>">
-    <link rel="stylesheet" href="clue-duo.css?v=10">
+    <link rel="stylesheet" href="clue-duo.css?v=11">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -33,10 +33,11 @@
             <div class="me-col">
                 <label class="lbl" for="nameIn">YOUR NAME</label>
                 <input id="nameIn" class="inp" maxlength="18" placeholder="Pick a name" autocomplete="off">
-                <button type="button" id="avEditBtn" class="chip av-edit-btn">🎨 Customize your character</button>
+                <div class="me-btns"><button type="button" id="avEditBtn" class="chip av-edit-btn">✏️ Edit character</button><button type="button" class="chip" data-geo-shop="char">🛍️ Shop · <span data-geo-cash>$0</span></button><button type="button" id="statsBtn" class="chip">📊 Stats</button></div>
             </div>
         </div>
         <div id="avEditor" class="av-editor hidden"></div>
+        <div id="statsBox" class="stats-box hidden"></div>
         <div class="btn-col">
             <div class="set-row online-places"><span>PLAY ONLINE WITH</span><button class="chip" data-pref="places:us">🗽 USA</button><button class="chip" data-pref="places:world">🌍 Global</button><button class="chip" data-pref="places:mix">🔀 Both</button></div>
             <button id="quickBtn" class="btn btn-main">⚡ PLAY ONLINE <span>First to 5 · bots fill in after 20s</span></button>
@@ -126,6 +127,7 @@
         <div id="finWinner" class="res-answer">—</div>
         <div id="finScore" class="fin-score"></div>
         <div id="finTeams" class="fin-teams"></div>
+        <div id="finCash" class="fin-cash"></div>
         <ol id="finLog" class="fin-log"></ol>
         <div class="btn-col"><button id="againBtn" class="btn btn-main">🔁 PLAY AGAIN</button><button id="menuBtn" class="btn btn-ghost">⬅ MENU</button></div>
     </section>
@@ -136,7 +138,8 @@
 <script src="clue-duo-data.js?v=5"></script>
 <script>window.SITE_MUSIC_NO_PILL = true;</script>
 <script src="site-music.js?v=5"></script>
-<script src="clue-duo-avatars.js?v=1"></script>
-<script src="clue-duo.js?v=17"></script>
+<script src="geo-shop.js?v=1"></script>
+<script src="clue-duo-avatars.js?v=2"></script>
+<script src="clue-duo.js?v=18"></script>
 </body>
 </html>
