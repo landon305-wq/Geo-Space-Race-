@@ -9,7 +9,8 @@
 
     function wallet() { try { return JSON.parse(localStorage.getItem(WALLET) || '{}') || {}; } catch (e) { return {}; } }
     function writeWallet(w) { try { localStorage.setItem(WALLET, JSON.stringify(w)); } catch (e) {} }
-    function state() { try { return Object.assign({ owned: [], color: 'green', fx: 'none' }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { owned: [], color: 'green', fx: 'none' }; } }
+    const DEF = () => ({ owned: [], color: 'green', fx: 'none', ship: 'rocket', sel: 'amber', theme: 'space' });
+    function state() { try { return Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return DEF(); } }
     function saveState(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
 
     const listeners = [];
@@ -49,6 +50,44 @@
         { id: 'emoji', name: 'Emoji rain', icon: '😂', price: 450 },
         { id: 'rockets', name: 'Mini rockets', icon: '🚀', price: 600 },
         { id: 'fireworks', name: 'Fireworks', icon: '🎆', price: 800 }
+    ];
+    // the ship that climbs the ORBITAL ASCENT bar on the left of Elimination
+    const SHIPS = [
+        { id: 'rocket', name: 'Rocket', icon: '🚀', price: 0 },
+        { id: 'balloon', name: 'Hot-air balloon', icon: '🎈', price: 200 },
+        { id: 'jet', name: 'Jet', icon: '✈️', price: 250 },
+        { id: 'ufo', name: 'UFO', icon: '🛸', price: 300 },
+        { id: 'satellite', name: 'Satellite', icon: '🛰️', price: 300 },
+        { id: 'comet', name: 'Comet', icon: '☄️', price: 350 },
+        { id: 'chicken', name: 'Space chicken', icon: '🐔', price: 400 },
+        { id: 'astronaut', name: 'Astronaut', icon: '🧑‍🚀', price: 450 },
+        { id: 'dragon', name: 'Dragon', icon: '🐉', price: 600 },
+        { id: 'unicorn', name: 'Unicorn', icon: '🦄', price: 600 },
+        { id: 'whale', name: 'Space whale', icon: '🐋', price: 700 },
+        { id: 'me', name: 'Your character', icon: '🙂', price: 800 }
+    ];
+    // the color a place turns when you tap it, before you confirm (Elimination, Daily Challenge, Practice)
+    const SELS = [
+        { id: 'amber', name: 'Amber', c: '#f59e0b', price: 0 },
+        { id: 'sky', name: 'Sky blue', c: '#38bdf8', price: 200 },
+        { id: 'lime', name: 'Lime', c: '#a3e635', price: 200 },
+        { id: 'bubble', name: 'Bubblegum', c: '#f472b6', price: 200 },
+        { id: 'violet', name: 'Violet', c: '#a78bfa', price: 250 },
+        { id: 'snow', name: 'Snow white', c: '#f8fafc', price: 300 },
+        { id: 'cherry', name: 'Cherry red', c: '#f43f5e', price: 300 },
+        { id: 'teal', name: 'Teal', c: '#2dd4bf', price: 300 }
+    ];
+    // whole-site color themes. bg: page background · card: panels · b: borders and glow · g: deeper glow
+    const THEMES = [
+        { id: 'space', name: 'Classic space', price: 0, bg: ['#0f172a', '#020617'], card: 'rgba(15,23,42,.85)', b: '#38bdf8', g: '#0284c7' },
+        { id: 'nebula', name: 'Purple nebula', price: 500, bg: ['#2e1065', '#0c0420'], card: 'rgba(30,16,60,.86)', b: '#c084fc', g: '#7e22ce' },
+        { id: 'mars', name: 'Mars', price: 500, bg: ['#431407', '#120502'], card: 'rgba(48,18,10,.86)', b: '#fb923c', g: '#c2410c' },
+        { id: 'ocean', name: 'Deep ocean', price: 500, bg: ['#083344', '#020c12'], card: 'rgba(8,40,52,.86)', b: '#22d3ee', g: '#0e7490' },
+        { id: 'forest', name: 'Forest', price: 600, bg: ['#052e16', '#010a05'], card: 'rgba(6,40,22,.86)', b: '#4ade80', g: '#15803d' },
+        { id: 'sunset', name: 'Sunset', price: 700, bg: ['#4c0519', '#170312'], card: 'rgba(60,10,30,.86)', b: '#fb7185', g: '#e11d48' },
+        { id: 'arcade', name: 'Retro arcade', price: 900, bg: ['#1a0b2e', '#05010d'], card: 'rgba(20,6,36,.88)', b: '#f0abfc', g: '#22d3ee' },
+        { id: 'gold', name: 'Gold luxury', price: 1500, bg: ['#292009', '#0a0802'], card: 'rgba(36,28,10,.88)', b: '#facc15', g: '#a16207' },
+        { id: 'aurora', name: 'Aurora', price: 2000, bg: ['#042f2e', '#0b0420'], card: 'rgba(10,30,40,.86)', b: '#5eead4', g: '#a855f7', aurora: true }
     ];
     const RAINBOW = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
     let rb = 0;
@@ -104,10 +143,40 @@
         })();
     }
 
+    const ownedOr = (kind, list, id) => { const it = list.find(x => x.id === id) || list[0]; return it.price && !owns(kind + ':' + it.id) ? list[0] : it; };
+    // tapped-but-not-confirmed style for the map games
+    function selectStyle(base) {
+        const it = ownedOr('sel', SELS, state().sel);
+        return it.id === 'amber' ? base : Object.assign({}, base, { color: it.id === 'snow' ? '#e2e8f0' : '#fff7ed', fillColor: it.c });
+    }
+    function selectColor() { return ownedOr('sel', SELS, state().sel).c; }
+    // put your ship on the ORBITAL ASCENT bar
+    function paintShip() {
+        const el = document.getElementById('rocket-icon'); if (!el) return;
+        const it = ownedOr('ship', SHIPS, state().ship);
+        if (it.id === 'me' && window.DuoAvatar) el.innerHTML = DuoAvatar.svg(DuoAvatar.load(), 30, 'av geo-ship-av');
+        else el.textContent = it.icon;
+    }
+    // site theme: swaps the background, panels, borders and glow on every page
+    function applyTheme() {
+        const t = ownedOr('theme', THEMES, state().theme);
+        let st = document.getElementById('geo-theme');
+        if (t.id === 'space') { if (st) st.remove(); document.documentElement.removeAttribute('data-geo-theme'); return; }
+        if (!st) { st = document.createElement('style'); st.id = 'geo-theme'; (document.head || document.documentElement).appendChild(st); }
+        document.documentElement.setAttribute('data-geo-theme', t.id);
+        const grad = t.aurora ? `radial-gradient(ellipse at 20% 0%, rgba(94,234,212,.28), transparent 55%), radial-gradient(ellipse at 85% 10%, rgba(168,85,247,.3), transparent 55%), radial-gradient(circle at center, ${t.bg[0]} 0%, ${t.bg[1]} 100%)` : `radial-gradient(circle at center, ${t.bg[0]} 0%, ${t.bg[1]} 100%)`;
+        st.textContent = `html:root{--space-bg:${t.bg[1]};--card-bg:${t.card};--border-color:${t.b};--accent-glow:${t.g};--bg:${t.bg[1]};--card:${t.card};--line:${t.b}55;--sky:${t.b}}
+html body{background:${grad} fixed!important;background-color:${t.bg[1]}!important}
+#home-screen{background:transparent!important}
+.home-card{box-shadow:0 0 30px ${t.b}55,0 0 80px ${t.g}33!important}
+.glow-title{text-shadow:0 0 15px ${t.b},0 0 35px ${t.g}!important}
+.space-sidebar,.card{border-color:${t.b}66!important}`;
+    }
+
     // ---------- Elimination cash ----------
     const ELIM = { perCorrect: 8, moon: 150 };
     let elimRun = 0;
-    function elimCorrect() { elimRun += ELIM.perCorrect; earn(ELIM.perCorrect); celebrate(false); return ELIM.perCorrect; }
+    function elimCorrect() { elimRun += ELIM.perCorrect; earn(ELIM.perCorrect); return ELIM.perCorrect; }
     // called when a game ends; returns a short HTML line for the result screen
     function elimFinish(won) {
         let total = elimRun; elimRun = 0;
@@ -151,15 +220,26 @@
                 + (kind === 'elimfx' && it.id !== 'none' ? `<button type="button" class="gs-try" data-try="${it.id}">▶ Preview</button>` : '') + `</div>`;
         }).join('');
         const swatch = it => `<div class="gs-sw" style="background:${it.c === 'rainbow' ? 'linear-gradient(135deg,' + RAINBOW.join(',') + ')' : it.c}"><svg viewBox="0 0 40 40" width="40" height="40"><path d="M8 10 L22 6 L32 14 L30 28 L18 34 L8 26 Z" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="1.5"/></svg></div>`;
-        return `<p class="gs-note">Used in USA, Europe, Global and themed Elimination. You earn ${money(ELIM.perCorrect)} for every right answer and ${money(ELIM.moon)} for reaching the Moon.</p>
-            <h4>Correct-answer color</h4><div class="gs-grid">${row('elimcolor', COLORS, s.color, swatch)}</div>
-            <h4>Celebration</h4><div class="gs-grid">${row('elimfx', FX, s.fx, it => `<div class="gs-sw fx">${it.icon}</div>`)}</div>`;
+        return `<p class="gs-note">For the Elimination games (USA, Europe, Global and themed). You earn ${money(ELIM.perCorrect)} for every right answer and ${money(ELIM.moon)} for reaching the Moon.</p>
+            <h4>🚀 Ascent ship <small>climbs the ORBITAL ASCENT bar</small></h4><div class="gs-grid">${row('ship', SHIPS, s.ship, it => `<div class="gs-sw fx">${it.id === 'me' && window.DuoAvatar ? DuoAvatar.svg(DuoAvatar.load(), 44) : it.icon}</div>`)}</div>
+            <h4>👆 Selection color <small>when you tap a place, before you confirm (Daily and Practice too)</small></h4><div class="gs-grid">${row('sel', SELS, s.sel, swatch)}</div>
+            <h4>✅ Correct-answer color</h4><div class="gs-grid">${row('elimcolor', COLORS, s.color, swatch)}</div>
+            <h4>🎉 Celebration <small>plays when you clear the whole map</small></h4><div class="gs-grid">${row('elimfx', FX, s.fx, it => `<div class="gs-sw fx">${it.icon}</div>`)}</div>`;
+    }
+    function themeHtml() {
+        const s = state();
+        const prev = t => `<div class="gs-theme" style="background:radial-gradient(circle at center,${t.bg[0]},${t.bg[1]});border-color:${t.b};box-shadow:0 0 12px ${t.b}88 inset"><b style="color:#fff;text-shadow:0 0 8px ${t.b}">GEO</b><i style="background:${t.b}"></i></div>`;
+        return `<p class="gs-note">A theme changes the colors of the whole site: the home screen, Space Race, Clue Duo and the map games.</p><div class="gs-grid">${THEMES.map(t => {
+            const have = !t.price || owns('theme:' + t.id), on = s.theme === t.id;
+            return `<div class="gs-item${on ? ' on' : ''}">${prev(t)}<div class="gs-nm">${esc(t.name)}</div>`
+                + (on ? `<button type="button" class="gs-btn ghost" disabled>Using</button>` : have ? `<button type="button" class="gs-btn" data-use="theme:${t.id}">Use</button>` : `<button type="button" class="gs-btn${cash() >= t.price ? ' buy' : ' ghost'}" data-buylook="theme:${t.id}">${money(t.price)}</button>`) + `</div>`;
+        }).join('')}</div>`;
     }
     function render() {
         if (!ov) return;
         ov.querySelector('.gs-wallet').innerHTML = `💰 <b>${money(cash())}</b>`;
         ov.querySelectorAll('.gs-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-        ov.querySelector('.gs-body').innerHTML = (tab === 'char' ? charHtml() : tab === 'elim' ? elimHtml() : earnHtml());
+        ov.querySelector('.gs-body').innerHTML = (tab === 'char' ? charHtml() : tab === 'elim' ? elimHtml() : tab === 'theme' ? themeHtml() : earnHtml());
     }
     function earnHtml() {
         return `<div class="gs-earn">
@@ -174,7 +254,7 @@
         if (!ov) {
             ov = document.createElement('div'); ov.id = 'geo-shop'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Shop');
             ov.innerHTML = `<div class="gs-card"><div class="gs-head"><h3>🛍️ Shop</h3><span class="gs-wallet"></span><button type="button" class="gs-x" aria-label="Close">✕</button></div>
-                <div class="gs-tabs"><button type="button" class="gs-tab" data-tab="char">🧑 Character</button><button type="button" class="gs-tab" data-tab="elim">🗺️ Elimination</button><button type="button" class="gs-tab" data-tab="earn">💰 Earn cash</button></div>
+                <div class="gs-tabs"><button type="button" class="gs-tab" data-tab="char">🧑 Character</button><button type="button" class="gs-tab" data-tab="elim">🗺️ Map games</button><button type="button" class="gs-tab" data-tab="theme">🎨 Themes</button><button type="button" class="gs-tab" data-tab="earn">💰 Earn cash</button></div>
                 <div class="gs-body"></div></div>`;
             document.body.appendChild(ov);
             ov.addEventListener('click', e => {
@@ -191,11 +271,14 @@
                     const me = AV.load(); me[k] = i; AV.save(me); changed(); return render();
                 }
                 if (b.dataset.use || b.dataset.buylook) {
-                    const [kind, id] = (b.dataset.use || b.dataset.buylook).split(':'), list = kind === 'elimcolor' ? COLORS : FX, it = list.find(x => x.id === id);
+                    const [kind, id] = (b.dataset.use || b.dataset.buylook).split(':');
+                    const map = { elimcolor: [COLORS, 'color'], elimfx: [FX, 'fx'], ship: [SHIPS, 'ship'], sel: [SELS, 'sel'], theme: [THEMES, 'theme'] }[kind];
+                    const it = map && map[0].find(x => x.id === id);
                     if (!it) return;
                     if (b.dataset.buylook && !buy(kind + ':' + id, it.price, it.name)) return render();
-                    const s = state(); if (kind === 'elimcolor') s.color = id; else s.fx = id; saveState(s);
-                    if (kind === 'elimfx') play(id, false);
+                    const s = state(); s[map[1]] = id; saveState(s);
+                    if (kind === 'elimfx') play(id, true);
+                    applyTheme(); paintShip();
                     changed(); return render();
                 }
             });
@@ -206,9 +289,10 @@
     function close() { if (ov) ov.classList.add('hidden'); changed(); }
 
     // anything with data-geo-cash shows the live wallet
-    function paintWallets() { document.querySelectorAll('[data-geo-cash]').forEach(el => { el.textContent = money(cash()); }); if (ov && !ov.classList.contains('hidden')) { const w = ov.querySelector('.gs-wallet'); if (w) w.innerHTML = `💰 <b>${money(cash())}</b>`; } }
+    function paintWallets() { applyTheme(); paintShip(); document.querySelectorAll('[data-geo-cash]').forEach(el => { el.textContent = money(cash()); }); if (ov && !ov.classList.contains('hidden')) { const w = ov.querySelector('.gs-wallet'); if (w) w.innerHTML = `💰 <b>${money(cash())}</b>`; } }
     window.addEventListener('storage', e => { if (e.key === WALLET || e.key === KEY || e.key === 'geo_duo_avatar') { listeners.forEach(f => { try { f(); } catch (er) {} }); paintWallets(); if (ov && !ov.classList.contains('hidden')) render(); } });
-    document.addEventListener('DOMContentLoaded', paintWallets);
+    applyTheme();   // as early as possible so the page doesn't flash the old colors
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintWallets); else setTimeout(paintWallets, 0);
     document.addEventListener('click', e => { const b = e.target.closest('[data-geo-shop]'); if (b) { e.preventDefault(); open(b.getAttribute('data-geo-shop') || undefined); } });
 
     let cssDone = false;
@@ -244,6 +328,10 @@
 #geo-shop .gs-item .gs-sw svg{background:none}
 #geo-shop .gs-sw{width:70px;height:56px;border-radius:10px;display:flex;align-items:center;justify-content:center}
 #geo-shop .gs-sw.fx{background:#1e293b;font-size:1.9rem}
+#geo-shop h4 small{display:block;color:#94a3b8;font-weight:400;font-size:.75rem}
+#geo-shop .gs-theme{width:84px;height:56px;border-radius:10px;border:2px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-family:Orbitron,sans-serif;font-size:.8rem}
+#geo-shop .gs-theme i{display:block;width:44px;height:6px;border-radius:4px}
+.geo-ship-av{width:30px;height:30px;display:block}
 #geo-shop .gs-note{color:#94a3b8;font-size:.85rem;margin:6px 0}
 #geo-shop .gs-earn div{background:rgba(148,163,184,.08);border-radius:10px;padding:8px 10px;margin:6px 0}
 #geo-shop .gs-earn span{display:block;color:#cbd5e1;font-size:.88rem;margin-top:2px}
@@ -255,5 +343,5 @@
         document.head.appendChild(st);
     }
 
-    window.GeoShop = { cash, earn, spend, buy, owns, toast, open, close, onChange: f => listeners.push(f), correctColor, celebrate, elimCorrect, elimFinish, money, COLORS, FX };
+    window.GeoShop = { selectStyle, selectColor, applyTheme, paintShip, SHIPS, SELS, THEMES, cash, earn, spend, buy, owns, toast, open, close, onChange: f => listeners.push(f), correctColor, celebrate, elimCorrect, elimFinish, money, COLORS, FX };
 })();

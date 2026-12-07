@@ -450,7 +450,7 @@ window.practiceGame = (function () {
         if (pFound.has(entry)) return STYLE_FOUND;
         if (pMissed.has(entry)) return STYLE_GAVEUP;
         if (pRunning && isTyping() && entry === pTarget) return STYLE_TARGET;
-        if (pRunning && pSelected === entry) return STYLE_SELECTED;
+        if (pRunning && pSelected === entry) return window.GeoShop ? GeoShop.selectStyle(STYLE_SELECTED) : STYLE_SELECTED;
         return STYLE_BASE;
     }
     function applyStyle(entry, st) { entry.parts.forEach(p => p.layer.setStyle(p.tf(st))); }

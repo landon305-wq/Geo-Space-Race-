@@ -838,9 +838,10 @@ window.createUsaElimination = (cfg = {}) => {
         if (usaSelectedEntry !== entry) {
             usaSelectedEntry = entry;
             usaSound('select');
-            entry.layer.setStyle({ color: '#f59e0b', weight: 2.5, fillColor: '#f59e0b', fillOpacity: 0.95 });
+            const selC = window.GeoShop ? GeoShop.selectColor() : '#f59e0b';   // shop: your selection color
+            entry.layer.setStyle({ color: selC, weight: 2.5, fillColor: selC, fillOpacity: 0.95 });
             if (entry.circleMarker) {
-                entry.circleMarker.setStyle({ color: '#f59e0b', weight: 2.5, fillColor: '#f59e0b', fillOpacity: 0.5 });
+                entry.circleMarker.setStyle({ color: selC, weight: 2.5, fillColor: selC, fillOpacity: 0.5 });
             }
             usaSetPrompt(usaCurrentQuestion.prompt + ' — Click again to confirm elimination.');
             return;

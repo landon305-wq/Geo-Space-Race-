@@ -373,7 +373,7 @@ window.usaDailyGame = (function () {
     function entryStyle(entry) {
         const n = entry.norm;
         if (dFound.has(n)) return STYLE_FOUND;
-        if (dRunning && dSelected === entry) return STYLE_SELECTED;
+        if (dRunning && dSelected === entry) return window.GeoShop ? GeoShop.selectStyle(STYLE_SELECTED) : STYLE_SELECTED;
         if (!dRunning && dQuestion && dAnswers.has(n) && entry.revealMissed) return STYLE_MISSED;
         if (dWrong.has(n)) return STYLE_WRONG;
         return STYLE_BASE;

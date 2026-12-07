@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <script src="site-sound.js?v=1"></script>
+    <script src="geo-shop.js?v=3"></script>
     <meta charset="UTF-8">
     <meta name="google-site-verification" content="Hjv-Fe8_wlvnXimlTuRdsr9xguvmlAqeLE5PKUukiNk" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -17,7 +18,7 @@
     <link rel="stylesheet" href="style-global-elimination.css?v=20">
     <link rel="stylesheet" href="style-practice.css?v=6">
     <link rel="stylesheet" href="style-other-modes.css?v=4">
-    <link rel="stylesheet" href="site-fixes.css?v=7">
+    <link rel="stylesheet" href="site-fixes.css?v=8">
     <!-- keeps only one home menu visible even if a stylesheet is slow or missing -->
     <style>.home-menu.hidden { display: none !important; }</style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -694,20 +695,29 @@
                 🚀 SPACE RACE
                 <span>Type answers, race friends to the Moon</span>
             </a>
+            <button id="show-map-btn" class="space-btn" type="button">
+                🗺️ MAP GAMES
+                <span>Elimination and Practice on the map</span>
+            </button>
             <a id="show-duo-btn" class="space-btn" href="clue-duo.html">
                 🗣️ CLUE DUO
                 <span>2v2 online: one-word clues, fewest words wins</span>
             </a>
 
-            <div class="home-btn-row">
-                <button id="show-elim-btn" class="space-btn secondary-btn">
-                    🎯 ELIMINATION
-                </button>
-                <button id="show-practice-btn" class="space-btn secondary-btn">
-                    📚 PRACTICE
-                </button>
-            </div>
+        </div>
 
+        <!-- MAP GAMES MENU: Elimination and Practice -->
+        <div id="map-menu" class="home-menu hidden">
+            <div class="other-badge">🗺️ MAP GAMES</div>
+            <button id="show-elim-btn" class="space-btn map-pick" type="button">
+                🎯 ELIMINATION
+                <span>Click every place that fits and climb to the Moon. Three lives, earn cash.</span>
+            </button>
+            <button id="show-practice-btn" class="space-btn map-pick" type="button">
+                📚 PRACTICE
+                <span>Learn the map: find, type or name states, countries and capitals.</span>
+            </button>
+            <button id="map-back-btn" class="space-btn secondary-btn" type="button">⬅ BACK</button>
         </div>
 
         <!-- OTHER GAME MODES MENU (cards are built by other-modes.js) -->
@@ -1005,14 +1015,13 @@
 
 <!-- CRITICAL: LOAD GAME ENGINE FIRST BEFORE UI SCRIPTS -->
 <script src="leaderboard-shared.js?v=21"></script>
-<script src="geo-shop.js?v=1"></script>
 <script src="clue-duo-avatars.js?v=2"></script>
-<script src="game-usa-elimination.js?v=23"></script>
-<script src="game-europe-elimination.js?v=23"></script>
-<script src="game-global-elimination.js?v=23"></script>
-<script src="game-usa-daily.js?v=27"></script>
+<script src="game-usa-elimination.js?v=24"></script>
+<script src="game-europe-elimination.js?v=24"></script>
+<script src="game-global-elimination.js?v=24"></script>
+<script src="game-usa-daily.js?v=28"></script>
 <script src="space-race-answers.js?v=7"></script>
-<script src="game-practice.js?v=13"></script>
+<script src="game-practice.js?v=14"></script>
 <script src="themed-elimination.js?v=2"></script>
 <script src="other-modes.js?v=3"></script>
 
@@ -1402,9 +1411,23 @@ document.getElementById('daily-launch-btn').addEventListener('click', () => {
     if (window.usaDailyGame) window.usaDailyGame.start();
 });
 
+document.getElementById('show-map-btn').addEventListener('click', () => {
+    initAudio();
+    playSound('confirm');
+    document.getElementById('daily-menu').classList.add('hidden');
+    document.getElementById('map-menu').classList.remove('hidden');
+});
+document.getElementById('map-back-btn').addEventListener('click', () => {
+    playSound('confirm');
+    document.getElementById('map-menu').classList.add('hidden');
+    document.getElementById('daily-menu').classList.remove('hidden');
+    if (window.refreshDailyHome) window.refreshDailyHome();
+});
+
 document.getElementById('show-elim-btn').addEventListener('click', () => {
     initAudio();
     playSound('confirm');
+    document.getElementById('map-menu').classList.add('hidden');
     document.getElementById('daily-menu').classList.add('hidden');
     document.getElementById('elim-menu').classList.remove('hidden');
     window.refreshHomeHighScore();
