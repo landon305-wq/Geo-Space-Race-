@@ -864,7 +864,7 @@ window.createUsaElimination = (cfg = {}) => {
             eliminatedStates.add(selectedNameNorm);
             
             const okC = window.GeoShop ? GeoShop.correctColor() : '#22c55e';   // shop: your correct-answer color
-            if (window.GeoShop) GeoShop.elimCorrect();   // +cash and your celebration
+            if (window.GeoShop) GeoShop.elimCorrect(eliminatedStates.size, usaHardMode);   // +cash (more the further you get, x3 on hard)
             selected.layer.setStyle({ color: okC, weight: 3, fillColor: okC, fillOpacity: 1 });
             if (selected.circleMarker) {
                 selected.circleMarker.setStyle({ color: okC, weight: 3, fillColor: okC, fillOpacity: 0.8 });
@@ -995,7 +995,7 @@ window.createUsaElimination = (cfg = {}) => {
     }
 
     function usaShowModal(title, description, gameOver, isCorrect) {
-        if (gameOver && window.GeoShop) description += GeoShop.elimFinish(!!isCorrect && /MOON|LUNAR/.test(title));   // cash earned this game
+        if (gameOver && window.GeoShop) description += GeoShop.elimFinish(!!isCorrect && /MOON|LUNAR/.test(title), usaHardMode);   // cash earned this game
         usaStopTimer();
         let modal = usaGet('feedback-modal');
         if (!modal) {

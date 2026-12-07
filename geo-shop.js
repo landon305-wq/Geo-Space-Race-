@@ -174,14 +174,17 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
     }
 
     // ---------- Elimination cash ----------
-    const ELIM = { perCorrect: 8, moon: 150 };
+    // answers 1-10 pay $10 each, 11-20 pay $20, 21-30 pay $30 and so on. Hard mode pays triple.
+    const ELIM = { step: 10, moon: 150, hardX: 3 };
+    const elimPay = (n, hard) => ELIM.step * Math.max(1, Math.ceil(n / 10)) * (hard ? ELIM.hardX : 1);
     let elimRun = 0;
-    function elimCorrect() { elimRun += ELIM.perCorrect; earn(ELIM.perCorrect); return ELIM.perCorrect; }
+    function elimCorrect(n, hard) { const pay = elimPay(n || 1, hard); elimRun += pay; earn(pay); return pay; }
     // called when a game ends; returns a short HTML line for the result screen
-    function elimFinish(won) {
+    function elimFinish(won, hard) {
         let total = elimRun; elimRun = 0;
-        if (won) { earn(ELIM.moon); total += ELIM.moon; celebrate(true); }
-        return total > 0 ? `<div class="geo-earned">💰 +${money(total)} cash${won ? ` (includes ${money(ELIM.moon)} for reaching the Moon)` : ''} · you have ${money(cash())}. <a href="#" onclick="GeoShop.open();return false">Open the shop</a></div>` : '';
+        const moon = ELIM.moon * (hard ? ELIM.hardX : 1);
+        if (won) { earn(moon); total += moon; celebrate(true); }
+        return total > 0 ? `<div class="geo-earned">💰 +${money(total)} cash${hard ? ' (💀 hard mode ×3)' : ''}${won ? ` · includes ${money(moon)} for reaching the Moon` : ''} · you have ${money(cash())}. <a href="#" onclick="GeoShop.open();return false">Open the shop</a></div>` : '';
     }
 
     // ---------- toasts ----------
@@ -220,7 +223,7 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
                 + (kind === 'elimfx' && it.id !== 'none' ? `<button type="button" class="gs-try" data-try="${it.id}">▶ Preview</button>` : '') + `</div>`;
         }).join('');
         const swatch = it => `<div class="gs-sw" style="background:${it.c === 'rainbow' ? 'linear-gradient(135deg,' + RAINBOW.join(',') + ')' : it.c}"><svg viewBox="0 0 40 40" width="40" height="40"><path d="M8 10 L22 6 L32 14 L30 28 L18 34 L8 26 Z" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="1.5"/></svg></div>`;
-        return `<p class="gs-note">For the Elimination games (USA, Europe, Global and themed). You earn ${money(ELIM.perCorrect)} for every right answer and ${money(ELIM.moon)} for reaching the Moon.</p>
+        return `<p class="gs-note">For the Elimination games (USA, Europe, Global and themed). Right answers pay $10 each for the first 10, $20 each for the next 10, then $30, $40 and so on, plus ${money(ELIM.moon)} for reaching the Moon. 💀 Hard mode pays triple.</p>
             <h4>🚀 Ascent ship <small>climbs the ORBITAL ASCENT bar</small></h4><div class="gs-grid">${row('ship', SHIPS, s.ship, it => `<div class="gs-sw fx">${it.id === 'me' && window.DuoAvatar ? DuoAvatar.svg(DuoAvatar.load(), 44) : it.icon}</div>`)}</div>
             <h4>👆 Selection color <small>when you tap a place, before you confirm (Daily and Practice too)</small></h4><div class="gs-grid">${row('sel', SELS, s.sel, swatch)}</div>
             <h4>✅ Correct-answer color</h4><div class="gs-grid">${row('elimcolor', COLORS, s.color, swatch)}</div>
@@ -244,7 +247,7 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
     function earnHtml() {
         return `<div class="gs-earn">
             <div><b>🚀 Space Race</b><span>1st $250 · 2nd $200 · 3rd $150 · 4th $100 · everyone else $50. First race each day: +$100. Rockets and boosts are in the Space Race garage.</span></div>
-            <div><b>🗺️ Elimination</b><span>${money(ELIM.perCorrect)} for each country you get right, +${money(ELIM.moon)} for reaching the Moon.</span></div>
+            <div><b>🗺️ Elimination</b><span>Answers 1–10 pay $10 each, 11–20 pay $20 each, then $30, $40, $50 and so on. +${money(ELIM.moon)} for reaching the Moon. 💀 Hard mode pays triple (up to $30, $60, $90… per answer and $450 for the Moon).</span></div>
             <div><b>🕵️ Clue Duo</b><span>Win $200 · tie $100 · loss $60, plus $20 for each round your team wins.</span></div>
             <p class="gs-note">Cash is saved on this device, so it stays when you come back on the same phone or computer and browser.</p></div>`;
     }
