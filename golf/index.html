@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fore! — Golf-Scored Guessing Game with Friends | GeoSpace Race</title>
+<meta name="description" content="Fore! is a free guessing game scored like golf. We think of an everyday thing; you ask yes/no questions to work out what it is. Fewest strokes wins. Make a private room and race your friends.">
+<meta name="theme-color" content="#0f3d2a">
+<link rel="canonical" href="https://geospacerace.com/golf/">
+<meta property="og:title" content="Fore! — the guessing game scored like golf">
+<meta property="og:description" content="Ask yes/no questions, guess the thing, sink the putt. Fewest strokes wins. Race friends in a private room.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%9B%B3%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#0c3324;--green:#1f6b40;--fair:#2f8f4e;--fair2:#2a8447;--cream:#f7f2e3;--paper:#fffdf6;--ink:#1d2a22;--muted:#6b7a70;--line:#d9d0b8;--flag:#d43c2f;--gold:#e8b931;--yes:#2b9a55;--no:#c8463a;--some:#c98a1a}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--deep);color:var(--ink);font-family:Nunito,Segoe UI,Arial,sans-serif;font-size:16px;
+  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 60px,transparent 60px 120px)}
+h1,h2,h3,.serif{font-family:Fraunces,Georgia,serif;font-weight:800;margin:0}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+.hide{display:none!important}
+.screen{min-height:100vh;padding:16px}
+
+/* ---- buttons */
+.btn{border:0;border-radius:12px;padding:12px 18px;font-weight:900;font-size:17px;color:#fff;background:var(--fair);box-shadow:0 4px 0 #165c33;transition:transform .08s,filter .15s}
+.btn:hover{filter:brightness(1.08)} .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #165c33}
+.btn.flag{background:var(--flag);box-shadow:0 4px 0 #8f241b}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.btn.small{padding:7px 12px;font-size:14px;border-radius:9px}
+.btn[disabled]{opacity:.45;cursor:default}
+
+/* ---- home */
+#home{display:flex;flex-direction:column;align-items:center}
+.hero{text-align:center;color:var(--cream);margin:28px 0 18px}
+.hero h1{font-size:clamp(54px,12vw,96px);letter-spacing:1px;line-height:.95}
+.hero h1 span{color:var(--gold)}
+.hero p{margin:8px 0 0;font-size:18px;opacity:.85}
+.card{background:var(--paper);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:20px;width:100%;max-width:520px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.txt{border:2px solid var(--line);border-radius:10px;padding:11px 12px;font-size:17px;background:#fff;color:var(--ink);width:100%}
+.txt:focus{outline:none;border-color:var(--fair)}
+.balls{display:flex;gap:8px;flex-wrap:wrap}
+.ball{width:30px;height:30px;border-radius:50%;border:3px solid transparent;box-shadow:inset -4px -5px 0 rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.3)}
+.ball.on{border-color:var(--ink)}
+.menu{display:grid;gap:10px}
+.joinrow{display:flex;gap:8px}
+.joinrow .txt{text-transform:uppercase;letter-spacing:.2em;font-weight:900}
+.err{color:var(--no);font-weight:800;min-height:22px;margin-top:8px;font-size:15px}
+.howto{color:var(--cream);max-width:760px;margin:34px auto 10px;line-height:1.6;opacity:.92}
+.howto h2{font-size:26px;margin:24px 0 8px;color:var(--gold)}
+.howto a{color:var(--gold)}
+.ptable{border-collapse:collapse;margin:6px 0}
+.ptable td{padding:3px 14px 3px 0}
+
+/* ---- lobby */
+#lobby{display:flex;justify-content:center;align-items:flex-start;padding-top:40px}
+.code{font-family:Fraunces,serif;font-size:48px;letter-spacing:.18em;text-align:center;color:var(--green);margin:6px 0}
+.invite{display:flex;gap:8px;margin:10px 0 16px}
+.invite .txt{font-size:14px}
+.plist{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--cream);border-radius:10px;font-weight:800}
+.plist .tag{margin-left:auto;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;border:2px solid var(--line);background:#fff;border-radius:9px;padding:8px;font-weight:900}
+.seg button.on{border-color:var(--fair);background:#e7f4ea;color:var(--green)}
+
+/* ---- game layout */
+#game{display:grid;grid-template-columns:290px minmax(0,1fr) 300px;gap:16px;max-width:1360px;margin:0 auto;align-items:start}
+.panel{background:var(--paper);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.3);overflow:hidden}
+.panel h3{font-size:18px;padding:14px 16px 8px}
+.top{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--cream);border-bottom:2px solid var(--line);flex-wrap:wrap}
+.top .hole{font-family:Fraunces,serif;font-size:26px}
+.top .par{font-weight:900;color:var(--muted)}
+.top .strokes{margin-left:auto;text-align:right}
+.top .strokes b{font-family:Fraunces,serif;font-size:30px;display:block;line-height:1}
+.top .strokes small{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800}
+
+/* the hole */
+.course{position:relative;height:150px;overflow:hidden;
+  background:linear-gradient(180deg,#9fd3ea 0,#cde9f1 34%,#6fb36a 34%,#5aa058 100%)}
+.course .fair{position:absolute;left:-5%;right:-5%;top:46%;bottom:-30%;border-radius:50% 50% 0 0/40% 40% 0 0;
+  background:repeating-linear-gradient(100deg,var(--fair) 0 34px,var(--fair2) 34px 68px)}
+.course .greenpad{position:absolute;right:6%;top:52%;width:150px;height:46px;border-radius:50%;background:#49b264;box-shadow:inset 0 -6px 0 rgba(0,0,0,.08)}
+.course .cup{position:absolute;right:calc(6% + 66px);top:calc(52% + 18px);width:16px;height:8px;border-radius:50%;background:#173a22}
+.course .pin{position:absolute;right:calc(6% + 73px);top:calc(52% - 52px);width:3px;height:74px;background:#eee}
+.course .flagc{position:absolute;right:calc(6% + 46px);top:calc(52% - 52px);width:28px;height:18px;background:var(--flag);clip-path:polygon(100% 0,100% 100%,0 50%);transform-origin:right center;animation:wave 1.6s ease-in-out infinite}
+@keyframes wave{50%{transform:scaleX(.82)}}
+.course .tee{position:absolute;left:5%;top:70%;width:10px;height:10px;background:#c9b48a;border-radius:2px}
+.course .gball{position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:inset -2px -3px 0 rgba(0,0,0,.15),0 2px 2px rgba(0,0,0,.25);transition:left .9s cubic-bezier(.3,.7,.3,1),top .9s cubic-bezier(.3,.7,.3,1),transform .9s}
+.course .gball.sunk{transform:scale(.3);opacity:0;transition:all .5s ease-in}
+.course .yds{position:absolute;left:12px;top:10px;background:rgba(255,255,255,.85);border-radius:9px;padding:4px 10px;font-weight:900;font-size:14px}
+.course .yds b{font-family:Fraunces,serif;font-size:20px}
+
+/* asking */
+.ask{padding:14px 16px 16px}
+.askbar{display:flex;gap:8px}
+.askbar .txt{flex:1}
+.answer{min-height:56px;display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 4px;font-size:18px;font-weight:800;text-align:center}
+.answer .chip{font-size:20px}
+.chip{display:inline-block;font-weight:900;border-radius:999px;padding:2px 10px;color:#fff;font-size:13px;letter-spacing:.04em}
+.chip.y{background:var(--yes)} .chip.n{background:var(--no)} .chip.s{background:var(--some)} .chip.c{background:#3a6ea8} .chip.g{background:#555}
+.pop{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 10px}
+.tabs button{border:0;background:var(--cream);border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;color:var(--ink)}
+.tabs button.on{background:var(--green);color:#fff}
+.qlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:300px;overflow:auto;padding-right:4px}
+.qlist button{text-align:left;border:2px solid var(--line);background:#fff;border-radius:10px;padding:9px 11px;font-weight:700;font-size:15px;color:var(--ink)}
+.qlist button:hover{border-color:var(--fair);background:#f1f9f3}
+.qlist button.used{opacity:.45;text-decoration:line-through;cursor:default}
+.qlist button.best{border-color:var(--fair);box-shadow:0 0 0 2px #bfe3c9}
+.shoot{display:flex;gap:8px;padding:14px 16px;background:var(--cream);border-top:2px solid var(--line);flex-wrap:wrap}
+.shoot .txt{flex:1;min-width:160px}
+.tools{display:flex;gap:8px;padding:0 16px 16px;background:var(--cream);flex-wrap:wrap}
+
+/* yardage book (asked questions) */
+.book{max-height:calc(100vh - 60px);display:flex;flex-direction:column}
+.book .list{overflow:auto;padding:0 12px 14px}
+.book .hhead{font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:12px 4px 6px;display:flex;justify-content:space-between}
+.book .row{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border-radius:9px;font-size:14.5px;font-weight:700}
+.book .row:nth-child(odd){background:var(--cream)}
+.book .row .n{color:var(--muted);min-width:18px;text-align:right}
+.book .row .q{flex:1}
+.book .empty{color:var(--muted);padding:6px 16px 16px;font-size:14px}
+.book .old{opacity:.7}
+
+/* scorecard + leaderboard */
+.sc{width:100%;border-collapse:collapse;font-size:13px;text-align:center}
+.sc th,.sc td{border:1px solid var(--line);padding:4px 1px;min-width:21px}
+.sc th{background:var(--cream);font-weight:900}
+.sc td.lbl{text-align:left;padding-left:8px;font-weight:900}
+.sc td.cur{background:#fff6d6}
+.sc .ring{display:inline-block;min-width:20px;line-height:17px;border-radius:50%;border:2px solid var(--flag)}
+.sc .sq{display:inline-block;min-width:20px;line-height:17px;border:2px solid #446}
+.scwrap{padding:0 12px 14px;overflow-x:auto}
+.board{list-style:none;margin:0;padding:0 12px 14px;display:grid;gap:6px}
+.board li{display:flex;align-items:center;gap:10px;background:var(--cream);border-radius:10px;padding:8px 10px;font-weight:800}
+.board .pos{font-family:Fraunces,serif;width:22px;text-align:center}
+.board .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .prog{font-size:12px;color:var(--muted);font-weight:800}
+.board .tp{font-family:Fraunces,serif;font-size:18px;min-width:36px;text-align:right}
+.under{color:var(--flag)} .even{color:var(--ink)} .over{color:#2a4b7a}
+.dots{display:flex;gap:2px;margin-top:3px}
+.dots i{width:6px;height:6px;border-radius:50%;background:#cfc6ad}
+.dots i.d{background:var(--fair)} .dots i.c{background:var(--gold)}
+
+/* hole result */
+.overlay{position:fixed;inset:0;background:rgba(5,25,15,.6);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
+.result{background:var(--paper);border-radius:20px;padding:26px 24px;text-align:center;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.result .lab{font-family:Fraunces,serif;font-size:44px;line-height:1}
+.result .thing{font-size:20px;margin:12px 0 4px;font-weight:800}
+.result .thing b{font-family:Fraunces,serif;font-size:28px;display:block;color:var(--green)}
+.result .sub{color:var(--muted);font-weight:800;margin-bottom:18px}
+
+/* final */
+#final{display:flex;justify-content:center;padding-top:30px}
+#final .card{max-width:760px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:800;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.4);transition:opacity .3s}
+.mute{position:fixed;right:12px;bottom:12px;z-index:20;border:0;background:rgba(0,0,0,.35);color:#fff;border-radius:50%;width:40px;height:40px;font-size:18px}
+
+@media (max-width:1080px){#game{grid-template-columns:minmax(0,1fr) 320px}#game .book{grid-column:1/-1;order:3;max-height:none}}
+@media (max-width:760px){
+  .screen{padding:10px}
+  #game{grid-template-columns:1fr;gap:10px}
+  #game .side{order:2}
+  .qlist{max-height:240px;grid-template-columns:1fr}
+  .top .hole{font-size:22px}
+  .course{height:120px}
+  .mute{bottom:auto;top:8px;right:8px;width:34px;height:34px;font-size:15px}
+  #game .top{padding-right:48px}
+}
+</style>
+</head>
+<body>
+<button class="mute" id="mute" title="Sound on/off" aria-label="Sound on/off">🔊</button>
+
+<!-- HOME -->
+<section id="home" class="screen">
+  <div class="hero"><h1>Fore<span>!</span></h1><p>We think of a thing. You ask yes/no questions. Fewest strokes wins.</p></div>
+  <div class="card">
+    <div class="field"><label for="name">Your name</label><input id="name" class="txt" maxlength="16" placeholder="Golfer" autocomplete="off"></div>
+    <div class="field"><label>Your ball</label><div class="balls" id="balls"></div></div>
+    <div class="menu">
+      <button class="btn" id="bSolo">Play 9 holes</button>
+      <button class="btn ghost" id="bDaily">Today's course</button>
+      <button class="btn flag" id="bHost">Create a private room</button>
+      <div class="joinrow"><input id="code" class="txt" maxlength="5" placeholder="CODE" autocomplete="off"><button class="btn ghost" id="bJoin">Join</button></div>
+    </div>
+    <div class="err" id="homeErr"></div>
+  </div>
+  <article class="howto">
+    <h2>How to play</h2>
+    <p>Each hole, we secretly pick an everyday thing that almost everyone knows: an animal, a food, something in your house, a vehicle and so on. Work out what it is by asking yes/no questions. Pick a question from the list, or type your own and press Enter to ask the closest match. The answer is <b>Yes</b>, <b>No</b> or <b>Sometimes</b>.</p>
+    <p>Every question is one stroke, and so is every guess. Sink it in as few strokes as you can. Par is 10 on every hole. The questions you've asked are kept in your yardage book on the side, so you never lose track of what you've learned.</p>
+    <table class="ptable">
+      <tr><td><b>Hole in one</b></td><td>Guessed it with no questions</td></tr>
+      <tr><td><b>Eagle</b></td><td>2 under par</td></tr>
+      <tr><td><b>Birdie</b></td><td>1 under par</td></tr>
+      <tr><td><b>Bogey</b></td><td>1 over par</td></tr>
+    </table>
+    <p>Stuck? Ask your caddie for a tip (2 strokes each). You can also pick up the ball and move on, but that scores 5 over par. Twenty strokes ends the hole.</p>
+    <h2>Play with friends</h2>
+    <p>Create a private room and send your friends the invite link or the five-letter code. Everyone plays the same holes at the same time, racing to the finish. The live leaderboard shows where everyone is. Lowest total score wins.</p>
+    <p>More games: <a href="/">GeoSpace Race</a> · <a href="/temple/">Temple of Trials</a></p>
+  </article>
+</section>
+
+<!-- LOBBY -->
+<section id="lobby" class="screen hide">
+  <div class="card">
+    <h2 class="serif" style="text-align:center">Private room</h2>
+    <div class="code" id="lCode">-----</div>
+    <div class="invite"><input class="txt" id="lLink" readonly><button class="btn small" id="bCopy">Copy invite</button></div>
+    <ul class="plist" id="lPlayers"></ul>
+    <div id="hostOpts">
+      <div class="field"><label>Holes</label><div class="seg" id="lHoles"><button data-n="3">3</button><button data-n="6">6</button><button data-n="9" class="on">9</button><button data-n="18">18</button></div></div>
+      <button class="btn flag" id="bStart" style="width:100%">Tee off</button>
+    </div>
+    <p id="lWait" class="serif hide" style="text-align:center;color:var(--muted);font-size:18px">Waiting for the host to tee off…</p>
+    <div style="text-align:center;margin-top:12px"><button class="btn ghost small" id="bLeave">Leave room</button></div>
+    <div class="err" id="lobbyErr"></div>
+  </div>
+</section>
+
+<!-- GAME -->
+<section id="game" class="screen hide">
+  <aside class="panel book">
+    <h3>Yardage book</h3>
+    <div class="list" id="book"></div>
+  </aside>
+
+  <main class="panel">
+    <div class="top">
+      <div><div class="hole" id="gHole">Hole 1</div><div class="par" id="gPar">Par 10</div></div>
+      <div class="strokes"><b id="gStrokes">0</b><small>strokes</small></div>
+    </div>
+    <div class="course" id="course">
+      <div class="fair"></div><div class="greenpad"></div><div class="cup"></div><div class="pin"></div><div class="flagc"></div><div class="tee"></div>
+      <div class="gball" id="gball"></div>
+      <div class="yds" id="yds"><b>420</b> yds to the pin</div>
+    </div>
+    <div class="ask">
+      <div class="askbar">
+        <input id="qInput" class="txt" placeholder="Ask a yes/no question… (e.g. is it an animal?)" autocomplete="off">
+        <button class="btn" id="bAsk">Ask</button>
+      </div>
+      <div class="answer" id="answer"></div>
+      <div class="tabs" id="tabs"></div>
+      <div class="qlist" id="qlist"></div>
+    </div>
+    <div class="shoot">
+      <input id="gInput" class="txt" placeholder="Take your shot: what is it?" autocomplete="off">
+      <button class="btn flag" id="bGuess">Putt</button>
+    </div>
+    <div class="tools">
+      <button class="btn ghost small" id="bHint">Caddie tip (+2)</button>
+      <button class="btn ghost small" id="bPick">Pick up</button>
+      <button class="btn ghost small" id="bQuit" style="margin-left:auto">Quit round</button>
+    </div>
+  </main>
+
+  <aside class="side" style="display:grid;gap:16px">
+    <div class="panel"><h3>Scorecard</h3><div class="scwrap" id="card"></div></div>
+    <div class="panel" id="boardPanel"><h3>Leaderboard</h3><ul class="board" id="board"></ul></div>
+  </aside>
+</section>
+
+<!-- FINAL -->
+<section id="final" class="screen hide">
+  <div class="card">
+    <h2 class="serif" style="text-align:center;font-size:36px" id="fTitle">Round complete</h2>
+    <p style="text-align:center;color:var(--muted);font-weight:800" id="fSub"></p>
+    <ul class="board" id="fBoard" style="padding:0;margin:14px 0"></ul>
+    <div class="scwrap" id="fCards" style="padding:0"></div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
+      <button class="btn" id="bAgain">Play again</button>
+      <button class="btn ghost" id="bHome">Home</button>
+    </div>
+  </div>
+</section>
+
+<div class="overlay hide" id="result"><div class="result">
+  <div class="lab" id="rLab">Birdie!</div>
+  <div class="thing">It was <b id="rThing">a dog</b></div>
+  <div class="sub" id="rSub">9 strokes · par 10</div>
+  <button class="btn flag" id="bNext">Next hole</button>
+</div></div>
+<div class="toast hide" id="toast"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/net.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
