@@ -250,7 +250,14 @@ window.usaDailyGame = (function () {
         if (!res.ok) throw new Error('Could not load ' + DAILY_QUESTIONS_FILE);
         const data = await res.json();
         dQuestions = (data.questions || data).filter(q => q.prompt && Array.isArray(q.answers) && q.answers.length);
-        dSpecials = (data.specials && typeof data.specials === 'object') ? data.specials : {};
+        dSpecials = {};
+        // accept dates written with or without leading zeros ("2026-12-7" or "2026-12-07") and tidy answers
+        if (data.specials && typeof data.specials === 'object') Object.entries(data.specials).forEach(([k, v]) => {
+            const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(k).trim());
+            if (!m || !v) return;
+            if (Array.isArray(v.answers)) v.answers = v.answers.map(x => String(x).trim()).filter(Boolean);
+            dSpecials[`${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`] = v;
+        });
         dGlobal = (data.globalFridays || []).filter(q => q.prompt && Array.isArray(q.answers) && q.answers.length)
             .map(q => Object.assign({}, q, { global: true }));
         if (!dQuestions.length) throw new Error('No daily questions found.');
