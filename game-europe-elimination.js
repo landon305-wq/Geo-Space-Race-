@@ -61,6 +61,7 @@ window.createEuropeElimination = (cfg = {}) => {
 
     let euLives = EU_NORMAL_LIVES;
     let euHardMode = false;
+    let euStartBest = 0;   // high score when this game started, to spot a new personal best at the end
     let euLocked = false;
 
     let euTimer = null;
@@ -569,6 +570,7 @@ window.createEuropeElimination = (cfg = {}) => {
     }
 
     function euStartGame() {
+        euStartBest = euGetHighScore();
         const home = euGet('home-screen');
         const game = euGet('game-screen');
         if (home) { home.classList.add('hidden'); home.style.display = 'none'; }
@@ -971,7 +973,7 @@ window.createEuropeElimination = (cfg = {}) => {
     }
 
     function euShowModal(title, description, gameOver, isCorrect) {
-        if (gameOver && window.GeoShop) description += GeoShop.elimFinish(!!isCorrect && /MOON|LUNAR/.test(title), euHardMode);   // cash earned this game
+        if (gameOver && window.GeoShop) description += GeoShop.elimFinish(!!isCorrect && /MOON|LUNAR/.test(title), euHardMode, { score: eliminatedStates.size, prev: euStartBest });   // cash earned this game
         euStopTimer();
         let modal = euGet('feedback-modal');
         if (!modal) {

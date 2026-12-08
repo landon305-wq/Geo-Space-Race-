@@ -179,13 +179,23 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
     const elimPay = (n, hard) => ELIM.step * Math.max(1, Math.ceil(n / 10)) * (hard ? ELIM.hardX : 1);
     let elimRun = 0;
     function elimCorrect(n, hard) { const pay = elimPay(n || 1, hard); elimRun += pay; earn(pay); return pay; }
-    // called when a game ends; returns a short HTML line for the result screen
-    function elimFinish(won, hard) {
+    // called when a game ends; returns a short HTML line for the result screen.
+    // best = { score, prev }: this game's score and the high score before it started
+    function elimFinish(won, hard, best) {
         css();   // the result box and its button are styled here
         let total = elimRun; elimRun = 0;
         const moon = ELIM.moon * (hard ? ELIM.hardX : 1);
         if (won) { earn(moon); total += moon; celebrate(true); }
-        return total > 0 ? `<div class="geo-earned">💰 +${money(total)} cash${hard ? ' (💀 hard mode ×3)' : ''}${won ? ` · includes ${money(moon)} for reaching the Moon` : ''} · you have ${money(cash())}. <button type="button" class="geo-shop-go" onclick="GeoShop.open()">🛍️ Open the shop</button></div>` : '';
+        const pb = !won && best && best.prev > 0 && best.score > best.prev ? newBest(best.score, best.prev, hard) : '';
+        return pb + (total > 0 ? `<div class="geo-earned">💰 +${money(total)} cash${hard ? ' (💀 hard mode ×3)' : ''}${won ? ` · includes ${money(moon)} for reaching the Moon` : ''} · you have ${money(cash())}. <button type="button" class="geo-shop-go" onclick="GeoShop.open()">🛍️ Open the shop</button></div>` : '');
+    }
+    // the game ended without reaching the Moon, but you beat your old high score: a gold banner on the result
+    // screen, confetti and a star burst, and "Win Jingle" by Fupi (CC0, OpenGameArt.org; the same clip Space Race
+    // sells as Sweet Success) right after the game-over notes. The site's sound switch mutes it like any clip.
+    function newBest(score, prev, hard) {
+        setTimeout(() => { try { const au = new Audio('sr-win-jingle.mp3'); au.volume = 0.85; const p = au.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }, 800);
+        if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { setTimeout(() => play('confetti', true), 150); setTimeout(() => play('stars', true), 850); }
+        return `<div class="geo-best" role="status"><span class="geo-best-cup">🏆</span><b>NEW PERSONAL BEST!</b><span>${score} this game · your old best was ${prev}${hard ? ' (💀 hard mode)' : ''}</span></div>`;
     }
 
     // ---------- toasts ----------
@@ -200,7 +210,7 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
 
     // ---------- shop overlay ----------
     let ov = null, tab = 'char', charSlot = 'hat';
-    const SLOTS = [['hat', '🎩 Hats'], ['glasses', '🕶️ Glasses'], ['extra', '🥸 Face extras'], ['outfit', '👕 Outfits'], ['bg', '🖼️ Backgrounds'], ['skin', '👽 Skins']];
+    const SLOTS = [['hat', '🎩 Hats'], ['glasses', '🕶️ Glasses'], ['extra', '🥸 Face extras'], ['outfit', '👕 Outfits'], ['bg', '🖼️ Backgrounds'], ['skin', '👽 Skins'], ['body', '🍓 Food skins']];
     function charHtml() {
         const AV = window.DuoAvatar;
         if (!AV) return '<p class="gs-note">Characters are loading…</p>';
@@ -344,6 +354,15 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
 #geo-shop-toast.good{border-color:#22c55e}
 .geo-earned{margin-top:10px;background:rgba(250,204,21,.14);color:#fde68a;border-radius:10px;padding:8px 10px;font-size:.92rem}
 .geo-earned{line-height:1.5}
+.geo-best{position:relative;overflow:hidden;margin:14px 0 4px;padding:10px 12px 12px;border-radius:12px;background:linear-gradient(135deg,#fde047,#f59e0b 55%,#facc15);color:#422006;text-align:center;box-shadow:0 0 0 2px #fef08a,0 0 26px rgba(250,204,21,.6);animation:geoBestPop .7s cubic-bezier(.2,1.6,.4,1) both}
+.geo-best b{display:block;font-size:1.35rem;font-weight:900;letter-spacing:.06em}
+.geo-best span{display:block;font-size:.9rem;font-weight:700}
+.geo-best .geo-best-cup{font-size:2.1rem;line-height:1.1;display:inline-block;animation:geoBestCup 1.1s ease-out .25s both}
+.geo-best::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.7) 50%,transparent 70%);transform:translateX(-120%);animation:geoBestShine 1.5s ease-in-out .7s 2;pointer-events:none}
+@keyframes geoBestPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes geoBestCup{0%{transform:rotate(-35deg) scale(.3)}60%{transform:rotate(14deg) scale(1.3)}100%{transform:none}}
+@keyframes geoBestShine{to{transform:translateX(120%)}}
+@media (prefers-reduced-motion:reduce){.geo-best,.geo-best .geo-best-cup,.geo-best::after{animation:none}}
 .geo-shop-go{display:inline-block;margin-top:8px;background:linear-gradient(135deg,#facc15,#f59e0b)!important;color:#1f1300!important;border:0!important;border-radius:999px!important;padding:7px 16px!important;font:800 .95rem inherit!important;cursor:pointer;box-shadow:0 0 14px rgba(250,204,21,.45)!important;text-decoration:none!important}
 .geo-shop-go:hover{filter:brightness(1.08)}
 .fin-cash .geo-shop-go,.fin-cash a{color:#1f1300!important}`;

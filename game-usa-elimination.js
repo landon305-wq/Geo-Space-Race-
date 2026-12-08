@@ -61,6 +61,7 @@ window.createUsaElimination = (cfg = {}) => {
 
     let usaLives = USA_NORMAL_LIVES;
     let usaHardMode = false;
+    let usaStartBest = 0;   // high score when this game started, to spot a new personal best at the end
     let usaLocked = false;
 
     let usaTimer = null;
@@ -597,6 +598,7 @@ window.createUsaElimination = (cfg = {}) => {
     }
 
     function usaStartGame() {
+        usaStartBest = usaGetHighScore();
         const home = usaGet('home-screen');
         const game = usaGet('game-screen');
         if (home) { home.classList.add('hidden'); home.style.display = 'none'; }
@@ -995,7 +997,7 @@ window.createUsaElimination = (cfg = {}) => {
     }
 
     function usaShowModal(title, description, gameOver, isCorrect) {
-        if (gameOver && window.GeoShop) description += GeoShop.elimFinish(!!isCorrect && /MOON|LUNAR/.test(title), usaHardMode);   // cash earned this game
+        if (gameOver && window.GeoShop) description += GeoShop.elimFinish(!!isCorrect && /MOON|LUNAR/.test(title), usaHardMode, { score: eliminatedStates.size, prev: usaStartBest });   // cash earned this game
         usaStopTimer();
         let modal = usaGet('feedback-modal');
         if (!modal) {

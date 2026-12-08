@@ -1,12 +1,13 @@
 // GEO-SPACERACE characters ("Miis"): build a little person, then move and resize every feature to make it as
 // normal or as silly as you like. A character is a short code (one character per setting) so it fits in a
 // game room's presence data. Bots get a fixed character from their name; Sputnik is always a potato.
-// Some hats, glasses, face extras, outfits, backgrounds and skins cost cash (see PRICES); window.GeoShop owns
-// the wallet and remembers what you bought.
+// Some hats, glasses, face extras, outfits, backgrounds, skins and food skins (your face on a fruit or
+// vegetable, see FOOD) cost cash (see PRICES); window.GeoShop owns the wallet and remembers what you bought.
 (function () {
     const SKIN = ['#ffe3cc', '#f6cba5', '#e5ae84', '#c98d60', '#9b6643', '#6e452b', '#9ae6b4', '#c4b5fd'];
     const HAIR_C = ['#1f1b16', '#4a2f1d', '#8b5a2b', '#d6a54b', '#f3d382', '#c2412c', '#e5e7eb', '#7c3aed', '#2563eb', '#ec4899', '#22c55e', '#f97316'];
     const SHIRT = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#f1f5f9', '#1f2937'];
+    const BODY = ['Person', 'Sputnik potato', 'Apple', 'Orange', 'Lemon', 'Strawberry', 'Watermelon', 'Pineapple', 'Banana', 'Pear', 'Grapes', 'Peach', 'Cherry', 'Avocado', 'Carrot', 'Pumpkin', 'Golden apple'];
     const BG = [null, ['#fb923c', '#be185d'], ['#22d3ee', '#1e3a8a'], ['#86efac', '#14532d'], ['#7c3aed', '#020617'], ['#fde68a', '#b45309'], 'rainbow', ['#0f766e', '#042f2e']];
 
     // every setting: [key, how many choices, default]
@@ -16,7 +17,8 @@
         ['eyes', 8, 0], ['eyeSize', 7, 3], ['eyeGap', 9, 4], ['eyeY', 9, 4],
         ['nose', 6, 0], ['noseSize', 7, 3], ['noseY', 9, 4],
         ['mouth', 8, 0], ['mouthSize', 7, 3], ['mouthY', 9, 4],
-        ['extra', 12, 0], ['glasses', 12, 0], ['hat', 21, 0], ['shirt', SHIRT.length, 5], ['outfit', 8, 0], ['bg', BG.length, 0]
+        ['extra', 12, 0], ['glasses', 12, 0], ['hat', 21, 0], ['shirt', SHIRT.length, 5], ['outfit', 8, 0], ['bg', BG.length, 0],
+        ['body', BODY.length, 0]   // keep this last: codes from before food skins simply stop one setting early
     ];
     const KEYS = FIELDS.map(f => f[0]), N = Object.fromEntries(FIELDS.map(f => [f[0], f[1]]));
     const DEFAULT = Object.fromEntries(FIELDS.map(f => [f[0], f[2]]));
@@ -28,7 +30,8 @@
         extra: ['None', 'Blush', 'Freckles', 'Mustache', 'Beard', 'Curly mustache', 'Clown nose', 'Face paint', 'Bandage', 'Goatee', 'Sweat drop', 'Star cheeks'],
         outfit: ['T-shirt', 'Stripes', 'Sports jersey', 'Tuxedo', 'Hoodie', 'Space suit', 'Hawaiian shirt', 'Superhero cape'],
         bg: ['Space', 'Sunset', 'Ocean', 'Forest', 'Galaxy', 'Gold', 'Rainbow', 'Map grid'],
-        skin: ['Light', 'Fair', 'Tan', 'Brown', 'Dark brown', 'Deep', 'Alien green', 'Alien purple']
+        skin: ['Light', 'Fair', 'Tan', 'Brown', 'Dark brown', 'Deep', 'Alien green', 'Alien purple'],
+        body: BODY
     };
     const PRICES = {
         hat: { 6: 400, 7: 400, 8: 600, 9: 250, 10: 300, 11: 500, 12: 1000, 13: 450, 14: 700, 15: 400, 16: 550, 17: 350, 18: 350, 19: 200, 20: 900 },
@@ -36,18 +39,24 @@
         extra: { 5: 250, 6: 200, 7: 300, 8: 100, 9: 200, 10: 150, 11: 250 },
         outfit: { 1: 200, 2: 300, 3: 500, 4: 250, 5: 800, 6: 400, 7: 700 },
         bg: { 1: 150, 2: 150, 3: 150, 4: 400, 5: 700, 6: 500, 7: 250 },
-        skin: { 6: 300, 7: 300 }
+        skin: { 6: 300, 7: 300 },
+        body: { 1: 800, 2: 400, 3: 400, 4: 400, 5: 600, 6: 700, 7: 900, 8: 600, 9: 400, 10: 700, 11: 500, 12: 700, 13: 800, 14: 500, 15: 900, 16: 2500 }
     };
     const priceOf = (k, v) => (PRICES[k] && PRICES[k][v]) || 0;
     const owns = (k, v) => !priceOf(k, v) || (window.GeoShop && GeoShop.owns('av:' + k + ':' + v));
 
     // ---------- codes ----------
-    const encode = a => a && a.potato ? 'P' : '2' + KEYS.map(k => Math.max(0, Math.min(N[k] - 1, (a && a[k] != null ? a[k] : DEFAULT[k]))).toString(36)).join('');
+    // a person (body 0) leaves off the last setting, so their code is the same as before food skins existed
+    function encode(a) {
+        if (a && a.potato) return 'P';
+        const c = '2' + KEYS.map(k => Math.max(0, Math.min(N[k] - 1, (a && a[k] != null ? a[k] : DEFAULT[k]))).toString(36)).join('');
+        return c.endsWith('0') ? c.slice(0, -1) : c;
+    }
     function decode(code) {
         if (code === 'P') return { potato: true };
         const a = { ...DEFAULT };
         if (typeof code !== 'string') return a;
-        if (code[0] === '2' && code.length === KEYS.length + 1) { KEYS.forEach((k, i) => { const v = parseInt(code[i + 1], 36); if (v >= 0 && v < N[k]) a[k] = v; }); return a; }
+        if (code[0] === '2' && (code.length === KEYS.length + 1 || code.length === KEYS.length)) { KEYS.forEach((k, i) => { const v = parseInt(code[i + 1], 36); if (v >= 0 && v < N[k]) a[k] = v; }); return a; }
         if (code.length === 8) {   // first version: skin, hair, hairC, eyes, mouth, shirt, accessory, extra
             const v = [...code].map(c => parseInt(c, 36) || 0);
             Object.assign(a, { skin: v[0] % 6, hair: v[1] % 9, hairC: v[2] % 10, eyes: v[3] % 6, mouth: v[4] % 6, shirt: v[5] % 10, extra: v[7] % 5 });
@@ -60,13 +69,15 @@
     function random(seed, allowPaid) {
         const r = seed == null ? Math.random : seeded(seed), a = {};
         const pick = (k, lo = 0, hi = N[k] - 1) => { let v, n = 0; do { v = lo + Math.floor(r() * (hi - lo + 1)); } while (!allowPaid && priceOf(k, v) && ++n < 30); return allowPaid || !priceOf(k, v) ? v : 0; };
-        KEYS.forEach(k => { a[k] = pick(k); });
+        KEYS.forEach(k => { if (k !== 'body') a[k] = pick(k); });
         // sliders: mostly near the middle so random people look like people, with the odd goofy one
         ['headW', 'headH', 'browY', 'eyeSize', 'noseSize', 'mouthSize'].forEach(k => { a[k] = r() < 0.75 ? 2 + Math.floor(r() * 3) : a[k]; });
         ['eyeGap', 'eyeY', 'noseY', 'mouthY'].forEach(k => { a[k] = r() < 0.75 ? 3 + Math.floor(r() * 3) : a[k]; });
         a.browTilt = r() < 0.7 ? 2 : a.browTilt;
         if (r() < 0.55) a.hat = 0; if (r() < 0.6) a.glasses = 0; if (r() < 0.5) a.extra = 0; if (r() < 0.6) a.outfit = 0; if (r() < 0.7) a.bg = 0;
         if (a.skin > 5 && r() < 0.8) a.skin = Math.floor(r() * 6);
+        // picked last so every bot keeps the look it had before food skins; about 1 bot in 7 shows one off
+        a.body = allowPaid && r() < 0.15 ? 1 + Math.floor(r() * (BODY.length - 1)) : 0;
         return a;
     }
     const forBot = name => name === 'Sputnik' ? { potato: true } : random('duo-bot:' + name, true);
@@ -257,9 +268,108 @@
             <path class="avm" d="M40 62 Q51 72 62 61" stroke="#3b2310" stroke-width="2.6" fill="none" stroke-linecap="round"/><ellipse class="avmo" cx="51" cy="65" rx="6" ry="5.5" fill="#3b2310" opacity="0"/>
             <ellipse cx="33" cy="58" rx="4" ry="2.4" fill="#f87171" opacity=".5"/><ellipse cx="69" cy="57" rx="4" ry="2.4" fill="#f87171" opacity=".5"/>`;
     }
+    // ---------- food skins ----------
+    // Your eyes, brows, nose, mouth, face extras, glasses, hat and background on a fruit or vegetable instead of a
+    // person (hair, ears, skin color, head shape and outfit don't show). For each one: c = main color (noses use it),
+    // w = half its width at eye level (glasses arms reach it), dy = move the face down, hy / hs = move and size the hat.
+    const leaf = (x, y, rot = 0, c = '#22c55e', e = '#15803d') => `<path transform="translate(${x} ${y}) rotate(${rot})" d="M0 0 Q7 -10 18 -7 Q10 3 0 0 Z" fill="${c}" stroke="${e}" stroke-width="1"/>`;
+    const shine = (x, y, rx, ry, rot = 25, o = 0.3) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity="${o}" transform="rotate(${rot} ${x} ${y})"/>`;
+    const dots = (pts, c, r = 1, o = 0.5) => `<g fill="${c}" opacity="${o}">${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`;
+    const stem = (d, c = '#78350f', w = 3.2) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+    const APPLE = 'M50 27 C40 17 14 18 15 48 C16 76 34 93 50 87 C66 93 84 76 85 48 C86 18 60 17 50 27 Z';
+    const apple = (fill, edge) => stem('M50 29 Q47 18 53 8') + leaf(53, 14, -10) + `<path d="${APPLE}" fill="${fill}" stroke="${edge}" stroke-width="2"/>` + shine(29, 40, 5, 9);
+    const sparkle = (x, y, s = 1) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -5 Q1 -1 5 0 Q1 1 0 5 Q-1 1 -5 0 Q-1 -1 0 -5 Z" fill="#fef9c3"/>`;
+    const lattice = () => { let d = ''; for (let k = -70; k <= 100; k += 11) d += `M${k} 20 L${k + 80} 100 M${k + 80} 20 L${k} 100 `; return d; };
+    const GRAPES = [[28, 28], [44, 24], [60, 24], [74, 30], [20, 46], [36, 42], [52, 40], [68, 42], [82, 48], [26, 62], [42, 58], [58, 58], [74, 62], [34, 76], [50, 74], [66, 76], [42, 88], [58, 88]];
+    const FOOD = [
+        null,   // 0 = a person
+        { c: '#c69157', w: 32, hy: -4, hs: 1.15, draw: () =>   // 1 Sputnik potato
+            `<path d="M50 14 Q50 8 46 5 M50 13 Q55 7 61 8" stroke="#16a34a" stroke-width="2.6" fill="none" stroke-linecap="round"/>`
+            + `<path d="M30 22 Q50 8 70 20 Q86 32 82 58 Q80 86 54 92 Q28 96 20 72 Q12 46 30 22 Z" fill="#c69157" stroke="#8a5a2b" stroke-width="2"/>`
+            + `<path d="M36 26 Q50 18 64 26" stroke="#e5b67b" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>`
+            + dots([[24, 64], [70, 78], [77, 40], [40, 84], [24, 46]], '#8a5a2b', 2, 0.55) },
+        { c: '#ef4444', w: 34, hy: -2, hs: 1.2, draw: () => apple('#ef4444', '#991b1b') },   // 2 apple
+        { c: '#fb923c', w: 34, hy: -1, hs: 1.2, draw: () =>   // 3 orange
+            `<circle cx="50" cy="54" r="35" fill="#fb923c" stroke="#c2410c" stroke-width="2"/>`
+            + dots([[24, 40], [21, 58], [28, 76], [72, 80], [79, 60], [77, 38], [50, 84], [38, 86], [62, 86]], '#c2410c', 1, 0.45)
+            + shine(32, 36, 5, 9) + leaf(51, 20, -20) + `<ellipse cx="50" cy="20" rx="3.5" ry="2" fill="#65a30d"/>` },
+        { c: '#fde047', w: 36, hs: 1.2, draw: () =>   // 4 lemon
+            `<path d="M8 53 Q10 45 18 43 Q28 22 50 22 Q72 22 82 43 Q90 45 92 53 Q90 61 82 63 Q72 85 50 85 Q28 85 18 63 Q10 61 8 53 Z" fill="#fde047" stroke="#ca8a04" stroke-width="2"/>`
+            + dots([[24, 46], [22, 60], [30, 74], [70, 76], [78, 60], [76, 44], [50, 80]], '#ca8a04', 1, 0.35)
+            + shine(30, 38, 4, 8) + leaf(50, 23, -25, '#4ade80') },
+        { c: '#ef4444', w: 30, dy: 3, hy: 2, hs: 1.15, draw: () =>   // 5 strawberry
+            `<path d="M50 93 Q24 80 18 54 Q14 32 32 26 Q42 23 50 28 Q58 23 68 26 Q86 32 82 54 Q76 80 50 93 Z" fill="#ef4444" stroke="#b91c1c" stroke-width="2"/>`
+            + `<g fill="#fef08a">${[[26, 44], [74, 44], [22, 58], [78, 58], [30, 72], [70, 72], [40, 82], [60, 82], [50, 87]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1.2" ry="1.9"/>`).join('')}</g>`
+            + stem('M50 26 Q50 16 54 11', '#15803d', 2.6)
+            + `<path d="M50 30 L40 18 L44 28 L30 24 L40 32 L28 37 L50 33 L72 37 L60 32 L70 24 L56 28 L60 18 Z" fill="#22c55e" stroke="#15803d" stroke-width="1" stroke-linejoin="round"/>` },
+        { c: '#f43f5e', w: 26, dy: 2, hy: -4, hs: 1.1, draw: () =>   // 6 watermelon slice
+            `<path d="M7 27 Q50 0 93 27 L50 99 Z" fill="#15803d" stroke="#14532d" stroke-width="1.6" stroke-linejoin="round"/>`
+            + `<path d="M11 29 Q50 6 89 29 L50 95 Z" fill="#bbf7d0"/><path d="M14 31 Q50 11 86 31 L50 91 Z" fill="#f43f5e"/>`
+            + `<g fill="#1f2937">${[[24, 34, -30], [76, 34, 30], [44, 74, -15], [56, 74, 15], [50, 84, 0]].map(([x, y, t]) => `<ellipse cx="${x}" cy="${y}" rx="1.3" ry="2.3" transform="rotate(${t} ${x} ${y})"/>`).join('')}</g>` },
+        { c: '#facc15', w: 30, dy: 6, hy: 6, hs: 1.1, draw: () =>   // 7 pineapple
+            `<path d="M34 34 L24 12 L40 24 L38 0 L48 18 L50 -8 L52 18 L62 0 L60 24 L76 12 L66 34 Z" fill="#16a34a" stroke="#14532d" stroke-width="1.2" stroke-linejoin="round"/>`
+            + `<defs><clipPath id="avpn"><ellipse cx="50" cy="61" rx="31" ry="34"/></clipPath></defs>`
+            + `<ellipse cx="50" cy="61" rx="31" ry="34" fill="#facc15" stroke="#b45309" stroke-width="2"/>`
+            + `<path clip-path="url(#avpn)" d="${lattice()}" stroke="#d97706" stroke-width="1.3" opacity=".45"/>` },
+        { c: '#fde047', w: 34, dy: 8, hy: 12, hs: 1.1, draw: () =>   // 8 banana
+            `<path d="M88 27 L95 17 Q98 15 99 19 L93 30 Z" fill="#65a30d" stroke="#3f6212" stroke-width="1"/>`
+            + `<path d="M8 30 Q6 24 12 25 Q50 44 88 25 Q94 24 92 30 Q88 84 50 86 Q12 84 8 30 Z" fill="#fde047" stroke="#ca8a04" stroke-width="2"/>`
+            + `<path d="M14 44 Q22 80 50 82 Q78 80 86 44 Q80 74 50 77 Q20 74 14 44 Z" fill="#eab308" opacity=".45"/>`
+            + `<ellipse cx="9" cy="29" rx="2.6" ry="2.2" fill="#44403c"/>` + dots([[22, 62], [80, 58], [72, 72]], '#a16207', 1.8, 0.5) + shine(19, 36, 2.5, 5, -50) },
+        { c: '#a3e635', w: 22, dy: 8, hy: -3, hs: 0.95, draw: () =>   // 9 pear
+            stem('M50 18 Q50 9 55 4') + leaf(53, 9, -15)
+            + `<path d="M50 16 Q40 16 38 30 Q37 42 28 52 Q14 66 20 80 Q28 96 50 95 Q72 96 80 80 Q86 66 72 52 Q63 42 62 30 Q60 16 50 16 Z" fill="#a3e635" stroke="#4d7c0f" stroke-width="2"/>`
+            + shine(30, 66, 4, 9, 20) + dots([[26, 76], [74, 74], [68, 86]], '#65a30d', 1.2, 0.5) },
+        { c: '#a78bfa', w: 32, dy: 4, hy: -4, hs: 1.15, draw: () =>   // 10 grapes
+            stem('M50 18 Q49 8 55 2') + leaf(54, 6, -30)
+            + `<path d="M16 28 Q50 14 84 28 Q88 58 50 96 Q12 58 16 28 Z" fill="#a78bfa"/>`
+            + `<g fill="#a78bfa" stroke="#6d28d9" stroke-width="1.2">${GRAPES.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10"/>`).join('')}</g>`
+            + `<g fill="#fff" opacity=".35">${GRAPES.filter(([x, y]) => x < 30 || x > 70 || y < 34 || y > 75).map(([x, y]) => `<circle cx="${x - 4}" cy="${y - 4}" r="2"/>`).join('')}</g>`
+            + `<circle cx="50" cy="55" r="23" fill="#a78bfa" stroke="#6d28d9" stroke-width="1.2"/>` },   // one big smooth grape in front for the face
+        { c: '#fdba74', w: 34, hy: -2, hs: 1.2, draw: () =>   // 11 peach
+            stem('M50 26 Q49 18 52 12') + leaf(52, 17, -15)
+            + `<defs><radialGradient id="avpch" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fed7aa"/><stop offset=".6" stop-color="#fdba74"/><stop offset="1" stop-color="#fb7185"/></radialGradient></defs>`
+            + `<path d="M50 24 C36 14 14 24 16 52 C18 80 36 92 50 90 C64 92 82 80 84 52 C86 24 64 14 50 24 Z" fill="url(#avpch)" stroke="#e11d48" stroke-width="1.6"/>`
+            + `<path d="M53 26 Q76 36 78 62" stroke="#f43f5e" stroke-width="1.6" fill="none" opacity=".35"/>` },
+        { c: '#dc2626', w: 29, dy: 6, hy: 8, hs: 1.1, draw: () =>   // 12 cherry
+            stem('M50 31 Q54 12 66 3 M85 71 Q80 30 66 3', '#65a30d', 2.6) + leaf(66, 3, -20)
+            + `<circle cx="85" cy="82" r="12" fill="#b91c1c" stroke="#7f1d1d" stroke-width="1.6"/>` + shine(81, 78, 2, 4)
+            + `<circle cx="50" cy="60" r="31" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/>` + shine(27, 62, 3.5, 7, 15) },
+        { c: '#d9f99d', w: 20, dy: 2, hy: -6, hs: 0.9, draw: () => {   // 13 avocado
+            const d = 'M50 10 Q34 10 30 32 Q26 46 18 58 Q8 80 24 92 Q36 100 50 99 Q64 100 76 92 Q92 80 82 58 Q74 46 70 32 Q66 10 50 10 Z';
+            return `<path d="${d}" fill="#3f6212" stroke="#1a2e05" stroke-width="2"/>`
+                + `<g transform="translate(50 62) scale(.88) translate(-50 -62)"><path d="${d}" fill="#bef264"/></g>`
+                + `<g transform="translate(50 62) scale(.8) translate(-50 -62)"><path d="${d}" fill="#d9f99d"/></g>`
+                + `<circle cx="50" cy="79" r="12" fill="#92400e" stroke="#78350f" stroke-width="1.4"/>` + shine(46, 75, 3, 5, -20, 0.35); } },
+        { c: '#f97316', w: 30, hs: 1.15, draw: () =>   // 14 carrot
+            `<path d="M50 24 Q38 6 30 0 Q42 4 48 16 Q46 -2 50 -8 Q54 -2 52 16 Q58 4 70 0 Q62 6 50 24 Z" fill="#22c55e" stroke="#15803d" stroke-width="1" stroke-linejoin="round"/>`
+            + `<path d="M18 26 Q50 16 82 26 Q80 50 58 92 Q50 104 42 92 Q20 50 18 26 Z" fill="#f97316" stroke="#c2410c" stroke-width="2" stroke-linejoin="round"/>`
+            + `<path d="M21 40 h6 M79 50 h-6 M29 70 h6 M67 74 h-5 M44 88 h5" stroke="#c2410c" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>` },
+        { c: '#fb923c', w: 38, dy: 4, hy: 4, hs: 1.25, draw: () =>   // 15 pumpkin
+            `<path d="M47 27 Q46 15 52 10 L58 12 Q54 17 54 27 Z" fill="#65a30d" stroke="#3f6212" stroke-width="1"/>` + stem('M55 14 Q66 8 64 18 Q62 24 70 22', '#65a30d', 1.4)
+            + `<g stroke="#c2410c" stroke-width="1.6"><ellipse cx="27" cy="60" rx="20" ry="31" fill="#ea580c"/><ellipse cx="73" cy="60" rx="20" ry="31" fill="#ea580c"/>`
+            + `<ellipse cx="39" cy="60" rx="21" ry="33" fill="#f97316"/><ellipse cx="61" cy="60" rx="21" ry="33" fill="#f97316"/><ellipse cx="50" cy="60" rx="19" ry="34" fill="#fb923c"/></g>` },
+        { c: '#facc15', w: 34, hy: -2, hs: 1.2, draw: () =>   // 16 golden apple
+            `<defs><linearGradient id="avgold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset=".5" stop-color="#facc15"/><stop offset="1" stop-color="#ca8a04"/></linearGradient></defs>`
+            + apple('url(#avgold)', '#a16207') + sparkle(12, 22) + sparkle(90, 30, 0.8) + sparkle(88, 84, 1.1) + sparkle(14, 80, 0.7) }
+    ];
+    function food(a, F) {
+        const g = geo(a), fg = { ...g, rx: F.w, sx: 1, sy: 1 }, hc = HAIR_C[a.hairC] || HAIR_C[1], sc = SHIRT[a.shirt] || SHIRT[5];
+        const astro = a.hat === 12, hs = F.hs || 1.1, hy = F.hy || 0;
+        const face = extra(a, fg, hc) + brow(a, -1, fg) + brow(a, 1, fg)
+            + `<g transform="translate(${50 - g.gap} ${g.ey}) scale(${g.es})">${eye(a.eyes, false)}</g><g transform="translate(${50 + g.gap} ${g.ey}) scale(${g.es})">${eye(a.eyes, a.eyes === 4)}</g>`
+            + nose(a, fg, F.c) + mouth(a, fg) + glasses(a, fg);
+        return bg(a)
+            + (astro ? `<circle cx="50" cy="52" r="44" fill="rgba(186,230,253,.18)" stroke="#e2e8f0" stroke-width="3"/>` : '')
+            + F.draw()
+            + `<g transform="translate(0 ${F.dy || 0})">${face}</g>`
+            + (a.hat && !astro ? `<g transform="translate(50 ${45 + hy}) scale(${hs}) translate(-50 -45)">${hat(a, sc, fg)}</g>` : '')
+            + (astro ? `<path d="M14 36 Q22 14 42 8" stroke="#fff" stroke-width="2.4" fill="none" opacity=".6" stroke-linecap="round"/>` : '');
+    }
     function svgInner(spec) {
         const a = typeof spec === 'string' ? decode(spec) : { ...DEFAULT, ...(spec || {}) };
         if (a.potato) return potato();
+        if (a.body && FOOD[a.body]) return food(a, FOOD[a.body]);
         const g = geo(a), sk = SKIN[a.skin] || SKIN[1], hc = HAIR_C[a.hairC] || HAIR_C[1], sc = SHIRT[a.shirt] || SHIRT[5];
         const astro = a.hat === 12;
         return bg(a) + `<defs><clipPath id="avb"><path d="M17 101 Q19 76 50 73 Q81 76 83 101 Z"/></clipPath></defs>`
@@ -293,7 +403,8 @@
         ['💇 Hair', [['hair', 'Style', 'pick'], ['hairC', 'Color', 'color', HAIR_C], ['brows', 'Eyebrows', 'pick'], ['browY', 'Brow height', 'slider', ['low', 'high']], ['browTilt', 'Brow tilt', 'slider', ['sad', 'angry']]]],
         ['👀 Eyes', [['eyes', 'Eyes', 'pick'], ['eyeSize', 'Size', 'slider', ['tiny', 'huge']], ['eyeGap', 'Distance', 'slider', ['close', 'far apart']], ['eyeY', 'Height', 'slider', ['high', 'low']]]],
         ['👃 Nose & mouth', [['nose', 'Nose', 'pick'], ['noseSize', 'Nose size', 'slider', ['small', 'big']], ['noseY', 'Nose height', 'slider', ['high', 'low']], ['mouth', 'Mouth', 'pick'], ['mouthSize', 'Mouth size', 'slider', ['small', 'big']], ['mouthY', 'Mouth height', 'slider', ['high', 'low']]]],
-        ['🎩 Style', [['hat', 'Hat', 'pick'], ['glasses', 'Glasses', 'pick'], ['extra', 'Face extra', 'pick'], ['outfit', 'Outfit', 'pick'], ['shirt', 'Shirt color', 'color', SHIRT], ['bg', 'Background', 'pick']]]
+        ['🎩 Style', [['hat', 'Hat', 'pick'], ['glasses', 'Glasses', 'pick'], ['extra', 'Face extra', 'pick'], ['outfit', 'Outfit', 'pick'], ['shirt', 'Shirt color', 'color', SHIRT], ['bg', 'Background', 'pick']]],
+        ['🍓 Food skins', [['body', 'Be a', 'pick']]]
     ];
     function editor(host, a, onChange) {
         let tab = 0;
@@ -309,7 +420,8 @@
                 return `<div class="av-ed-row"><span>${label}</span><div class="av-ed-opts">${Array.from({ length: N[k] }, (_, i) => opt(k, i, label)).join('')}</div></div>`;
             }).join('');
             host.innerHTML = `<div class="av-ed-top">${svg(a, 96, 'av av-ed-big')}<div class="av-ed-side"><div class="av-ed-cash">💰 <b>${window.GeoShop ? money(GeoShop.cash()) : '$0'}</b> <small>earn cash in Space Race, Elimination and Clue Duo</small></div><div class="av-ed-btns"><button type="button" class="chip" data-av-rand>🎲 Random</button><button type="button" class="chip" data-av-reset>↺ Reset face</button><button type="button" class="chip on" data-av-done>✓ Done</button></div></div></div>`
-                + `<div class="av-tabs">${TABS.map((t, i) => `<button type="button" class="av-tab${i === tab ? ' on' : ''}" data-av-tab="${i}">${t[0]}</button>`).join('')}</div>` + rows;
+                + `<div class="av-tabs">${TABS.map((t, i) => `<button type="button" class="av-tab${i === tab ? ' on' : ''}" data-av-tab="${i}">${t[0]}</button>`).join('')}</div>`
+                + (a.body && TABS[tab][1][0][0] !== 'body' ? `<div class="av-note">🍓 With a food skin on (${BODY[a.body]}), face shape, skin color, head size, hair and outfit don't show. Pick <b>Person</b> in 🍓 Food skins to go back.</div>` : '') + rows;
         }
         function set(na) { a = na; save(a); onChange(a, false); }
         host.oninput = e => { const s = e.target.closest('[data-avs]'); if (!s) return; set({ ...a, [s.dataset.avs]: +s.value }); const big = host.querySelector('.av-ed-big'); if (big) big.outerHTML = svg(a, 96, 'av av-ed-big'); };

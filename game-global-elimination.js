@@ -64,6 +64,7 @@ window.createGlobalElimination = (cfg = {}) => {
 
     let glLives = GL_NORMAL_LIVES;
     let glHardMode = false;
+    let glStartBest = 0;   // high score when this game started, to spot a new personal best at the end
     let glLocked = false;
 
     let glTimer = null;
@@ -678,6 +679,7 @@ window.createGlobalElimination = (cfg = {}) => {
     }
 
     function glStartGame() {
+        glStartBest = glGetHighScore();
         const home = glGet('home-screen');
         const game = glGet('game-screen');
         if (home) { home.classList.add('hidden'); home.style.display = 'none'; }
@@ -1000,7 +1002,7 @@ window.createGlobalElimination = (cfg = {}) => {
     }
 
     function glShowModal(title, description, gameOver, isCorrect) {
-        if (gameOver && window.GeoShop) description += GeoShop.elimFinish(!!isCorrect && /MOON|LUNAR/.test(title), glHardMode);   // cash earned this game
+        if (gameOver && window.GeoShop) description += GeoShop.elimFinish(!!isCorrect && /MOON|LUNAR/.test(title), glHardMode, { score: eliminatedStates.size, prev: glStartBest });   // cash earned this game
         glStopTimer();
         let modal = glGet('feedback-modal');
         if (!modal) {
