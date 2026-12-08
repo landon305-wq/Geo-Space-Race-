@@ -1287,7 +1287,7 @@
         const r = rng(hashStr(DAY + 'bots'));
         const bNames = botNames(r);
         const field = [{ name, kind: 'you', color: COLORS[0], ...SRGarage.equipped() }];
-        ghosts.forEach(g => field.push({ name: g.name, kind: 'ghost', color: GHOST_COLOR, splits: g.splits, misses: g.misses || [], finish: g.finish_ms }));
+        ghosts.forEach(g => field.push({ name: g.name, kind: 'ghost', color: COLORS[field.length % COLORS.length], ...SRGarage.botLook(rng(hashStr(DAY + 'look' + g.name))), splits: g.splits, misses: g.misses || [], finish: g.finish_ms }));
         let bi = 0;
         // bots fill the empty lanes; skills spread from ACE to ROOKIE
         const skillOrder = shuffle(BOT_SKILLS, r);
@@ -1301,7 +1301,6 @@
         box.innerHTML = field.map((f, i) => `<div class="sr-lane-chip" style="animation-delay:${i * 70}ms">
             <span class="dot" style="background:${f.color};color:${f.color}"></span>
             <span class="nm">${esc(f.name)}</span>
-            ${f.kind === 'ghost' ? `<span class="tag tag-ghost" title="Replay of a real player's run from today">👻 ${fmtTime(f.finish)}</span>` : ''}
         </div>`).join('');
     }
 
@@ -1616,7 +1615,7 @@
         const order = racers.map(rc => ({ rc, t: rc.kind === 'you' ? me.finish : rc.finish })).sort((a, b) => a.t - b.t);
         $('sr-standings').innerHTML = order.map((o, i) => {
             const nm = o.rc === me ? (raceMode === 'room' ? me.name : storedName() || 'You') : o.rc.name;
-            const icon = o.rc.kind === 'ghost' ? '👻' : o.rc.kind === 'friend' || (raceMode === 'room' && o.rc.kind === 'bot') ? '🧑‍🚀' : '';
+            const icon = raceMode === 'room' ? (o.rc.kind === 'bot' ? '🤖' : o.rc.kind === 'friend' ? '🧑‍🚀' : '') : '';   // only private rooms say who's a bot
             const tm = isFinite(o.t) ? fmtTime(o.t) : (o.rc.dnf || (o.rc === me && me.dnf)) ? 'didn\'t finish' : o.rc.left ? 'left' : 'racing…';
             return `<li class="${o.rc === me ? 'me' : ''}"><span class="pl">${isFinite(o.t) || o.rc.dnf || (o.rc === me && me.dnf) ? i + 1 : '–'}</span><span class="nm">${esc(nm)} ${icon}</span><span class="tm">${tm}</span></li>`;
         }).join('');
@@ -1661,7 +1660,7 @@
             if (!name) name = await askName('Save your time to today\'s Space Race leaderboard!');
             if (name) {
                 const ok = await saveRun({ name, finish: me.finish, splits: me.splits, misses: me.misses });
-                sub = ok ? 'Official time saved. Your rocket is now a ghost other players will race today!' : 'Could not reach the leaderboard. Your time is saved on this device.';
+                sub = ok ? 'Official time saved. Other players will race your rocket today!' : 'Could not reach the leaderboard. Your time is saved on this device.';
             } else sub = 'Set a callsign next time to appear on the leaderboard.';
         } else if (raceMode === 'easy') {
             sub = '🟢 Easy mode: very easy questions, half cash. Easy races only count toward 💎 rare-answer and cash challenges.';
@@ -2643,13 +2642,13 @@
                 halo.addColorStop(0, 'rgba(56,189,248,0.25)'); halo.addColorStop(1, 'rgba(56,189,248,0)');
                 c.fillStyle = halo; c.beginPath(); c.arc(x, y, 34 * scale, 0, Math.PI * 2); c.fill();
             }
-            drawRocket(c, x, y, scale * (rc === me ? 1.15 : 1), rc.color, { ghost: rc.kind === 'ghost', flame: state === 'countdown' ? 0.4 : moving ? 1.5 : 0.8, boost: rc.boostUntil > t, t: t + rc.wobble * 100, skin: rc.skinObj, trail: rc.trailObj });
+            drawRocket(c, x, y, scale * (rc === me ? 1.15 : 1), rc.color, { ghost: false, flame: state === 'countdown' ? 0.4 : moving ? 1.5 : 0.8, boost: rc.boostUntil > t, t: t + rc.wobble * 100, skin: rc.skinObj, trail: rc.trailObj });
             // name tag
             c.font = `700 ${Math.round(11 * scale)}px Rajdhani, sans-serif`;
             c.textAlign = 'center';
             const label = rc === me ? (raceMode === 'room' ? me.name : storedName() || 'YOU') : rc.name;
-            c.fillStyle = rc === me ? '#7dd3fc' : rc.kind === 'ghost' ? '#c4b5fd' : 'rgba(226,232,240,0.75)';
-            c.fillText((rc.kind === 'ghost' ? '👻 ' : rc.kind === 'friend' || (raceMode === 'room' && rc.kind === 'bot') ? '🧑‍🚀 ' : '') + label + (rc.left && !rc.finished ? ' (left)' : ''), x, y - 15 * scale);
+            c.fillStyle = rc === me ? '#7dd3fc' : 'rgba(226,232,240,0.75)';
+            c.fillText((raceMode === 'room' ? (rc.kind === 'bot' ? '🤖 ' : rc.kind === 'friend' ? '🧑‍🚀 ' : '') : '') + label + (rc.left && !rc.finished ? ' (left)' : ''), x, y - 15 * scale);
             if (rc.finished && rc.kind !== 'you') { c.fillStyle = '#fbbf24'; c.fillText('🚩', x + 30 * scale, y + 4); }
             c.restore();
         });

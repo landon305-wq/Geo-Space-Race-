@@ -465,3 +465,12 @@
     #daily-menu .dhs-chip { font-size: 0.74rem; padding: 4px 8px; }
     #daily-menu .daily-home-stats { font-size: 0.92rem; gap: 6px 10px; }
 }
+/* how you did compared with everyone who played today */
+.daily-dist { margin: 4px 0 16px; padding: 10px 12px; background: rgba(2, 6, 23, 0.55); border: 1px solid rgba(34, 211, 238, 0.25); border-radius: 12px; }
+.daily-dist:empty { display: none; }
+.daily-dist .dd-head { display: flex; align-items: baseline; justify-content: space-between; font-family: 'Orbitron', sans-serif; letter-spacing: 2px; font-size: 0.72rem; color: #94a3b8; }
+.daily-dist .dd-head b { font-size: 1.6rem; color: #f8fafc; letter-spacing: 1px; }
+.daily-dist .dd-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+.daily-dist .dd-pct { font-family: 'Orbitron', sans-serif; letter-spacing: 1.5px; font-size: 0.78rem; color: #22d3ee; margin-top: 4px; }
+.daily-dist .dd-pct b { color: #f8fafc; }
+.daily-dist .dd-note { color: #64748b; font-size: 0.8rem; margin-top: 4px; }

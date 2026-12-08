@@ -431,7 +431,7 @@
             $('lobbyTitle').textContent = this.quick ? '⚡ ONLINE MATCH' : '🔒 PRIVATE ROOM';
             $('codeBox').classList.toggle('hidden', this.quick);
             $('roomCode').textContent = this.code;
-            const L = this.lineup(), slot = p => p ? (p.bot ? `<div class="slot bot">${AV.svg(avOf(p), 30)}<span class="nm">${esc(p.name)} <small>🤖 ${esc(p.level || 'normal')}</small></span>${this.isHost && !this.quick ? `<button class="x mv" data-mvbot="${esc(p.id)}" title="Move to the other team">⇄</button><button class="x" data-unbot="${esc(p.id)}" title="Remove bot">✕</button>` : ''}</div>`
+            const L = this.lineup(), slot = p => p ? (p.bot && !this.quick ? `<div class="slot bot">${AV.svg(avOf(p), 30)}<span class="nm">${esc(p.name)} <small>🤖 ${esc(p.level || 'normal')}</small></span>${this.isHost && !this.quick ? `<button class="x mv" data-mvbot="${esc(p.id)}" title="Move to the other team">⇄</button><button class="x" data-unbot="${esc(p.id)}" title="Remove bot">✕</button>` : ''}</div>`
                 : `<div class="slot${p.id === ME ? ' me' : ''}">${AV.svg(p.id === ME ? myAv : avOf(p), 30)}${p.id === this.hostId ? '👑 ' : ''}${esc(p.name || 'Player')}${p.id === ME ? ' (you)' : ''}</div>`) : '<div class="slot empty">waiting…</div>';
             $('teamRed').innerHTML = slot(L.red[0]) + slot(L.red[1]); $('teamBlue').innerHTML = slot(L.blue[0]) + slot(L.blue[1]);
             document.querySelectorAll('.addbot').forEach(b => { b.classList.toggle('hidden', !this.isHost || this.quick); b.disabled = L[b.dataset.team].length >= 2; });
@@ -446,7 +446,7 @@
             if (this.note) s = this.note;
             else if (busy) s = 'A game is in progress in this room. You can play the next one!';
             else if (this.quick) { const left = Math.max(0, Math.ceil((BOT_WAIT_MS - (now() - (this.quickCreated || this.joinedAt))) / 1000));
-                s = n >= 4 ? '⚡ Match found! Starting…' : `🔎 Finding players… ${n} / 4` + (left > 0 ? ` · 🤖 bots fill the empty spots in ${left}s` : ' · 🤖 adding bots…'); }
+                s = n >= 4 ? '⚡ Match found! Starting…' : `🔎 Finding players… ${n} / 4`; }
             else if (n < 4) s = `${n} / 4 players. ${this.isHost ? 'Share the code with friends, or add 🤖 bots to fill the spots.' : 'Waiting for more players…'}`;
             else s = this.isHost ? 'Everyone is here. Press start!' : 'Waiting for the host to start…';
             $('lobbyStatus').textContent = s;
@@ -543,7 +543,7 @@
         if (!Room.isHost || (G && !G.over)) return;
         const L = Room.lineup(); if (L.red.length < 2 || L.blue.length < 2) return;
         const teams = { red: L.red.map(p => p.id), blue: L.blue.map(p => p.id) }, names = {};
-        const avatars = {}; [...L.red, ...L.blue].forEach(p => { names[p.id] = p.bot ? '🤖 ' + p.name : (p.name || 'Player'); avatars[p.id] = p.bot ? AV.encode(AV.forBot(p.name)) : (p.id === ME ? AV.encode(myAv) : (p.av || '')); });
+        const avatars = {}; [...L.red, ...L.blue].forEach(p => { names[p.id] = p.bot && !Room.quick ? '🤖 ' + p.name : (p.name || 'Player'); avatars[p.id] = p.bot ? AV.encode(AV.forBot(p.name)) : (p.id === ME ? AV.encode(myAv) : (p.av || '')); });
         const bots = {}; [...L.red, ...L.blue].filter(p => p.bot).forEach(p => { bots[p.id] = BOT_SKILL[p.level] || BOT_SKILL.normal; });
         const first = rand(2) ? 'us' : 'world';
         send('start', { gid: Room.code + ':' + now(), teams, names, avatars, bots, target: Room.settings.target || 3, places: Room.settings.places, first });

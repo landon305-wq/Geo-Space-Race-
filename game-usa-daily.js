@@ -181,6 +181,7 @@ window.usaDailyGame = (function () {
                     <div class="daily-res-fuel" id="daily-res-fuel"></div>
                     <div class="daily-res-stats" id="daily-res-stats"></div>
                     <div class="daily-res-missed" id="daily-res-missed"></div>
+                    <div class="daily-dist" id="daily-res-dist"></div>
                     <button id="daily-share-btn" class="space-btn">📤 SHARE RESULT</button>
                     <div class="daily-btn-row">
                         <button id="daily-map-btn" class="space-btn secondary-btn">🗺️ SEE MAP</button>
@@ -826,6 +827,71 @@ window.usaDailyGame = (function () {
         clearInterval(dCountdownId);
     }
 
+    // ---------- HOW EVERYONE DID TODAY (Supabase table daily_results) ----------
+    // Launch score: 100 per answer found, -25 per wrong click, and if you found them all, +5 per second left.
+    const DAILY_TABLE = 'daily_results';
+    const SB_URL = 'https://ccjlpsapefnnikbschpj.supabase.co', SB_KEY = 'sb_publishable_q1GbjeHYP7X3Z3DTz4Eftg_0L2toKwO';
+    function launchScore(r) {
+        const found = r.found.length, wrong = (r.wrong || []).length;
+        return Math.max(0, found * 100 - wrong * 25 + (found >= r.total ? (r.timeLeft || 0) * 5 : 0));
+    }
+    let sbc = null, sbReady = null;
+    function sbClient() {
+        if (sbc || !window.supabase) return sbc;
+        try {
+            sbc = window.supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: 'sb-daily-auth' } });
+            sbReady = (async () => { try { const { data: { session } } = await sbc.auth.getSession(); if (!session) await sbc.auth.signInAnonymously(); } catch (e) {} })();
+        } catch (e) { sbc = null; }
+        return sbc;
+    }
+    async function sendScore(result) {
+        const c = sbClient(); if (!c) return false;
+        await sbReady;
+        try {
+            const { data: { user } } = await c.auth.getUser();
+            const { error } = await c.from(DAILY_TABLE).insert({ user_id: user && user.id, day: dateKey(), qid: String(result.id || ''), score: launchScore(result), found: result.found.length, total: result.total, wrong: (result.wrong || []).length, time_left: result.timeLeft || 0 });
+            return !error || /duplicate|unique/i.test(error.message || '');
+        } catch (e) { return false; }
+    }
+    async function todaysScores() {
+        const c = sbClient(); if (!c) return null;
+        await sbReady;
+        try { const { data, error } = await c.from(DAILY_TABLE).select('score').eq('day', dateKey()).limit(10000); return error ? null : data.map(d => d.score); }
+        catch (e) { return null; }
+    }
+    // a smooth curve of today's launch scores, with a pin where you landed
+    async function paintDist(result) {
+        const box = $('daily-res-dist'); if (!box) return;
+        const mine = launchScore(result);
+        box.innerHTML = `<div class="dd-head"><span>LAUNCH SCORE</span><b>${mine}</b></div><div class="dd-note">Loading today's players…</div>`;
+        if (result.id && !result.sent) { result.sent = await sendScore(result); if (result.sent) { const st = loadStore(); if (st.results[dayIndex()]) { st.results[dayIndex()].sent = true; saveStore(st); } } }
+        const all = await todaysScores();
+        if (!all || !all.length) { box.innerHTML = `<div class="dd-head"><span>LAUNCH SCORE</span><b>${mine}</b></div><div class="dd-note">${all ? "You're the first to play today! Come back later to see how you compare." : "Couldn't load today's players right now."}</div>`; return; }
+        const n = all.length, below = all.filter(v => v < mine).length, same = all.filter(v => v === mine).length;
+        const pct = n > 1 ? Math.round(100 * (below + Math.max(0, same - 1) / 2) / (n - 1)) : 100;
+        const max = Math.max(mine, ...all, 100), hi = Math.ceil(max / 100) * 100;
+        const W = 600, H = 170, padB = 26, bw = Math.max(18, hi / 14);
+        const xs = v => 10 + (v / hi) * (W - 20);
+        const dens = []; for (let i = 0; i <= 120; i++) { const x = hi * i / 120; let d = 0; all.forEach(v => { const z = (x - v) / bw; d += Math.exp(-z * z / 2); }); dens.push([x, d]); }
+        const dmax = Math.max(...dens.map(d => d[1])) || 1, ys = d => H - padB - (d / dmax) * (H - padB - 14);
+        const line = dens.map(([x, d], i) => `${i ? 'L' : 'M'}${xs(x).toFixed(1)} ${ys(d).toFixed(1)}`).join(' ');
+        let myD = 0; all.forEach(v => { const z = (mine - v) / bw; myD += Math.exp(-z * z / 2); });
+        const ticks = []; const step = hi <= 400 ? 50 : hi <= 1000 ? 100 : 200; for (let t = 0; t <= hi; t += step) ticks.push(t);
+        box.innerHTML = `<div class="dd-head"><span>LAUNCH SCORE</span><b>${mine}</b></div>
+            <svg class="dd-svg" viewBox="0 0 ${W} ${H + 4}" role="img" aria-label="How your launch score compares with today's players">
+                <defs><linearGradient id="ddg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".45"/><stop offset="1" stop-color="#22d3ee" stop-opacity=".03"/></linearGradient></defs>
+                <path d="${line} L${xs(hi)} ${H - padB} L${xs(0)} ${H - padB} Z" fill="url(#ddg)"/>
+                <path d="${line}" fill="none" stroke="#22d3ee" stroke-width="2.5"/>
+                <line x1="10" y1="${H - padB}" x2="${W - 10}" y2="${H - padB}" stroke="#334155"/>
+                ${ticks.map(t => `<line x1="${xs(t)}" y1="${H - padB}" x2="${xs(t)}" y2="${H - padB + 4}" stroke="#475569"/><text x="${xs(t)}" y="${H - 6}" fill="#64748b" font-size="12" text-anchor="middle">${t}</text>`).join('')}
+                <line x1="${xs(mine)}" y1="${ys(myD)}" x2="${xs(mine)}" y2="${H - padB}" stroke="#f472b6" stroke-width="2.5"/>
+                <circle cx="${xs(mine)}" cy="${ys(myD)}" r="6" fill="#f472b6"/>
+                <text x="${Math.min(W - 30, Math.max(30, xs(mine)))}" y="${Math.max(12, ys(myD) - 12)}" fill="#f472b6" font-size="14" font-weight="800" text-anchor="middle">YOU</text>
+            </svg>
+            <div class="dd-pct">${n === 1 ? "You're the first to play today!" : `Better than <b>${pct}%</b> of today's ${n.toLocaleString('en-US')} players`}</div>
+            <div class="dd-note">100 per answer · −25 per wrong click · all found: +5 per second left</div>`;
+    }
+
     // ---------- RESULTS ----------
     // A perfect day = every answer found with zero wrong clicks.
     function isPerfect(r) {
@@ -879,6 +945,7 @@ window.usaDailyGame = (function () {
 
         $('daily-results').classList.remove('hidden');
         $('daily-show-results').classList.add('hidden');
+        paintDist(result);
 
         clearInterval(showResults._t);
         const upd = () => { const el = $('daily-next'); if (el) el.textContent = 'Next launch window in ' + formatCountdown(msUntilNextWindow()); };
