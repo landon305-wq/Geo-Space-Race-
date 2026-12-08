@@ -256,6 +256,45 @@
     function tone(f, d, type = 'triangle', v = 0.1, delay = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.02); } catch (e) {} }
     const SND = { word: () => { tone(660, 0.08); tone(880, 0.1, 'triangle', 0.08, 0.07); }, right: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.15, 'triangle', 0.12, i * 0.08)), wrong: () => tone(180, 0.25, 'sawtooth', 0.06),
         bad: () => tone(240, 0.15, 'square', 0.05), tick: () => tone(1200, 0.03, 'square', 0.03), win: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.18, 'triangle', 0.12, i * 0.09)), click: () => tone(700, 0.04, 'square', 0.04) };
+    // ---------- character voices: Sims-style babble ----------
+    // Short vocal blips ("Dialog vocal samples" by MirceaKitsune, CC0, OpenGameArt.org) strung together with a
+    // little random pitch, so each line sounds like made-up talking. Every character keeps the same voice and pitch.
+    const Voice = (function () {
+        const SETS = ['male_standard', 'male_deep', 'female_standard', 'female_light'], bufs = {};
+        let loading = null;
+        function load() {
+            if (loading) return loading;
+            try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return Promise.resolve(); }
+            loading = Promise.all(SETS.concat('quick').flatMap(v => [1, 2, 3, 4].map(async i => {
+                try { const r = await fetch(`sounds/voices/${v}_${i}.mp3`); const ab = await r.arrayBuffer(); bufs[v + i] = await new Promise((ok, no) => ac.decodeAudioData(ab, ok, no)); } catch (e) {}
+            })));
+            return loading;
+        }
+        const hash = str => { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+        function voiceOf(id) {
+            const name = (G && G.names && G.names[id]) || id, av = (G && G.avatars && G.avatars[id]) || '';
+            if (av === 'P') return { set: 'quick', pitch: 1.25 };                       // Sputnik the potato squeaks
+            const h = hash(String(name).replace(/^🤖 /, '') + '|' + av);
+            return { set: SETS[h % SETS.length], pitch: 0.86 + ((h >>> 4) % 9) * 0.04 };
+        }
+        async function say(id, syll) {
+            if (muted) return;
+            await load(); if (!ac) return;
+            try { if (ac.state === 'suspended') await ac.resume(); } catch (e) {}
+            const v = voiceOf(id), n = syll || 3 + Math.floor(Math.random() * 3);
+            let t = ac.currentTime + 0.02;
+            for (let i = 0; i < n; i++) {
+                const b = bufs[v.set + (1 + Math.floor(Math.random() * 4))]; if (!b) continue;
+                const src = ac.createBufferSource(), g = ac.createGain();
+                src.buffer = b; src.playbackRate.value = v.pitch * (0.9 + Math.random() * 0.22) * (i === n - 1 ? 0.92 : 1);   // a little lower at the end, like finishing a sentence
+                g.gain.value = 0.55; src.connect(g); g.connect(ac.destination); src.start(t);
+                t += b.duration / src.playbackRate.value * (0.7 + Math.random() * 0.2);
+            }
+        }
+        // browsers only allow sound after a tap, so get the voices ready on the first one
+        addEventListener('pointerdown', () => load(), { once: true });
+        return { say, load };
+    })();
     const paintSound = () => { $('soundBtn').textContent = muted ? '🔇' : '🔊'; };
     paintSound(); $('soundBtn').onclick = () => { muted = !muted; localStorage.setItem('geo_duo_mute', muted ? '1' : '0'); paintSound(); };
     (function sky() { const c = $('sky'), x = c.getContext('2d'); const st = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.3 + 0.2 }));
@@ -1115,6 +1154,7 @@
     const talkUntil = {};
     function talk(id) {
         talkUntil[id] = now() + 1700;
+        Voice.say(id);
         renderCast();
         setTimeout(renderCast, 1750);
     }
