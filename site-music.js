@@ -1,6 +1,9 @@
 // GEO-SPACERACE background music: original tracks made for this site plus free-licensed songs, played in shuffled order.
 // Remembers on/off (localStorage) and keeps playing from the same spot when you move between pages (sessionStorage).
 // Browsers only allow sound after a click or key press, so music starts on your first interaction.
+// Geo Space Race Radio: after about half the songs, a radio host reads a station ID or a geography fun fact
+// (music/radio/radio-01.mp3 ... 41, shuffled so none repeats until all have played). The voice was made with
+// Kokoro (open-weight text-to-speech by hexgrad, Apache 2.0); credits: how-to-play.html#music.
 (function () {
     if (window.SiteMusic) return;
     const TRACKS = [
@@ -20,6 +23,8 @@
         { file: 'outer-space-loop.mp3', title: 'Outer Space Loop', by: 'wipics' },
         { file: 'spacy-loop.mp3', title: 'SpacyLoop', by: 'ElectronicFreaker' }
     ];
+    const RADIO = Array.from({ length: 41 }, (_, i) => 'radio-' + String(i + 1).padStart(2, '0') + '.mp3');
+    const RADIO_CHANCE = 0.5;
     const base = (document.currentScript && document.currentScript.src.replace(/site-music\.js.*$/, '')) || '';
     const VOL = 0.3, KEY = 'geo_music_on', SKEY = 'geo_music_state';
     let on = (() => { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } })();
@@ -30,6 +35,9 @@
     if (!st || !Array.isArray(st.order) || st.order.length !== TRACKS.length) st = { order: shuffle(-1), idx: 0, t: 0 };
     const audio = new Audio(); audio.__siteMusic = true; audio.preload = 'none'; audio.volume = 0;
     let started = false, fadeT = 0;
+    // the radio host has its own player, so the next song can be loaded (and remembered) while it talks
+    const dj = new Audio(); dj.__siteMusic = true; dj.preload = 'none';
+    let djing = false, djThen = null, djT = 0;
     const cur = () => TRACKS[st.order[st.idx % st.order.length]];
     let resuming = false, leaving = false;
     const save = () => { try { if (!resuming && !audio.seeking && audio.currentTime > 0) st.t = audio.currentTime; st.at = Date.now(); localStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} };
@@ -45,17 +53,41 @@
         paint();
     }
     function play() { if (!on) return; if (!audio.src) load(st.t); if (!audio.paused && started) return; const p = audio.play(); if (p && p.catch) p.catch(() => {}); fadeTo(VOL, 700); started = true; paint(); }
-    function next() {
+    function advance() {
         const last = st.order[st.idx % st.order.length];
         st.idx++; if (st.idx >= st.order.length) { st.order = shuffle(last); st.idx = 0; }
-        st.t = 0; load(0); if (on && started) { audio.volume = 0; const p = audio.play(); if (p && p.catch) p.catch(() => {}); fadeTo(VOL, 800); } save();
+        st.t = 0; load(0); save();
     }
-    audio.addEventListener('ended', next);
+    function startSong() { if (on && started) { audio.volume = 0; const p = audio.play(); if (p && p.catch) p.catch(() => {}); fadeTo(VOL, 800); } }
+    function next() { stopDj(); advance(); startSong(); }
+    // ⏭ while the host is talking cuts the host off and starts the song that was coming next
+    function skip() { if (djing) { stopDj(); startSong(); paint(); } else next(); }
+
+    // ---------- Geo Space Race Radio ----------
+    function nextClip() {
+        let d = st.dj;
+        if (!d || !Array.isArray(d.order) || d.order.length !== RADIO.length || d.idx >= RADIO.length) {
+            const o = RADIO.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+            d = st.dj = { order: o, idx: 0 };
+        }
+        return RADIO[d.order[d.idx++]];
+    }
+    function playDj(then) {
+        djing = true; djThen = then; dj.src = base + 'music/radio/' + nextClip(); dj.volume = VOL; st.t = 0.01; save(); paint();   // t > 0 so another page picks the next song up right away
+        clearTimeout(djT); djT = setTimeout(() => { if (!djing) return; const p = dj.play(); if (p && p.catch) p.catch(() => doneDj()); }, 700);   // a short pause after the song, like a real station
+    }
+    function doneDj() { if (!djing) return; djing = false; const t = djThen; djThen = null; paint(); clearTimeout(djT); djT = setTimeout(() => t && t(), 400); }
+    function stopDj() { clearTimeout(djT); if (!djing) return; djing = false; djThen = null; try { dj.pause(); } catch (e) {} }
+    dj.addEventListener('ended', doneDj);
+    dj.addEventListener('error', () => { if (djing && dj.error) doneDj(); });
+
+    // when a song finishes: load the next one, and about half the time let the host talk before it starts
+    audio.addEventListener('ended', () => { advance(); if (on && started && RADIO.length && Math.random() < RADIO_CHANCE) playDj(startSong); else startSong(); });
     audio.addEventListener('error', () => setTimeout(() => { if (!leaving && audio.error) next(); }, 1000));
     setInterval(save, 1000); addEventListener('pagehide', () => { save(); leaving = true; }); addEventListener('beforeunload', () => { save(); leaving = true; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
     function setOn(v) { on = v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
-        if (on) play(); else fadeTo(0, 400, () => audio.pause()); paint(); (window.__musicListeners || []).forEach(f => { try { f(on); } catch (e) {} }); }
+        if (on) play(); else { stopDj(); fadeTo(0, 400, () => audio.pause()); } paint(); (window.__musicListeners || []).forEach(f => { try { f(on); } catch (e) {} }); }
     // first click / key press starts the music
     const kick = () => { removeEventListener('pointerdown', kick, true); removeEventListener('keydown', kick, true); if (on) play(); };
     addEventListener('pointerdown', kick, true); addEventListener('keydown', kick, true);
@@ -65,7 +97,7 @@
     function paint() {
         if (!pill) return;
         pill.classList.toggle('off', !on);
-        pill.querySelector('.sm-t').textContent = on ? (started ? '♪ ' + cur().title : '♪ Music on') : 'Music off';
+        pill.querySelector('.sm-t').textContent = on ? (djing ? '📻 Geo Space Race Radio' : started ? '♪ ' + cur().title : '♪ Music on') : 'Music off';
         const t = cur(); pill.querySelector('.sm-t').title = t.by ? t.title + ' by ' + t.by + ' (click for music credits)' : t.title + ' (click for music credits)';
         pill.querySelector('.sm-play').textContent = on ? '⏸' : '▶';
         pill.querySelector('.sm-play').title = on ? 'Turn music off' : 'Turn music on';
@@ -82,11 +114,11 @@
         pill.innerHTML = '<span class="sm-t"></span><button class="sm-play" aria-label="Music on or off"></button><button class="sm-next" title="Next song" aria-label="Next song">⏭</button>';
         pill.querySelector('.sm-t').onclick = e => { e.stopPropagation(); location.href = base + 'how-to-play.html#music'; };
         pill.querySelector('.sm-play').onclick = e => { e.stopPropagation(); setOn(!on); };
-        pill.querySelector('.sm-next').onclick = e => { e.stopPropagation(); if (!on) setOn(true); else { started = true; next(); } };
+        pill.querySelector('.sm-next').onclick = e => { e.stopPropagation(); if (!on) setOn(true); else { started = true; skip(); } };
         document.body.appendChild(pill); paint();
     }
     if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
     // if music was already playing on the last page, try to keep going right away (browsers allow this once you've used the site)
     if (on && st.t > 0) { load(st.t); audio.volume = 0; const p = audio.play(); if (p && p.then) p.then(() => { started = true; fadeTo(VOL, 500); paint(); removeEventListener('pointerdown', kick, true); removeEventListener('keydown', kick, true); }).catch(() => {}); }
-    window.SiteMusic = { toggle: () => setOn(!on), set: setOn, isOn: () => on, next, onChange: f => { (window.__musicListeners = window.__musicListeners || []).push(f); }, title: () => cur().title };
+    window.SiteMusic = { toggle: () => setOn(!on), set: setOn, isOn: () => on, next: skip, onChange: f => { (window.__musicListeners = window.__musicListeners || []).push(f); }, title: () => djing ? 'Geo Space Race Radio' : cur().title, radio: () => djing };
 })();
