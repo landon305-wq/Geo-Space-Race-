@@ -556,12 +556,14 @@
             case 'word': {
                 const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage !== 'word' || p.i !== T.words.length || from !== R.givers[p.team]) return;
                 T.words.push({ box: p.box, hidden: true, w: '', pass: false }); T.stage = 'guess'; T.deadline = now() + GUESS_SECS * 1000;
+                talk(from);
                 if (teamOf(ME) === p.team) { SND.word(); if (amGuesser()) focusInput(); }
                 renderGame(); readTeam(p.team); break;
             }
             case 'guess': {
                 const T = R && R.r === p.r && R.teams[p.team]; if (!T || T.stage !== 'guess' || p.i !== T.guesses.length || from !== R.guessers[p.team]) return;
                 T.guesses.push(''); T.gbox = T.gbox || []; T.gbox[p.i] = p.box; T.stage = 'check';
+                talk(from);
                 renderGame(); await readTeam(p.team);
                 if (controls(R.givers[p.team]) && R.r === p.r) { const ok = isRight(T.guesses[p.i], R.answer, R.kind); sendAs(R.givers[p.team], 'res', { gid: G.gid, r: R.r, team: p.team, i: p.i, ok }); }
                 break;
@@ -919,6 +921,45 @@
         $('oppLbl').textContent = (other(tm) === 'red' ? '🔴 ' : '🔵 ') + G.teams[other(tm)].map(id => G.names[id]).join(' & ');
         ob.innerHTML = Array.from({ length: O.words.length }, () => '<i></i>').join('') + `<em>${O.stage === 'done' ? (O.solved ? `✅ got it in ${O.words.length}` : '❌ didn\'t get it') : O.words.length ? `${O.words.length} word${O.words.length === 1 ? '' : 's'} so far` : 'thinking…'}</em>`;
         if (T.stage !== 'done') paintTimer();
+        renderCast();
+    }
+
+    // ---------- the cast: big characters beside the game, with speech bubbles ----------
+    const talkUntil = {};
+    function talk(id) {
+        talkUntil[id] = now() + 1700;
+        renderCast();
+        setTimeout(renderCast, 1750);
+    }
+    function renderCast() {
+        if (!G) return;
+        ['red', 'blue'].forEach(t => {
+            const host = $(t === 'red' ? 'castRed' : 'castBlue'); if (!host) return;
+            const T = R && R.teams[t];
+            // never show the other team's clues or guesses before the answer is revealed (that would give it away)
+            const secret = R && t !== myTeam() && !R.revealed;
+            host.innerHTML = `<div class="cast-team">${t === 'red' ? '🔴 RED' : '🔵 BLUE'}</div>` + G.teams[t].map(id => {
+                const giver = R && R.givers[t] === id, guesser = R && R.guessers[t] === id;
+                let say = '', cls = '';
+                if (T) {
+                    if (giver) {
+                        const w = T.words[T.words.length - 1];
+                        if (T.stage === 'word') { say = '💭'; cls = 'think'; }
+                        else if (w) say = secret || w.hidden ? `🔒 clue ${T.words.length}` : w.pass ? '…' : w.w;
+                    } else if (guesser) {
+                        const i = T.guesses.length - 1, g = T.guesses[i], ok = T.oks[i];
+                        if (T.stage === 'guess') { say = '💭'; cls = 'think'; }
+                        else if (i >= 0) { say = (secret ? '🔒' : g ? g : T.gbox && T.gbox[i] && !T.gbox[i].done ? '🔒 guess' : '(no guess)') + (ok === true ? ' ✅' : ok === false ? ' ❌' : ''); cls = ok === true ? 'ok' : ok === false ? 'bad' : ''; }
+                    }
+                    if (T.stage === 'done' && T.solved && guesser) { cls = 'ok'; }
+                }
+                const role = giver ? '🗝️ clues' : guesser ? '🔎 guesses' : '';
+                return `<div class="cast-m${(talkUntil[id] || 0) > now() ? ' talking' : ''}${id === ME ? ' me' : ''}">`
+                    + (say ? `<div class="bubble ${cls}">${esc(say)}</div>` : '<div class="bubble empty"></div>')
+                    + AV.svg(G.avatars[id] || '', 120, 'av cast-av')
+                    + `<div class="cast-nm">${esc(G.names[id] || '?')}${id === ME ? ' <small>(you)</small>' : ''}</div>${role ? `<div class="cast-role">${role}</div>` : ''}</div>`;
+            }).join('');
+        });
     }
     function teamCard(t, v, win) {
         const T = v.teams[t];

@@ -153,7 +153,8 @@
         }
     }
     function mouth(a, g) {
-        const d = '#7f1d1d', t = s => `<g transform="translate(50 ${g.my}) scale(${g.ms})">${s}</g>`;
+        // .avm is the mouth you picked; .avmo is an open "talking" mouth that Clue Duo flips to when the character speaks
+        const d = '#7f1d1d', t = s => `<g transform="translate(50 ${g.my}) scale(${g.ms})"><g class="avm">${s}</g><ellipse class="avmo" cy="1.5" rx="4.6" ry="4.4" fill="${d}" opacity="0"/></g>`;
         switch (a.mouth) {
             case 1: return t(`<path d="M-9 -2 Q0 9 9 -2 Z" fill="${d}"/><path d="M-6 3 Q0 6 6 3" fill="#fb7185"/>`);
             case 2: return t(`<path d="M-7 1 H7" stroke="${d}" stroke-width="2.4" stroke-linecap="round"/>`);
@@ -253,7 +254,7 @@
             <g fill="#8a5a2b" opacity=".55"><circle cx="30" cy="62" r="2.2"/><circle cx="68" cy="72" r="2.6"/><circle cx="73" cy="40" r="1.8"/><circle cx="42" cy="80" r="1.8"/><circle cx="27" cy="42" r="1.6"/></g>
             <circle cx="41" cy="46" r="7" fill="#fff" stroke="#3b2310" stroke-width="1.2"/><circle cx="60" cy="45" r="7.5" fill="#fff" stroke="#3b2310" stroke-width="1.2"/>
             <circle cx="43" cy="48" r="3.2" fill="#1e1b2e"/><circle cx="58" cy="47" r="3.4" fill="#1e1b2e"/><circle cx="44" cy="46.6" r="1" fill="#fff"/><circle cx="59" cy="45.6" r="1" fill="#fff"/>
-            <path d="M40 62 Q51 72 62 61" stroke="#3b2310" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+            <path class="avm" d="M40 62 Q51 72 62 61" stroke="#3b2310" stroke-width="2.6" fill="none" stroke-linecap="round"/><ellipse class="avmo" cx="51" cy="65" rx="6" ry="5.5" fill="#3b2310" opacity="0"/>
             <ellipse cx="33" cy="58" rx="4" ry="2.4" fill="#f87171" opacity=".5"/><ellipse cx="69" cy="57" rx="4" ry="2.4" fill="#f87171" opacity=".5"/>`;
     }
     function svgInner(spec) {

@@ -164,3 +164,47 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 .stats-grid b { display: block; font-size: 1.2rem; color: var(--gold, #fde047); } .stats-grid span { font-size: .7rem; color: var(--mut); }
 .fin-cash { text-align: center; color: #fde68a; font-weight: 700; margin: 6px 0; }
 .fin-cash:empty { display: none; }
+
+/* ===== the cast: big characters beside the game ===== */
+.stage { position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "red blue" "card card"; gap: 10px; }
+.stage > .play { grid-area: card; }
+.cast { display: flex; gap: 6px; align-items: flex-end; justify-content: center; }
+.cast.red { grid-area: red; } .cast.blue { grid-area: blue; }
+.cast-team { display: none; font-family: Orbitron, sans-serif; font-size: .72rem; letter-spacing: 2px; }
+.cast.red .cast-team { color: var(--red); } .cast.blue .cast-team { color: var(--blue); }
+.cast-m { display: flex; flex-direction: column; align-items: center; min-width: 0; flex: 1 1 0; max-width: 150px; }
+.cast-av { width: 64px; height: 64px; border: 3px solid transparent; transition: transform .2s; }
+.cast.red .cast-av { border-color: rgba(251,113,133,.55); } .cast.blue .cast-av { border-color: rgba(96,165,250,.55); }
+.cast-m.me .cast-av { box-shadow: 0 0 0 3px rgba(253,224,71,.55), 0 0 18px rgba(253,224,71,.35); }
+.cast-nm { font-weight: 800; font-size: .85rem; margin-top: 3px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; } .cast-nm small { color: var(--mut); font-weight: 600; }
+.cast-role { font-size: .7rem; color: var(--mut); }
+.bubble { position: relative; background: #f8fafc; color: #0f172a; font-weight: 800; font-size: .82rem; border-radius: 12px; padding: 4px 9px; margin-bottom: 7px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.6em; animation: bubIn .25s ease-out; }
+.bubble::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #f8fafc; }
+.bubble.empty { visibility: hidden; animation: none; }
+.bubble.think { background: #334155; color: #fff; animation: thinkPulse 1.2s ease-in-out infinite; } .bubble.think::after { border-top-color: #334155; }
+.bubble.ok { background: #bbf7d0; } .bubble.ok::after { border-top-color: #bbf7d0; }
+.bubble.bad { background: #fecaca; } .bubble.bad::after { border-top-color: #fecaca; }
+@keyframes bubIn { from { transform: scale(.6) translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes thinkPulse { 50% { opacity: .55; } }
+/* talking: the head bobs and the mouth flaps open and shut */
+.cast-m.talking .cast-av { animation: talkBob .28s ease-in-out infinite alternate; }
+.cast-m.talking .avm { animation: mouthShut .22s steps(1) infinite; }
+.cast-m.talking .avmo { animation: mouthOpen .22s steps(1) infinite; }
+@keyframes talkBob { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-5px) rotate(2deg); } }
+@keyframes mouthShut { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes mouthOpen { 0% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cast-m.talking .cast-av { animation: none; } }
+/* wide screens: each team stands big on its own side of the game */
+@media (min-width: 1100px) {
+    .stage { display: block; }
+    .cast { position: absolute; top: 0; width: 190px; flex-direction: column; align-items: center; gap: 14px; }
+    .cast.red { right: calc(100% + 18px); } .cast.blue { left: calc(100% + 18px); }
+    .cast-team { display: block; }
+    .cast-m { flex: none; max-width: 190px; width: 100%; }
+    .cast-av { width: 120px; height: 120px; }
+    .cast-nm { font-size: 1rem; }
+    .bubble { font-size: 1rem; padding: 6px 12px; white-space: normal; text-align: center; }
+}
+
+/* phones: the 🎵/🔊 buttons sat on top of the Blue score, so push the game down below them */
+@media (max-width: 760px) { body:has(#game.active, #result.active, #trivia.active, #final.active) #app { padding-top: 60px; } }
