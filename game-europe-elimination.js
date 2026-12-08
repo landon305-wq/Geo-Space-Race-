@@ -692,7 +692,20 @@ window.createEuropeElimination = (cfg = {}) => {
         euQuestionDeck = euShuffle(euQuestions.filter(euHasRemainingAnswer));
     }
 
+    // Fair questions first: prefer one that still has a well-known country left to click. Late in a game the famous
+    // answers are used up, and a question whose only answers left are tiny countries (Nauru, Tuvalu) is nearly
+    // impossible on an unlabeled map, so those wait until nothing fairer is left.
+    const EU_WELL_KNOWN = new Set(["Austria", "Belgium", "Bulgaria", "Croatia", "Czechia", "Denmark", "Finland", "France", "Germany", "Greece", "Hungary", "Iceland", "Ireland", "Italy", "Netherlands", "Norway", "Poland", "Portugal", "Romania", "Russia", "Serbia", "Spain", "Sweden", "Switzerland", "Turkey", "Ukraine", "United Kingdom"]);
+    function euHasFairAnswer(question) {
+        return euHasRemainingAnswer(question) && question.matchingEntries.some(entry => EU_WELL_KNOWN.has(entry.name) && !eliminatedStates.has(euNormalizeState(entry.name)));
+    }
     function euPickNextQuestion() {
+        for (let pass = 0; pass < 2; pass++) {
+            for (let i = euQuestionDeck.length - 1; i >= 0; i--) {
+                if (euHasFairAnswer(euQuestionDeck[i])) return euQuestionDeck.splice(i, 1)[0];
+            }
+            if (pass === 0) euResetDeck();
+        }
         while (euQuestionDeck.length) {
             const candidate = euQuestionDeck.pop();
             if (euHasRemainingAnswer(candidate)) return candidate;

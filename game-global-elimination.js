@@ -751,7 +751,20 @@ window.createGlobalElimination = (cfg = {}) => {
         glQuestionDeck = glShuffle(glQuestions.filter(glHasRemainingAnswer));
     }
 
+    // Fair questions first: prefer one that still has a well-known country left to click. Late in a game the famous
+    // answers are used up, and a question whose only answers left are tiny countries (Nauru, Tuvalu) is nearly
+    // impossible on an unlabeled map, so those wait until nothing fairer is left.
+    const GL_WELL_KNOWN = new Set(["United States", "Canada", "Mexico", "Cuba", "Jamaica", "Haiti", "Dominican Republic", "Panama", "Costa Rica", "Brazil", "Argentina", "Chile", "Peru", "Colombia", "Venezuela", "Ecuador", "Bolivia", "Uruguay", "United Kingdom", "Ireland", "France", "Spain", "Portugal", "Germany", "Italy", "Netherlands", "Belgium", "Switzerland", "Austria", "Sweden", "Norway", "Denmark", "Finland", "Iceland", "Poland", "Czechia", "Hungary", "Greece", "Turkey", "Russia", "Ukraine", "Croatia", "Romania", "Egypt", "Morocco", "South Africa", "Nigeria", "Kenya", "Ethiopia", "Ghana", "Tanzania", "Madagascar", "Israel", "Saudi Arabia", "United Arab Emirates", "Qatar", "Iran", "Iraq", "Afghanistan", "Pakistan", "India", "China", "Japan", "South Korea", "North Korea", "Vietnam", "Thailand", "Philippines", "Indonesia", "Malaysia", "Singapore", "Mongolia", "Nepal", "Australia", "New Zealand"]);
+    function glHasFairAnswer(question) {
+        return glHasRemainingAnswer(question) && question.matchingEntries.some(entry => GL_WELL_KNOWN.has(entry.name) && !eliminatedStates.has(glNormalizeState(entry.name)));
+    }
     function glPickNextQuestion() {
+        for (let pass = 0; pass < 2; pass++) {
+            for (let i = glQuestionDeck.length - 1; i >= 0; i--) {
+                if (glHasFairAnswer(glQuestionDeck[i])) return glQuestionDeck.splice(i, 1)[0];
+            }
+            if (pass === 0) glResetDeck();
+        }
         while (glQuestionDeck.length) {
             const candidate = glQuestionDeck.pop();
             if (glHasRemainingAnswer(candidate)) return candidate;
