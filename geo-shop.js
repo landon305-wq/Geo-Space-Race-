@@ -200,7 +200,7 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
 
     // ---------- shop overlay ----------
     let ov = null, tab = 'char', charSlot = 'hat';
-    const SLOTS = [['hat', '🎩 Hats'], ['glasses', '🕶️ Glasses'], ['extra', '🥸 Face extras'], ['outfit', '👕 Outfits'], ['bg', '🖼️ Backgrounds'], ['skin', '👽 Skins']];
+    const SLOTS = [['hat', '🎩 Hats'], ['glasses', '🕶️ Glasses'], ['extra', '🥸 Face extras'], ['outfit', '👕 Outfits'], ['bg', '🖼️ Backgrounds'], ['skin', '👽 Skins'], ['body', '🍓 Food skins']];
     function charHtml() {
         const AV = window.DuoAvatar;
         if (!AV) return '<p class="gs-note">Characters are loading…</p>';
