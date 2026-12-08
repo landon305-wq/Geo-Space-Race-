@@ -208,3 +208,5 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 
 /* phones: the 🎵/🔊 buttons sat on top of the Blue score, so push the game down below them */
 @media (max-width: 760px) { body:has(#game.active, #result.active, #trivia.active, #final.active) #app { padding-top: 60px; } }
+/* "did you mean…?" */
+.msg.warn { color: #fde68a; } .msg.warn b { color: #fff; } .msg .spell-keep { margin-left: 4px; font-size: .78rem; padding: 2px 8px; vertical-align: middle; }
