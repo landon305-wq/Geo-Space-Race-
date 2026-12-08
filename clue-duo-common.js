@@ -107,7 +107,8 @@ beer,oktoberfest,pretzel,pretzels,sausage,bratwurst: Germany, Belgium, Ireland, 
 vodka: Russia, Poland, Ukraine, Finland, Sweden
 pasta,spaghetti,pizza,gelato,gondola,colosseum,rome,roman,romans: Italy
 sushi,ramen,samurai,ninja,anime,manga,sumo,geisha,tokyo: Japan
-tacos,taco,burrito,burritos,sombrero,mariachi,tequila,salsa,aztec,aztecs: Mexico, Spain
+tacos,taco,burrito,burritos,sombrero,mariachi,tequila,salsa,aztec,aztecs,enchilada,quesadilla,nachos,guacamole,pinata: Mexico, Spain
+cartel,cartels,narco,narcos,cocaine: Mexico, Colombia
 curry,spices,spice,yoga,taj,bollywood,cricket,saris,sari: India, Sri Lanka, Pakistan, Bangladesh, United Kingdom, Thailand
 kangaroo,kangaroos,koala,koalas,outback,boomerang,reef,platypus: Australia, New Zealand
 kiwi,kiwis,hobbit,hobbits,maori,rugby,haka: New Zealand, Australia, South Africa, Ireland, Wales, United Kingdom

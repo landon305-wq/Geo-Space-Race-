@@ -60,7 +60,12 @@
     function lev(a, b) { if (a === b) return 0; const m = a.length, n = b.length; if (!m || !n) return m || n; let p = Array.from({ length: n + 1 }, (_, j) => j);
         for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
     const SKIP_TOK = new Set(['the', 'and', 'of', 'de', 'la', 'le', 'st', 'saint', 'republic', 'islands', 'island', 'united', 'state', 'states', 'city']);
+    const bannedCache = new Map();
     function bannedFor(answer, kind) {
+        const ck = kind + '|' + answer; if (bannedCache.has(ck)) return bannedCache.get(ck);
+        const out = bannedFor0(answer, kind); bannedCache.set(ck, out); return out;
+    }
+    function bannedFor0(answer, kind) {
         const keys = A.keysOf(answer, poolOf(kind)).concat([answer]);
         const dem = (kind === 'us' ? STATE_DEMONYMS : DEMONYMS)[answer]; if (dem) keys.push(...dem.split('|'));
         if (kind === 'world' && D.endonyms && D.endonyms[answer]) keys.push(...D.endonyms[answer].split('|'));   // its name in other languages
@@ -102,7 +107,7 @@
             if (b.length >= 4 && n.includes(b)) return `🚫 "${w}" contains part of the name.`;
             if (n.length >= 4 && b.length >= 5 && b.startsWith(n)) return `🚫 "${w}" is the start of the name.`;
             const tol = b.length >= 8 ? 2 : b.length >= 5 ? 1 : 0;
-            if (tol && Math.abs(n.length - b.length) <= tol && lev(n, b) <= tol) return `🚫 "${w}" is too close to the name.`;
+            if (tol && n[0] === b[0] && Math.abs(n.length - b.length) <= tol && lev(n, b) <= tol) return `🚫 "${w}" is too close to the name.`;   // a misspelling starts the same way ("Mexican" isn't "American")
             if (b.length >= 4 && n.length >= 4 && sk && sk === A.soundKey(b)) return `🚫 "${w}" sounds like the name.`;
         }
         for (const b of B.whole) { if (b.length >= 5 && n.includes(b)) return `🚫 "${w}" contains the name.`; }
@@ -179,7 +184,51 @@
             (kind === 'us' ? STATES : COUNTRIES).forEach(p => { const d = dist(w, A.norm(p).replace(/[^a-z]/g, ''), max); if (d < bestD) { bestD = d; best = p; } });
             return best;
         }
-        return { word, place };
+        // is this an everyday word? (rank in the common-words list, or the game's own vocabulary)
+        function rank(raw) { build(); const w = String(raw || '').toLowerCase(); return dict.has(w) ? dict.get(w) : Infinity; }
+        return { word, place, rank };
+    })();
+
+    // ---------- what bots learn from real games (shared, grows as people play) ----------
+    // After each round, the clue words people gave and the place they were describing are saved to the
+    // duo_memory table. Bots read it two ways: a guesser asks "when people said this word, what place was it?",
+    // and a clue giver asks "which words did people use to get this place?". Words that led to a correct guess count most.
+    const Memory = (function () {
+        const byWord = new Map(), byAnswer = new Map();
+        async function lookup(w, kind) {
+            const k = kind + '|' + norm(w); if (!norm(w) || byWord.has(k)) return;
+            byWord.set(k, null);
+            let res = {};
+            try {
+                if (sb) { await authReady; const { data } = await sb.from('duo_memory').select('answer,w').eq('kind', kind).eq('word', norm(w)).limit(400);
+                    const sum = {}; (data || []).forEach(r => { sum[r.answer] = (sum[r.answer] || 0) + (+r.w || 0); });
+                    const vals = Object.values(sum), top = Math.max(0, ...vals), all = vals.reduce((a, b) => a + b, 0);
+                    // trust grows with the number of games: 1 game = a hunch, 5+ games = sure
+                    if (top) Object.entries(sum).forEach(([p, v]) => { res[p] = (v / top) * Math.min(1, all / 5) * (top / all * 0.6 + 0.4); }); }
+            } catch (e) {}
+            byWord.set(k, res);
+        }
+        const get = (w, kind) => byWord.get(kind + '|' + norm(w)) || null;
+        async function loadAnswer(answer, kind) {
+            const k = kind + '|' + answer; if (byAnswer.has(k)) return; byAnswer.set(k, []);
+            try {
+                if (!sb) return; await authReady;
+                const { data } = await sb.from('duo_memory').select('word,w').eq('kind', kind).eq('answer', answer).limit(600);
+                const sum = {}; (data || []).forEach(r => { sum[r.word] = (sum[r.word] || 0) + (+r.w || 0); });
+                byAnswer.set(k, Object.entries(sum).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([wd, v]) => [wd.charAt(0).toUpperCase() + wd.slice(1), v]));
+            } catch (e) {}
+        }
+        const wordsFor = (answer, kind) => byAnswer.get(kind + '|' + answer) || [];
+        // only real people's clues are saved (bots repeating themselves would teach nothing)
+        async function record(kind, answer, words, solved) {
+            if (!sb || !answer || !words.length) return;
+            try {
+                await authReady;
+                const rows = words.map((w, i) => ({ kind, answer, word: norm(w), w: solved ? (i === words.length - 1 ? 1 : 0.6) : 0.2 })).filter(r => r.word.length >= 2 && r.word.length <= 24);
+                if (rows.length) await sb.from('duo_memory').insert(rows);
+            } catch (e) {}
+        }
+        return { lookup, get, loadAnswer, wordsFor, record };
     })();
 
     // ---------- what bots can "look up": Wikipedia ----------
@@ -277,18 +326,19 @@
             const h = hash(String(name).replace(/^🤖 /, '') + '|' + av);
             return { set: SETS[h % SETS.length], pitch: 0.86 + ((h >>> 4) % 9) * 0.04 };
         }
-        async function say(id, syll) {
+        async function say(id, dur) {
             if (muted) return;
             await load(); if (!ac) return;
             try { if (ac.state === 'suspended') await ac.resume(); } catch (e) {}
-            const v = voiceOf(id), n = syll || 3 + Math.floor(Math.random() * 3);
-            let t = ac.currentTime + 0.02;
-            for (let i = 0; i < n; i++) {
+            const v = voiceOf(id), start = ac.currentTime + 0.02, end = start + (dur || 1.6);
+            let t = start;
+            for (let i = 0; t < end - 0.05 && i < 40; i++) {
                 const b = bufs[v.set + (1 + Math.floor(Math.random() * 4))]; if (!b) continue;
                 const src = ac.createBufferSource(), g = ac.createGain();
-                src.buffer = b; src.playbackRate.value = v.pitch * (0.9 + Math.random() * 0.22) * (i === n - 1 ? 0.92 : 1);   // a little lower at the end, like finishing a sentence
+                const last = t + b.duration > end - 0.25;
+                src.buffer = b; src.playbackRate.value = v.pitch * (0.9 + Math.random() * 0.22) * (last ? 0.9 : 1);   // a little lower at the end, like finishing a sentence
                 g.gain.value = 0.55; src.connect(g); g.connect(ac.destination); src.start(t);
-                t += b.duration / src.playbackRate.value * (0.7 + Math.random() * 0.2);
+                t += b.duration / src.playbackRate.value * (0.72 + Math.random() * 0.2) + (Math.random() < 0.18 ? 0.08 : 0);   // tiny pauses between "words"
             }
         }
         // browsers only allow sound after a tap, so get the voices ready on the first one
@@ -746,6 +796,7 @@
                 R.verdict = p; G.score = p.score; G.used.push(p.answer);
                 if (p.winner !== 'tie') G.log.push({ r: p.r, answer: p.answer, winner: p.winner, how: `${p.teams[p.winner].n} word${p.teams[p.winner].n === 1 ? '' : 's'}` });
                 renderVerdict(p); statRound(p);
+                if (Room.isHost) ['red', 'blue'].forEach(t => { const T = p.teams[t]; if (T && !isBot(R.givers[t]) && !(T.flags || []).length) Memory.record(R.kind, p.answer, (T.words || []).filter(Boolean), !!T.solved); });
                 if (Room.isHost) { if (p.winner === 'tie') setTimeout(() => hostTB(p.r, 1), 5000); else hostAfterRound(true); }
                 break;
             }
@@ -850,6 +901,9 @@
             places.forEach((pl, r) => { if (!m.has(pl)) m.set(pl, Math.max(0.3, 1 - r * 0.1)); });
             line.slice(0, i).split(',').map(x => stem(norm(x))).filter(Boolean).forEach(k => { if (!COMMON[kind].has(k)) COMMON[kind].set(k, m); });
         }));
+        // what people think of first for each place ("tacos" for Mexico), from the same table: good opening clues
+        const COMMON_FOR = { us: {}, world: {} };
+        Object.keys(COMMON).forEach(kind => COMMON[kind].forEach((m, k) => m.forEach((v, pl) => { if (v >= 0.9) (COMMON_FOR[kind][pl] = COMMON_FOR[kind][pl] || []).push(k); })));
         function common(word, kind) {
             const w = stem(norm(word)); if (!w) return null;
             if (COMMON[kind].has(w)) return COMMON[kind].get(w);
@@ -918,6 +972,24 @@
             const r = Web.get(words.join(' '), kind);
             return r && r[place] && h01(mind.id + '|webj|' + words.length) < 0.35 + 0.6 * mind.skill ? r[place] : 0;
         }
+        // What a person knows about the rules: the clue giver can't say the answer's name, nickname, nationality,
+        // other-language name or one of its banned cities. So if the clue is "USA", the answer is NOT the United States
+        // (it's probably a neighbor). Any place the clue would be illegal for is ruled out.
+        const illegalCache = new Map();
+        const ruledOutBy = (w, p, kind) => { const k = kind + '|' + norm(w) + '|' + p; if (!illegalCache.has(k)) illegalCache.set(k, !!clueProblem(w, p, kind, [])); return illegalCache.get(k); };
+        // a clue that names a place points at its neighbors ("USA" → Mexico, Canada)
+        const CITY_OF = {}; Object.entries(D.taboo || {}).forEach(([place, str]) => str.split('|').forEach(c => { const k = norm(c); if (k.length >= 4 && !CITY_OF[k]) CITY_OF[k] = place.replace(' (country)', ''); }));
+        function namedPlace(w, kind) {
+            const n = norm(w), dem = kind === 'us' ? STATE_DEMONYMS : DEMONYMS;
+            for (const [place, d] of Object.entries(dem)) if (d.split('|').some(x => norm(x) === n)) return place;
+            if (CITY_OF[n]) return CITY_OF[n];                              // "Cancun" names Mexico, "Rome" names Italy
+            return A.match(w, kind === 'us' ? 'states' : 'countries') || A.match(w, kind === 'us' ? 'countries' : 'states');
+        }
+        // remembered from real games (see Memory): how often people who heard this word were thinking of each place
+        function memOne(w, kind, place) { const r = Memory.get(w, kind); return r && r[place] ? r[place] : 0; }
+        // bots have personalities: bold ones answer fast and take chances, careful ones think longer, wild ones blurt
+        const persona = id => { const h = h01('persona|' + ((G && G.names && G.names[id]) || id)); return h < 0.4 ? { name: 'bold', pace: 0.6, slip: 1.3 } : h < 0.8 ? { name: 'careful', pace: 1.4, slip: 0.55 } : { name: 'wild', pace: 0.9, slip: 1.8 }; };
+
         // How a person combines clues: each clue gives every place a 0–1 "fits" score, and the scores are combined
         // with diminishing returns, so a place that fits every clue (forest + syrup + Nascar = New Hampshire)
         // beats a place that fits just one of them very strongly.
@@ -925,13 +997,17 @@
         const curve = q => 10 * (Math.log(0.08 + Math.max(0, Math.min(1, q))) - Math.log(0.08)) / LOGF;
         function ranking(words, kind, exclude) {
             const sets = words.map(w => groupOf(w, kind)).filter(Boolean);
-            const places = deck(kind).filter(p => !exclude.includes(p));
+            let places = deck(kind).filter(p => !exclude.includes(p));
+            const legal = places.filter(p => !words.some(w => ruledOutBy(w, p, kind)));
+            if (legal.length) places = legal;
             const total = new Map(places.map(p => [p, 0]));
             words.forEach(w => {
                 if (groupOf(w, kind) && !common(w, kind)) { places.forEach(p => total.set(p, total.get(p) + Math.min(2, exact(w, p, kind)))); return; }   // "Asia": only filters (below)
-                const f = places.map(p => fit(w, p, kind)), web = places.map(p => webOne(w, kind, p));
+                const named = namedPlace(w, kind);
+                const f = places.map(p => fit(w, p, kind) + (named && named !== p && ((D.adj[KK(p, kind)] || []).includes(named) || (D.adj[named] || []).includes(p)) ? 30 : 0));
+                const web = places.map(p => webOne(w, kind, p)), mem = places.map(p => memOne(w, kind, p));
                 const W = Math.max(10, 0.9 * Math.max(...f));
-                const g = f.map((v, i) => v + web[i] * W), top = Math.max(...g);
+                const g = f.map((v, i) => v + web[i] * W + mem[i] * W * 1.2), top = Math.max(...g);
                 if (top <= 0) return;                                   // a clue that points nowhere tells you nothing
                 const scale = Math.max(top, 8);                         // a faint hint stays faint
                 places.forEach((p, i) => total.set(p, total.get(p) + curve(g[i] / scale)));
@@ -952,7 +1028,9 @@
             const top = r[0], near = r.slice(1, 4).filter(x => x.s >= top.s * (skill < 0.5 ? 0.35 : 0.6));
             const conf = Math.max(0, Math.min(1, (top.s - (r[1] ? r[1].s : 0)) / Math.max(1, top.s)));
             if (top.s < 0.4) return { p: r[rand(Math.min(r.length, 5))].p, conf: 0 };      // little to go on: a well-known place
-            const slip = (skill < 0.5 ? 0.3 : skill < 0.8 ? 0.12 : 0.03) + (1 - conf) * 0.2;   // unsure + less skilled = more likely to slip
+            // unsure + less skilled = more likely to slip; under pressure (many clues already, wrong guesses piling up) people slip more
+            const pressure = Math.min(0.15, Math.max(0, words.length - 3) * 0.03 + tried.length * 0.02);
+            const slip = ((skill < 0.5 ? 0.3 : skill < 0.8 ? 0.12 : 0.03) + (1 - conf) * 0.2 + pressure) * (mind ? persona(mind.id).slip : 1);
             if (near.length && Math.random() < slip) return { p: near[rand(near.length)].p, conf };
             return { p: top.p, conf };
         }
@@ -961,13 +1039,17 @@
             const pool = (GIVE[key] || []).filter(c => knows(key, c.k, m.get(c.k) || 2));
             CATS[kind].forEach(([re, set, label]) => { if (label && set && (set.has(answer) || set.has(key))) pool.push({ w: label, k: norm(label), tier: 1.5 }); });   // "Asia", "landlocked", "Andes"…
             (D.adj[key] || []).filter(n => !/\s/.test(n)).forEach(n => pool.push({ w: n, k: norm(n), tier: 1.2 }));                          // a neighbor
+            Memory.wordsFor(answer, kind).forEach(([w, n]) => pool.push({ w, k: norm(w), tier: n >= 2 ? 0 : 1, learned: n }));                // clues real players used to win this place
+            (COMMON_FOR[kind][answer] || []).forEach(k => pool.push({ w: k.charAt(0).toUpperCase() + k.slice(1), k, tier: 0, learned: 3 }));     // what everybody thinks of first
             const seen = new Set(), cands = pool.filter(c => { if (seen.has(c.k) || /^\d+$/.test(c.k)) return false; seen.add(c.k); return !used.some(u => norm(u) === c.k) && !clueProblem(c.w, answer, kind, used); });
             if (!cands.length) return null;
             // pick the word that makes the answer stand out most (as this bot sees it), preferring clean one-word names
             const scored = cands.map(c => { const r = ranking(used.concat(c.w), kind, tried); const me = r.find(x => x.p === answer), top = r.find(x => x.p !== answer);
                 // will my teammate know this? famous facts are a safer bet than obscure ones (theory of mind)
-                const fam = Math.max(0.15, Math.min(1, ((m.get(c.k) || 3) - 3) / 3.5)), kn = CATS[kind].some(([re]) => re.test(c.k)) || (D.adj[key] || []).some(n => norm(n) === c.k) ? 1 : 0.35 + 0.65 * fam;
-                return { w: c.w, m: (((me ? me.s : 0) - (top ? top.s : 0)) * (c.tier === 2 ? 0.6 : c.tier === 0 ? 1.25 : 1) + (r[0] && r[0].p === answer ? 0.5 : 0)) * kn }; }).sort((a, b) => b.m - a.m);
+                const fam = c.learned ? Math.min(1, 0.5 + c.learned * 0.15) : Math.max(0.15, Math.min(1, ((m.get(c.k) || 3) - 3) / 3.5)), kn = CATS[kind].some(([re]) => re.test(c.k)) || (D.adj[key] || []).some(n => norm(n) === c.k) ? 1 : 0.35 + 0.65 * fam;
+                // people use everyday words: an obscure one ("Itza") is a worse clue than a common one ("Tacos"), unless players have used it
+                const rk = Spell.rank(c.k), natural = c.learned ? 1 : rk < 8000 ? 1 : rk < 20000 ? 0.85 : rk < 40000 ? 0.7 : 0.5;
+                return { w: c.w, m: (((me ? me.s : 0) - (top ? top.s : 0)) * (c.tier === 2 ? 0.6 : c.tier === 0 ? 1.25 : 1) + (r[0] && r[0].p === answer ? 0.5 : 0)) * kn * natural }; }).sort((a, b) => b.m - a.m);
             let pool2 = scored;
             if (!used.length) { const famous = scored.filter(c => (cands.find(x => x.w === c.w) || {}).tier === 0 && c.m > 0); if (famous.length) pool2 = famous; }   // people open with the most famous thing
             if (skill < 0.5 && Math.random() < 0.4) { const broad = cands.filter(c => c.tier === 1.5 && !used.some(u => norm(u) === c.k)); if (broad.length) return broad[rand(broad.length)].w; }   // beginners often start broad ("Asia")
@@ -979,7 +1061,8 @@
             const T = R.teams[tm], giver = R.givers[tm], guesser = R.guessers[tm];
             if (!R.tk || !R.tk[tm] || T.words.some(x => x.hidden)) return;
             const act = (key, delay, fn) => { const k = tm + key; if (!R.sched[k]) R.sched[k] = now() + delay; else if (R.sched[k] > 0 && now() >= R.sched[k]) { R.sched[k] = -1; fn(); } };
-            if (T.stage === 'word' && isBot(giver) && R.answer) act(':w' + T.words.length, (T.words.length ? 4000 : 2500) + Math.random() * 4500, () => {
+            if (T.stage === 'word' && isBot(giver) && R.answer) Memory.loadAnswer(R.answer, R.kind);
+            if (T.stage === 'word' && isBot(giver) && R.answer) act(':w' + T.words.length, ((T.words.length ? 4000 : 2500) + Math.random() * 4500) * persona(giver).pace, () => {
                 if (T.stage !== 'word') return;
                 const w = think(giver, () => clue(R.answer, R.kind, T.words.filter(x => !x.pass).map(x => x.w), T.guesses.filter(Boolean).map(g => A.match(g, poolOf(R.kind))).filter(Boolean), G.bots[giver] || 0.75));
                 const i = T.words.length, r = R.r; lock(R.tk[tm], w ? { w: plainCase(w) } : { pass: true }).then(box => sendAs(giver, 'word', { gid: G.gid, r, team: tm, i, box }));
@@ -989,14 +1072,14 @@
                 const key = tm + ':gd' + T.guesses.length;
                 const words = T.words.filter(x => !x.pass).map(x => x.w);
                 // first "think about" the clues: look them up (each clue and all of them together), for up to 4 seconds
-                if (!R.sched[key]) { R.sched[key] = { look: now() }; const qs = words.slice(); if (words.length >= 2) qs.push(words.join(' ')); qs.forEach(q => Web.lookup(q, R.kind)); }
+                if (!R.sched[key]) { R.sched[key] = { look: now() }; const qs = words.slice(); if (words.length >= 2) qs.push(words.join(' ')); qs.forEach(q => Web.lookup(q, R.kind)); words.forEach(w => Memory.lookup(w, R.kind)); }
                 const L = R.sched[key];
                 if (L.look) {
-                    const ready = words.every(w => Web.get(w, R.kind)) && (words.length < 2 || Web.get(words.join(' '), R.kind));
+                    const ready = words.every(w => Web.get(w, R.kind) && Memory.get(w, R.kind)) && (words.length < 2 || Web.get(words.join(' '), R.kind));
                     if (!ready && now() - L.look < 4000) return;
                     const tried = T.guesses.map(g => A.match(g, poolOf(R.kind))).filter(Boolean);
                     const d0 = think(guesser, () => guess(words, R.kind, tried, G.bots[guesser] || 0.75));
-                    R.sched[key] = { g: d0.p, at: now() + 600 + (1 - d0.conf) * 5000 + Math.random() * 2000 };
+                    R.sched[key] = { g: d0.p, at: now() + (600 + (1 - d0.conf) * 5000 + Math.random() * 2000) * persona(guesser).pace };
                 }
                 const d = R.sched[key];
                 if (d.at && now() >= d.at) { d.at = 0; const i = T.guesses.length, r = R.r; lock(R.tk[tm], { g: d.g }).then(box => sendAs(guesser, 'guess', { gid: G.gid, r, team: tm, i, box })); }
@@ -1154,7 +1237,7 @@
     const talkUntil = {};
     function talk(id) {
         talkUntil[id] = now() + 1700;
-        Voice.say(id);
+        Voice.say(id, 1.65);   // as long as the mouth moves (1.7 s)
         renderCast();
         setTimeout(renderCast, 1750);
     }
@@ -1232,7 +1315,7 @@
         $('againBtn').textContent = Room.quick ? '⚡ FIND A NEW MATCH' : Room.isHost ? '🔁 BACK TO ROOM' : '🔁 BACK TO ROOM';
         if (w === myTeam()) SND.win();
         const pay = G._pay != null ? G._pay : (G._pay = statFinal(w));   // the screen can be drawn twice; pay once
-        $('finCash').innerHTML = pay ? `💰 +$${pay} cash · you have ${window.GeoShop ? GeoShop.money(GeoShop.cash()) : ''} · <a href="#" data-geo-shop="char">🛍️ Shop</a>` : '';
+        $('finCash').innerHTML = pay ? `💰 +$${pay} cash · you have ${window.GeoShop ? GeoShop.money(GeoShop.cash()) : ''} · <button type="button" class="geo-shop-go" data-geo-shop="char">🛍️ Open the shop</button>` : '';
     }
 
     // ---------- wiring ----------

@@ -181,10 +181,11 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
     function elimCorrect(n, hard) { const pay = elimPay(n || 1, hard); elimRun += pay; earn(pay); return pay; }
     // called when a game ends; returns a short HTML line for the result screen
     function elimFinish(won, hard) {
+        css();   // the result box and its button are styled here
         let total = elimRun; elimRun = 0;
         const moon = ELIM.moon * (hard ? ELIM.hardX : 1);
         if (won) { earn(moon); total += moon; celebrate(true); }
-        return total > 0 ? `<div class="geo-earned">💰 +${money(total)} cash${hard ? ' (💀 hard mode ×3)' : ''}${won ? ` · includes ${money(moon)} for reaching the Moon` : ''} · you have ${money(cash())}. <a href="#" onclick="GeoShop.open();return false">Open the shop</a></div>` : '';
+        return total > 0 ? `<div class="geo-earned">💰 +${money(total)} cash${hard ? ' (💀 hard mode ×3)' : ''}${won ? ` · includes ${money(moon)} for reaching the Moon` : ''} · you have ${money(cash())}. <button type="button" class="geo-shop-go" onclick="GeoShop.open()">🛍️ Open the shop</button></div>` : '';
     }
 
     // ---------- toasts ----------
@@ -303,7 +304,7 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
         if (cssDone) return; cssDone = true;
         const st = document.createElement('style');
         st.textContent = `
-#geo-shop{position:fixed;inset:0;z-index:9000;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:12px;font-family:inherit}
+#geo-shop{position:fixed;inset:0;z-index:100001;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:12px;font-family:inherit}
 #geo-shop.hidden{display:none}
 #geo-shop .gs-card{background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);border-radius:16px;width:min(640px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 #geo-shop .gs-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(148,163,184,.2)}
@@ -338,11 +339,14 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
 #geo-shop .gs-note{color:#94a3b8;font-size:.85rem;margin:6px 0}
 #geo-shop .gs-earn div{background:rgba(148,163,184,.08);border-radius:10px;padding:8px 10px;margin:6px 0}
 #geo-shop .gs-earn span{display:block;color:#cbd5e1;font-size:.88rem;margin-top:2px}
-#geo-shop-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:999px;padding:9px 16px;z-index:9500;transition:.25s;pointer-events:none;font-size:.9rem;max-width:90vw;text-align:center}
+#geo-shop-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:999px;padding:9px 16px;z-index:100002;transition:.25s;pointer-events:none;font-size:.9rem;max-width:90vw;text-align:center}
 #geo-shop-toast.show{opacity:1;transform:translate(-50%,0)}
 #geo-shop-toast.good{border-color:#22c55e}
 .geo-earned{margin-top:10px;background:rgba(250,204,21,.14);color:#fde68a;border-radius:10px;padding:8px 10px;font-size:.92rem}
-.geo-earned a{color:#93c5fd}`;
+.geo-earned{line-height:1.5}
+.geo-shop-go{display:inline-block;margin-top:8px;background:linear-gradient(135deg,#facc15,#f59e0b)!important;color:#1f1300!important;border:0!important;border-radius:999px!important;padding:7px 16px!important;font:800 .95rem inherit!important;cursor:pointer;box-shadow:0 0 14px rgba(250,204,21,.45)!important;text-decoration:none!important}
+.geo-shop-go:hover{filter:brightness(1.08)}
+.fin-cash .geo-shop-go,.fin-cash a{color:#1f1300!important}`;
         document.head.appendChild(st);
     }
 
