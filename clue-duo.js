@@ -801,9 +801,34 @@
         const think = (id, fn) => { const prev = mind; mind = { id, skill: (G && G.bots[id]) || 0.75 }; try { return fn(); } finally { mind = prev; } };
         const deck = kind => kind === 'us' ? STATES : COUNTRIES;
         const KK = (place, kind) => (kind === 'world' && place === 'Georgia') ? 'Georgia (country)' : place;   // the state and the country share a name
+        // plural and singular count as the same word ("forests" = "forest")
+        const stem = w => w.length > 4 && /ies$/.test(w) ? w.slice(0, -3) + 'y' : w.length > 4 && /(ches|shes|sses|xes|oes)$/.test(w) ? w.slice(0, -2) : w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w;
+        // what an ordinary person thinks of first for common clue words (clue-duo-common.js), best match first
+        const COMMON = { us: new Map(), world: new Map() };
+        Object.entries(window.DUO_COMMON || {}).forEach(([kind, txt]) => txt.split('\n').forEach(line => {
+            const i = line.indexOf(':'); if (i < 0) return;
+            const places = line.slice(i + 1).split(',').map(x => x.trim()).filter(Boolean), m = new Map();
+            places.forEach((pl, r) => { if (!m.has(pl)) m.set(pl, Math.max(0.3, 1 - r * 0.1)); });
+            line.slice(0, i).split(',').map(x => stem(norm(x))).filter(Boolean).forEach(k => { if (!COMMON[kind].has(k)) COMMON[kind].set(k, m); });
+        }));
+        function common(word, kind) {
+            const w = stem(norm(word)); if (!w) return null;
+            if (COMMON[kind].has(w)) return COMMON[kind].get(w);
+            if (w.length >= 5) for (const [k, m] of COMMON[kind]) if (k.length >= 5 && Math.abs(k.length - w.length) <= 1 && lev(k, w) <= 1) return m;   // "Forrest" → forest
+            return null;
+        }
         function fit(word, place0, kind) {   // how strongly one clue word points to a place
             const place = KK(place0, kind), m = KNOW[place]; if (!m) return 0;
             const w = norm(word); if (!w) return 0;
+            const c = common(word, kind);
+            if (c) {   // everyday meaning first; the big clue bank only adds a little ("forest" is not Arizona)
+                const r = c.get(place0) || c.get(place) || 0;
+                const known = r && (r >= 0.8 || !mind || h01(mind.id + '|c|' + place + '|' + w) < 0.45 + 0.55 * mind.skill);
+                return (known ? r * 40 : 0) + 0.08 * bankFit(w, place, m, word, kind);
+            }
+            return Math.max(bankFit(w, place, m, word, kind), stem(w) !== w ? bankFit(stem(w), place, m, word, kind) : 0);
+        }
+        function bankFit(w, place, m, word, kind) {
             if (m.has(w)) return knows(place, w, m.get(w)) ? m.get(w) * idf(w) : 0;
             let best = 0;
             if (w.length >= 4) m.forEach((wt, k) => { if (k.length < 4 || !knows(place, k, wt)) return; let s = 0;
@@ -844,25 +869,41 @@
         const prior = p => { const i = TOP.indexOf(p); return i < 0 ? 0 : 1.2 * (1 - (i % 44) / 50); };
         const exact = (word, place, kind) => { const k = KK(place, kind), m = KNOW[k], w = norm(word); return m && m.has(w) && knows(k, w, m.get(w)) ? m.get(w) * idf(w) : 0; };
         // what this bot "remembers" from reading about the clues (Hard bots know more trivia than Easy ones)
-        function webScore(words, kind, place) {
+        function webOne(w, kind, place) {
             if (!mind) return 0;
-            let s = 0;
-            words.forEach(w => { const r = Web.get(w, kind); if (r && r[place] && h01(mind.id + '|web|' + norm(w)) < 0.3 + 0.62 * mind.skill) s += r[place]; });
-            if (words.length >= 2) { const r = Web.get(words.join(' '), kind); if (r && r[place] && h01(mind.id + '|webj|' + words.length) < 0.35 + 0.6 * mind.skill) s += r[place] * 0.8; }
-            return s;
+            const r = Web.get(w, kind);
+            return r && r[place] && h01(mind.id + '|web|' + norm(w)) < 0.3 + 0.62 * mind.skill ? r[place] : 0;
         }
+        function webJoint(words, kind, place) {
+            if (!mind) return 0;
+            const r = Web.get(words.join(' '), kind);
+            return r && r[place] && h01(mind.id + '|webj|' + words.length) < 0.35 + 0.6 * mind.skill ? r[place] : 0;
+        }
+        // How a person combines clues: each clue gives every place a 0–1 "fits" score, and the scores are combined
+        // with diminishing returns, so a place that fits every clue (forest + syrup + Nascar = New Hampshire)
+        // beats a place that fits just one of them very strongly.
+        const LOGF = Math.log(1.08 / 0.08);
+        const curve = q => 10 * (Math.log(0.08 + Math.max(0, Math.min(1, q))) - Math.log(0.08)) / LOGF;
         function ranking(words, kind, exclude) {
             const sets = words.map(w => groupOf(w, kind)).filter(Boolean);
-            return deck(kind).filter(p => !exclude.includes(p)).map(p => {
-                const inAll = sets.every(st => st.has(p) || st.has(KK(p, kind)));
-                const base = words.reduce((a, w) => a + (groupOf(w, kind) ? Math.min(2, exact(w, p, kind)) : fit(w, p, kind)), 0);
-                return { p, base, web: webScore(words, kind, p), inAll };
-            }).map((x, _, all) => {
-                // trivia from reading about the clues counts about as much as the strongest thing the bot already knew
-                const W = Math.max(10, 0.9 * Math.max(...all.map(y => y.base)));
-                let s = x.base + x.web * W + prior(KK(x.p, kind)) + Math.random() * 0.01;
-                if (sets.length) s = x.inAll ? s + 1.5 * sets.length : s * 0.03;   // "Asia" means it's in Asia: nothing else is worth guessing
-                return { p: x.p, s };
+            const places = deck(kind).filter(p => !exclude.includes(p));
+            const total = new Map(places.map(p => [p, 0]));
+            words.forEach(w => {
+                if (groupOf(w, kind) && !common(w, kind)) { places.forEach(p => total.set(p, total.get(p) + Math.min(2, exact(w, p, kind)))); return; }   // "Asia": only filters (below)
+                const f = places.map(p => fit(w, p, kind)), web = places.map(p => webOne(w, kind, p));
+                const W = Math.max(10, 0.9 * Math.max(...f));
+                const g = f.map((v, i) => v + web[i] * W), top = Math.max(...g);
+                if (top <= 0) return;                                   // a clue that points nowhere tells you nothing
+                const scale = Math.max(top, 8);                         // a faint hint stays faint
+                places.forEach((p, i) => total.set(p, total.get(p) + curve(g[i] / scale)));
+            });
+            if (words.length >= 2) {   // reading about all the clues together
+                places.forEach(p => total.set(p, total.get(p) + 6 * webJoint(words, kind, p)));
+            }
+            return places.map(p => {
+                let s = total.get(p) + prior(KK(p, kind)) * (total.get(p) > 5 ? 0.15 : 1) + Math.random() * 0.01;   // fame only breaks ties when the clues say little
+                if (sets.length) s = sets.every(st => st.has(p) || st.has(KK(p, kind))) ? s + 1.5 * sets.length : s * 0.03;   // "Asia" means it's in Asia: nothing else is worth guessing
+                return { p, s };
             }).sort((a, b) => b.s - a.s);
         }
         // a human guesser: goes with the best fit, sometimes picks a close runner-up ("intelligent mistakes"), never a random far-off place
