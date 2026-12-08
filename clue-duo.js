@@ -847,17 +847,22 @@
         function webScore(words, kind, place) {
             if (!mind) return 0;
             let s = 0;
-            words.forEach(w => { const r = Web.get(w, kind); if (r && r[place] && h01(mind.id + '|web|' + norm(w)) < 0.3 + 0.62 * mind.skill) s += r[place] * 9; });
-            if (words.length >= 2) { const r = Web.get(words.join(' '), kind); if (r && r[place] && h01(mind.id + '|webj|' + words.length) < 0.35 + 0.6 * mind.skill) s += r[place] * 7; }
+            words.forEach(w => { const r = Web.get(w, kind); if (r && r[place] && h01(mind.id + '|web|' + norm(w)) < 0.3 + 0.62 * mind.skill) s += r[place]; });
+            if (words.length >= 2) { const r = Web.get(words.join(' '), kind); if (r && r[place] && h01(mind.id + '|webj|' + words.length) < 0.35 + 0.6 * mind.skill) s += r[place] * 0.8; }
             return s;
         }
         function ranking(words, kind, exclude) {
             const sets = words.map(w => groupOf(w, kind)).filter(Boolean);
             return deck(kind).filter(p => !exclude.includes(p)).map(p => {
                 const inAll = sets.every(st => st.has(p) || st.has(KK(p, kind)));
-                let s = words.reduce((a, w) => a + (groupOf(w, kind) ? Math.min(2, exact(w, p, kind)) : fit(w, p, kind)), 0) + webScore(words, kind, p) + prior(KK(p, kind)) + Math.random() * 0.01;
-                if (sets.length) s = inAll ? s + 1.5 * sets.length : s * 0.03;   // "Asia" means it's in Asia: nothing else is worth guessing
-                return { p, s };
+                const base = words.reduce((a, w) => a + (groupOf(w, kind) ? Math.min(2, exact(w, p, kind)) : fit(w, p, kind)), 0);
+                return { p, base, web: webScore(words, kind, p), inAll };
+            }).map((x, _, all) => {
+                // trivia from reading about the clues counts about as much as the strongest thing the bot already knew
+                const W = Math.max(10, 0.9 * Math.max(...all.map(y => y.base)));
+                let s = x.base + x.web * W + prior(KK(x.p, kind)) + Math.random() * 0.01;
+                if (sets.length) s = x.inAll ? s + 1.5 * sets.length : s * 0.03;   // "Asia" means it's in Asia: nothing else is worth guessing
+                return { p: x.p, s };
             }).sort((a, b) => b.s - a.s);
         }
         // a human guesser: goes with the best fit, sometimes picks a close runner-up ("intelligent mistakes"), never a random far-off place
