@@ -76,9 +76,9 @@ def build_page(name, html):
     if 'mailto:' in html:
         raise SystemExit('build: mailto link left in ' + name)
     # bundle Leaflet and Supabase so the game does not depend on outside CDNs
-    html = html.replace('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'vendor/leaflet/leaflet.css')
-    html = html.replace('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'vendor/leaflet/leaflet.js')
-    html = html.replace('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', 'vendor/supabase.js')
+    html = html.replace('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'leaflet.css')
+    html = html.replace('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'leaflet.js')
+    html = html.replace('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', 'supabase.js')
     # SDK first in <head>, then our glue instead of the AdSense game-ads.js
     html = must_sub(r'<head>', '<head>\n    ' + SDK_TAG, html, count=1, what='head')
     if 'game-ads.js' in html:
@@ -127,11 +127,27 @@ def main():
             needed.add(f)
     needed.discard('game-ads.js')
     for f in sorted(needed):
-        os.makedirs(os.path.dirname(os.path.join(OUT, f)) or OUT, exist_ok=True)
+        if '/' in f:
+            raise SystemExit('build: file in a subfolder: ' + f)
         shutil.copy2(os.path.join(ROOT, f), os.path.join(OUT, f))
-    shutil.copytree(os.path.join(ROOT, 'music'), os.path.join(OUT, 'music'))
+    # music: re-encoded at 96 kb/s to keep the upload small, stored at the top level
+    import subprocess
+    for f in sorted(os.listdir(os.path.join(ROOT, 'music'))):
+        if f.endswith('.mp3'):
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', os.path.join(ROOT, 'music', f), '-map', '0:a',
+                            '-c:a', 'libmp3lame', '-b:a', '96k', os.path.join(OUT, 'music-' + f)], check=True)
     shutil.copy2(os.path.join(os.path.dirname(__file__), 'crazygames.js'), os.path.join(OUT, 'crazygames.js'))
-    shutil.copytree(os.path.join(os.path.dirname(__file__), 'vendor'), os.path.join(OUT, 'vendor'))
+    V = os.path.join(os.path.dirname(__file__), 'vendor')
+    for src, dst in [('leaflet/leaflet.js', 'leaflet.js'), ('supabase.js', 'supabase.js')]:
+        shutil.copy2(os.path.join(V, src), os.path.join(OUT, dst))
+    css = open(os.path.join(V, 'leaflet/leaflet.css'), encoding='utf-8').read().replace('url(images/', 'url(leaflet-')
+    open(os.path.join(OUT, 'leaflet.css'), 'w', encoding='utf-8').write(css)
+    for f in os.listdir(os.path.join(V, 'leaflet/images')):
+        shutil.copy2(os.path.join(V, 'leaflet/images', f), os.path.join(OUT, 'leaflet-' + f))
+    sm = os.path.join(OUT, 'site-music.js')
+    js = open(sm, encoding='utf-8').read()
+    js = must_sub(r"base \+ 'music/' \+ cur\(\)\.file", "base + 'music-' + cur().file", js, what='music path')
+    open(sm, 'w', encoding='utf-8').write(js)
 
     for p, html in src_pages.items():
         open(os.path.join(OUT, p), 'w', encoding='utf-8').write(build_page(p, html))
@@ -151,6 +167,8 @@ def main():
         os.remove(zpath)
     count, size = 0, 0
     with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
+        if any(os.path.isdir(os.path.join(OUT, f)) for f in os.listdir(OUT)):
+            raise SystemExit('build: output has subfolders')
         for d, _, files in os.walk(OUT):
             for f in files:
                 full = os.path.join(d, f)
