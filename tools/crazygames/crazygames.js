@@ -99,6 +99,96 @@
         setInterval(syncGameplay, 500);
     }
 
+    // ---------- multiplayer: invite links, room data, instant multiplayer ----------
+    // Invite params: { game: 'race' | 'duo', room: 'ABCD' }. Joining reuses the pages' own
+    // ?room=CODE links, which already open the room on space-race.html / clue-duo.html.
+    var PAGE = { race: 'space-race.html', duo: 'clue-duo.html' };
+    function here() { return (location.pathname.split('/').pop() || 'index.html'); }
+    function goToRoom(p) {
+        if (!p || !PAGE[p.game]) return;
+        var code = String(p.room || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+        if (!code) return;
+        var q = new URLSearchParams(location.search);
+        if (here() === PAGE[p.game] && (q.get('room') || '').toUpperCase() === code) return;  // already there
+        location.href = PAGE[p.game] + '?room=' + code;
+    }
+    function currentRoom() {
+        var c, el;
+        el = document.getElementById('sr-room');
+        if (el && shown(el)) {
+            c = (document.getElementById('sr-room-code') || {}).textContent || '';
+            return /^[A-Z]{4}$/.test(c.trim()) ? { game: 'race', room: c.trim(), open: true } : null;
+        }
+        el = document.getElementById('lobby');
+        if (el && el.classList.contains('active')) {
+            c = (document.getElementById('roomCode') || {}).textContent || '';
+            return /^[A-Z]{4}$/.test(c.trim()) ? { game: 'duo', room: c.trim(), open: true } : null;
+        }
+        return null;
+    }
+    function link(p) {
+        try { var l = sdk().game.inviteLink({ game: p.game, room: p.room }); return typeof l === 'string' ? l : ''; } catch (e) { return ''; }
+    }
+    var roomState = 'none', roomKey = '';   // none | open | playing
+    function syncRoom() {
+        var S = sdk(); if (!S) return;
+        var r = currentRoom();
+        try {
+            if (r) {
+                var key = r.game + ':' + r.room;
+                if (roomState !== 'open' || key !== roomKey) {
+                    S.game.updateRoom({ roomId: key, isJoinable: true, inviteParams: { game: r.game, room: r.room } });
+                    var l = link(r), box = document.getElementById('sr-room-link');
+                    if (l && box && r.game === 'race') box.textContent = l;   // "Copy link" copies the CrazyGames invite link
+                }
+                roomState = 'open'; roomKey = key;
+            } else if (roomState !== 'none' && isPlaying()) {
+                if (roomState === 'open') S.game.updateRoom({ isJoinable: false });
+                roomState = 'playing';
+            } else if (roomState !== 'none') {
+                S.game.leftRoom(); roomState = 'none'; roomKey = '';
+            }
+        } catch (e) {}
+    }
+    function hookDuoCopy() {
+        var btn = document.getElementById('copyBtn');
+        if (!btn) return;
+        btn.addEventListener('click', function (e) {
+            var r = currentRoom(); if (!sdk() || !r) return;
+            var l = link(r); if (!l) return;
+            e.preventDefault(); e.stopImmediatePropagation();
+            (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(function () {
+                var t = btn.textContent; btn.textContent = '✓ Copied!'; setTimeout(function () { btn.textContent = t; }, 1800);
+            }, function () { try { window.prompt('Copy this invite link:', l); } catch (x) {} });
+        }, true);
+    }
+    function instantMultiplayer() {
+        // CrazyGames "instant multiplayer": open a private Space Race room straight away
+        var flag = 'cg_instant_done';
+        try { if (sessionStorage.getItem(flag)) return; sessionStorage.setItem(flag, '1'); } catch (e) {}
+        if (here() !== PAGE.race) { location.href = PAGE.race + '?cgInstant=1'; return; }
+        var tries = 0, t = setInterval(function () {
+            var b = document.getElementById('sr-create-btn');
+            if (b && shown(b)) { clearInterval(t); b.click(); }
+            else if (++tries > 40) clearInterval(t);
+        }, 250);
+    }
+    function startMultiplayer(S) {
+        hookDuoCopy();
+        S.game.addJoinRoomListener(goToRoom);
+        var p = S.game.inviteParams;
+        if (p && p.game) {
+            var seen = 'cg_invite_' + p.game + '_' + p.room, done = false;
+            try { done = !!sessionStorage.getItem(seen); sessionStorage.setItem(seen, '1'); } catch (e) {}
+            if (!done) goToRoom(p);
+        }
+        else if (S.game.isInstantMultiplayer || /[?&]cgInstant=1/.test(location.search)) {
+            if (/[?&]cgInstant=1/.test(location.search)) { try { sessionStorage.removeItem('cg_instant_done'); } catch (e) {} }
+            instantMultiplayer();
+        }
+        setInterval(syncRoom, 1000);
+    }
+
     async function start() {
         hookPage();
         if (!window.CrazyGames || !window.CrazyGames.SDK) return;  // blocked or offline: play on without it
@@ -115,6 +205,7 @@
                 addEventListener('load', function () { try { S.game.loadingStop(); } catch (e) {} });
             }
             syncGameplay();
+            startMultiplayer(S);
         } catch (e) { ready = false; }
     }
 
