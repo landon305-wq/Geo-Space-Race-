@@ -102,3 +102,6 @@
 #home-screen #map-menu #show-practice-btn { border-color: rgba(56, 189, 248, 0.55); }
 /* the music player covered the bottom of the ORBITAL ASCENT bar, so hide it while an Elimination game is open (music keeps playing) */
 body:has(#game-screen.active) #site-music { display: none !important; }
+/* Head to Head link in the Map Games menu (an <a>, so no underline, and a gold-to-pink look) */
+#home-screen #map-menu #show-h2h-btn { text-decoration: none; color: #04111f; background: linear-gradient(135deg, #fde047, #fb923c 50%, #f472b6); border: none; box-shadow: 0 0 18px rgba(251, 146, 60, 0.35); }
+#home-screen #map-menu #show-h2h-btn span { color: rgba(4, 17, 31, 0.8); }
