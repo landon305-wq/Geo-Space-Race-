@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="style-global-elimination.css?v=20">
     <link rel="stylesheet" href="style-practice.css?v=6">
     <link rel="stylesheet" href="style-other-modes.css?v=4">
-    <link rel="stylesheet" href="site-fixes.css?v=8">
+    <link rel="stylesheet" href="site-fixes.css?v=9">
     <!-- keeps only one home menu visible even if a stylesheet is slow or missing -->
     <style>.home-menu.hidden { display: none !important; }</style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -697,7 +697,7 @@
             </a>
             <button id="show-map-btn" class="space-btn" type="button">
                 🗺️ MAP GAMES
-                <span>Elimination and Practice on the map</span>
+                <span>Elimination, Practice and 1v1 Head to Head</span>
             </button>
             <a id="show-duo-btn" class="space-btn" href="clue-duo.html">
                 🗣️ CLUE DUO
@@ -706,7 +706,7 @@
 
         </div>
 
-        <!-- MAP GAMES MENU: Elimination and Practice -->
+        <!-- MAP GAMES MENU: Elimination, Practice and Head to Head -->
         <div id="map-menu" class="home-menu hidden">
             <div class="other-badge">🗺️ MAP GAMES</div>
             <button id="show-elim-btn" class="space-btn map-pick" type="button">
@@ -717,6 +717,10 @@
                 📚 PRACTICE
                 <span>Learn the map: find, type or name states, countries and capitals.</span>
             </button>
+            <a id="show-h2h-btn" class="space-btn map-pick" href="head-to-head.html">
+                ⚔️ HEAD TO HEAD
+                <span>1v1 online: same questions, rarer answers score more. Play a random opponent or a friend.</span>
+            </a>
             <button id="map-back-btn" class="space-btn secondary-btn" type="button">⬅ BACK</button>
         </div>
 
