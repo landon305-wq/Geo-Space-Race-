@@ -209,15 +209,18 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
     }
 
     // ---------- shop overlay ----------
-    let ov = null, tab = 'char', charSlot = 'hat';
-    const SLOTS = [['hat', '🎩 Hats'], ['glasses', '🕶️ Glasses'], ['extra', '🥸 Face extras'], ['outfit', '👕 Outfits'], ['bg', '🖼️ Backgrounds'], ['skin', '👽 Skins'], ['body', '🍓 Food skins']];
+    let ov = null, tab = 'char', charSlot = 'edit', editing = false;
+    const SLOTS = [['edit', '✏️ Edit everything'], ['hat', '🎩 Hats'], ['glasses', '🕶️ Glasses'], ['extra', '🥸 Face extras'], ['outfit', '👕 Outfits'], ['bg', '🖼️ Backgrounds'], ['skin', '👽 Skins'], ['body', '🍓 Food skins']];
     function charHtml() {
         const AV = window.DuoAvatar;
         if (!AV) return '<p class="gs-note">Characters are loading…</p>';
         const me = AV.load();
         const items = Object.keys(AV.PRICES[charSlot] || {}).map(Number);
-        return `<div class="gs-me">${AV.svg(me, 74)}<div><b>Your character</b><small>Buy an item and you wear it right away. To change your face, eyes, nose and more, use ✏️ Edit character in Clue Duo.</small></div></div>
-            <div class="gs-sub">${SLOTS.map(([k, l]) => `<button type="button" class="gs-chip${k === charSlot ? ' on' : ''}" data-slot="${k}">${l}</button>`).join('')}</div>
+        const chips = `<div class="gs-sub">${SLOTS.map(([k, l]) => `<button type="button" class="gs-chip${k === charSlot ? ' on' : ''}" data-slot="${k}">${l}</button>`).join('')}</div>`;
+        // the full character editor (face, hair, eyes, nose, mouth, style, food skins), same one as in Clue Duo
+        if (charSlot === 'edit') return `<div class="gs-me"><div><b>Your character</b><small>Change your face, hair, eyes, nose, mouth and style. It saves as you go and shows up everywhere you play.</small></div></div>${chips}<div class="gs-ed"></div>`;
+        return `<div class="gs-me">${AV.svg(me, 74)}<div><b>Your character</b><small>Buy an item and you wear it right away. Use ✏️ Edit everything to change your face, eyes, nose and more.</small></div></div>
+            ${chips}
             <div class="gs-grid">${items.map(i => {
                 const name = (AV.NAMES[charSlot] || [])[i] || charSlot, p = AV.priceOf(charSlot, i), have = AV.owns(charSlot, i), wearing = me[charSlot] === i;
                 return `<div class="gs-item${wearing ? ' on' : ''}">${AV.svg({ ...me, [charSlot]: i }, 70)}<div class="gs-nm">${esc(name)}</div>`
@@ -254,6 +257,11 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
         ov.querySelector('.gs-wallet').innerHTML = `💰 <b>${money(cash())}</b>`;
         ov.querySelectorAll('.gs-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
         ov.querySelector('.gs-body').innerHTML = (tab === 'char' ? charHtml() : tab === 'elim' ? elimHtml() : tab === 'theme' ? themeHtml() : earnHtml());
+        const ed = ov.querySelector('.gs-ed');
+        if (ed && window.DuoAvatar) {
+            editing = true;
+            DuoAvatar.editor(ed, DuoAvatar.load(), (a, done) => { editing = !done; listeners.forEach(f => { try { f(); } catch (e) {} }); paintShip(); if (done) { charSlot = 'hat'; render(); } });
+        } else editing = false;
     }
     function earnHtml() {
         return `<div class="gs-earn">
@@ -304,7 +312,7 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
 
     // anything with data-geo-cash shows the live wallet
     function paintWallets() { applyTheme(); paintShip(); document.querySelectorAll('[data-geo-cash]').forEach(el => { el.textContent = money(cash()); }); if (ov && !ov.classList.contains('hidden')) { const w = ov.querySelector('.gs-wallet'); if (w) w.innerHTML = `💰 <b>${money(cash())}</b>`; } }
-    window.addEventListener('storage', e => { if (e.key === WALLET || e.key === KEY || e.key === 'geo_duo_avatar') { listeners.forEach(f => { try { f(); } catch (er) {} }); paintWallets(); if (ov && !ov.classList.contains('hidden')) render(); } });
+    window.addEventListener('storage', e => { if (e.key === WALLET || e.key === KEY || e.key === 'geo_duo_avatar') { listeners.forEach(f => { try { f(); } catch (er) {} }); paintWallets(); if (ov && !ov.classList.contains('hidden') && !editing) render(); } });
     applyTheme();   // as early as possible so the page doesn't flash the old colors
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintWallets); else setTimeout(paintWallets, 0);
     document.addEventListener('click', e => { const b = e.target.closest('[data-geo-shop]'); if (b) { e.preventDefault(); open(b.getAttribute('data-geo-shop') || undefined); } });
@@ -330,6 +338,18 @@ html body{background:${grad} fixed!important;background-color:${t.bg[1]}!importa
 #geo-shop .gs-me{display:flex;gap:12px;align-items:center;background:rgba(148,163,184,.08);border-radius:12px;padding:8px}
 #geo-shop .gs-me svg{border-radius:12px;background:#1e293b;flex:none}
 #geo-shop .gs-me small{display:block;color:#94a3b8;margin-top:2px}
+#geo-shop .gs-ed{margin-top:4px;background:rgba(2,6,23,.6);border:1px solid rgba(56,189,248,.25);border-radius:14px;padding:8px 10px}
+#geo-shop .av-ed-top{display:flex;align-items:center;gap:12px;margin-bottom:6px}#geo-shop .av-ed-big{border-radius:50%;background:radial-gradient(circle at 50% 35%,#334155,#0b1220);flex:none}
+#geo-shop .av-ed-side{display:flex;flex-direction:column;gap:6px;min-width:0}#geo-shop .av-ed-cash{font-size:.8rem;color:#fde68a}#geo-shop .av-ed-cash small{display:block;color:#94a3b8;font-size:.7rem}
+#geo-shop .av-ed-btns{display:flex;gap:6px;flex-wrap:wrap}#geo-shop .av-ed-btns .chip{background:rgba(148,163,184,.12);color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;font-size:.8rem}#geo-shop .av-ed-btns .chip.on{background:#2563eb;border-color:#60a5fa;color:#fff}
+#geo-shop .av-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}#geo-shop .av-tab{background:rgba(148,163,184,.12);color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:999px;padding:5px 10px;font:inherit;font-size:.78rem;cursor:pointer}#geo-shop .av-tab.on{background:#2563eb;border-color:#60a5fa;color:#fff}
+#geo-shop .av-ed-row{display:flex;align-items:center;gap:8px;margin:4px 0}#geo-shop .av-ed-row>span{width:72px;flex:none;font-size:.75rem;color:#94a3b8;font-weight:700}
+#geo-shop .av-ed-opts{display:flex;flex-wrap:wrap;gap:4px}
+#geo-shop .av-opt{position:relative;width:44px;height:44px;padding:0;border-radius:10px;border:2px solid transparent;background:#0f172a;cursor:pointer;overflow:hidden;display:flex;align-items:center;justify-content:center}#geo-shop .av-opt.on{border-color:#fde047;background:#1e293b}#geo-shop .av-opt:hover{background:#1e293b}#geo-shop .av-opt.locked svg{opacity:.55}
+#geo-shop .av-sw{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0}#geo-shop .av-sw.on{border-color:#fde047;box-shadow:0 0 0 2px rgba(253,224,71,.35)}#geo-shop .av-sw.locked{opacity:.6;font-size:10px}
+#geo-shop .av-price{position:absolute;left:0;right:0;bottom:0;background:rgba(2,6,23,.85);color:#fde68a;font-size:8.5px;font-weight:800;line-height:1.5;text-align:center}
+#geo-shop .av-note{margin:6px 0 2px;padding:6px 9px;border-radius:10px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.3);color:#fde68a;font-size:.74rem;line-height:1.3}
+#geo-shop .av-slide{display:flex;align-items:center;gap:6px;flex:1}#geo-shop .av-slide input{flex:1;accent-color:#fde047}#geo-shop .av-slide small{font-size:.68rem;color:#94a3b8;width:52px}#geo-shop .av-slide small:last-child{text-align:right}
 #geo-shop .gs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
 #geo-shop .gs-item{background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.18);border-radius:12px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
 #geo-shop .gs-item.on{border-color:#22c55e;box-shadow:0 0 0 1px #22c55e inset}

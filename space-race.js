@@ -2887,7 +2887,7 @@
             await this.leave(true);
             this.code = code.toUpperCase(); this.quick = !!opts.quick; this.joinedAt = Date.now();
             this.settings = { set: 'mixed', target: DAILY_TARGET, bots: true };
-            this.players = []; this.hostId = null; this.racing = false; this.roster = null; this.startedRace = false; this._sig = null;
+            this.players = []; this.hostId = opts.create ? CLIENT_ID : null; this.creator = !!opts.create; this.openedAt = performance.now(); this.racing = false; this.roster = null; this.startedRace = false; this._sig = null;
             this.myName = await this.ensureName();
             showScreen('sr-room');
             this.render();
@@ -2901,6 +2901,7 @@
             ch.on('broadcast', { event: 'fin' }, ({ payload }) => this.onFin(payload));
             ch.on('broadcast', { event: 'dnf' }, ({ payload }) => { const rc = this.friend(payload.id); if (rc) { rc.dnf = true; rc.finished = true; if (!$('sr-results').classList.contains('hidden')) { renderStandings(); this.renderResultButtons(); } } });
             ch.on('broadcast', { event: 'lobby' }, () => this.backToRoom());
+            if (!this.creator) setTimeout(() => { if (this.ch === ch) this.track(); }, RoomHost.SETTLE_MS + 200);   // now I can vote
             ch.subscribe(async status => {
                 if (status === 'SUBSCRIBED') { await this.track(); }
                 else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { $('sr-room-status').textContent = 'Connection problem. Trying again…'; }
@@ -2910,18 +2911,20 @@
         },
         track() {
             if (!this.ch) return;
-            const meta = { name: this.myName, joinedAt: this.joinedAt, ...SRGarage.equipped() };
+            const meta = { name: this.myName, joinedAt: this.joinedAt, host: RoomHost.vote(this, CLIENT_ID), ...SRGarage.equipped() };
             if (this.isHost) { meta.settings = this.settings; meta.racing = this.racing; meta.quick = this.quick; meta.created = this.quickCreated; if (this.racing && this.startPayload) meta.start = this.startPayload; }
             return this.ch.track(meta);
         },
         onPresence() {
             if (!this.ch) return;
             const st = this.ch.presenceState();
-            const list = Object.entries(st).map(([id, metas]) => ({ id, ...(metas[metas.length - 1] || {}) }));
-            list.sort((a, b) => (a.joinedAt - b.joinedAt) || a.id.localeCompare(b.id));
+            // the host stays host when others join (room-host.js); the list is host first, then join order
+            const { list, hostId } = RoomHost.arrange(Object.entries(st).map(([id, metas]) => ({ id, ...(metas[metas.length - 1] || {}) })));
             const prevHost = this.hostId;
             this.players = list;
-            this.hostId = list.length ? list[0].id : CLIENT_ID;
+            this.hostId = hostId || CLIENT_ID;
+            const mine = st[CLIENT_ID] && st[CLIENT_ID][st[CLIENT_ID].length - 1];
+            if (mine && mine.host !== RoomHost.vote(this, CLIENT_ID)) this.track();   // tell the room who I follow
             const host = list[0];
             if (host && host.id !== CLIENT_ID) {
                 if (host.settings) this.settings = host.settings;
@@ -3167,7 +3170,7 @@
                 await Room.open(open.room, { quick: true });
             } else {
                 const code = 'Q' + Room.newCode().slice(1);
-                await Room.open(code, { quick: true });
+                await Room.open(code, { quick: true, create: true });
                 Room.lobbyCh = lobby;
                 Room.quickCreated = Date.now();
                 mine = { room: code, created: Room.quickCreated };
@@ -3184,7 +3187,7 @@
     $('sr-sound-btn').onclick = () => { soundOn = !soundOn; try { localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); } catch (e) {} setSoundBtn(); if (soundOn) SFX.beep(); };
     $('sr-start-btn').onclick = () => { if (lineupData) startRace(); };
     $('sr-quick-btn').onclick = () => { ac(); quickMatch(); };
-    $('sr-create-btn').onclick = () => { ac(); Room.open(Room.newCode()); };
+    $('sr-create-btn').onclick = () => { ac(); Room.open(Room.newCode(), { create: true }); };
     const joinFromBox = () => {
         const code = $('sr-join-code').value.toUpperCase().replace(/[^A-Z]/g, '');
         if (code.length !== 4) { $('sr-join-code').classList.remove('shake'); void $('sr-join-code').offsetWidth; $('sr-join-code').classList.add('shake'); return; }

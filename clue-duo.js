@@ -432,7 +432,7 @@
         async open(code, opts = {}) {
             if (!sb) { alert('Online play needs an internet connection. Please try again.'); return false; }
             await this.leave(true); await keysReady; await authReady;
-            Object.assign(this, { code: code.toUpperCase(), quick: !!opts.quick, joinedAt: now(), players: [], hostId: null, name: myName(), team: null, inGame: false, note: '', finished: false, settings: { target: 3, places: 'mix', botLevel: 'normal', ...(opts.settings || {}) } });
+            Object.assign(this, { code: code.toUpperCase(), quick: !!opts.quick, joinedAt: now(), players: [], hostId: opts.create ? ME : null, creator: !!opts.create, openedAt: performance.now(), name: myName(), team: null, inGame: false, note: '', finished: false, settings: { target: 3, places: 'mix', botLevel: 'normal', ...(opts.settings || {}) } });
             G = null; R = null; TB = null;
             show('lobby'); this.render();
             try { history.replaceState(null, '', this.quick ? 'clue-duo.html' : 'clue-duo.html?room=' + this.code); } catch (e) {}
@@ -440,18 +440,22 @@
             this.ch = ch;
             ch.on('presence', { event: 'sync' }, () => this.onPresence());
             EVENTS.forEach(ev => ch.on('broadcast', { event: ev }, ({ payload }) => handle(ev, payload)));
+            if (!this.creator) setTimeout(() => { if (this.ch === ch) this.track(); }, RoomHost.SETTLE_MS + 200);   // now I can vote
             ch.subscribe(st => { if (st === 'SUBSCRIBED') this.track(); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') $('lobbyStatus').textContent = 'Connection problem. Trying again…'; });
             return true;
         },
-        track() { if (!this.ch) return; const meta = { name: this.name, av: AV.encode(myAv), joinedAt: this.joinedAt, team: this.team, pub: myPub, inGame: !!(G && !G.over) };
+        track() { if (!this.ch) return; const meta = { name: this.name, av: AV.encode(myAv), joinedAt: this.joinedAt, host: RoomHost.vote(this, ME), team: this.team, pub: myPub, inGame: !!(G && !G.over) };
             if (this.isHost) { meta.settings = this.settings; meta.quick = this.quick; meta.created = this.quickCreated; }
             return this.ch.track(meta); },
         onPresence() {
             if (!this.ch) return;
             const st = this.ch.presenceState();
-            const list = Object.entries(st).map(([id, m]) => ({ id, ...(m[m.length - 1] || {}) })).sort((a, b) => (a.joinedAt - b.joinedAt) || a.id.localeCompare(b.id));
+            // the host stays host when others join (room-host.js); the list is host first, then join order
+            const { list, hostId } = RoomHost.arrange(Object.entries(st).map(([id, m]) => ({ id, ...(m[m.length - 1] || {}) })));
             const wasHost = this.isHost;
-            this.players = list; this.hostId = list.length ? list[0].id : ME;
+            this.players = list; this.hostId = hostId || ME;
+            const mine = st[ME] && st[ME][st[ME].length - 1];
+            if (mine && mine.host !== RoomHost.vote(this, ME) && !(this.isHost && !wasHost)) this.track();   // tell the room who I follow
             const host = list[0];
             if (host && host.id !== ME && host.settings) { this.settings = host.settings; if (host.quick) this.quick = true; if (host.created) this.quickCreated = host.created; }
             if (this.isHost && !wasHost) this.track();
@@ -569,7 +573,7 @@
                 lobby.on('presence', { event: 'sync' }, () => { const r = pickRoom(); if (r) fin(r); });
                 lobby.subscribe(st => { if (st === 'SUBSCRIBED') setTimeout(() => fin(pickRoom()), 1500); }); setTimeout(() => fin(pickRoom()), 4000); });
             if (found) { sb.removeChannel(lobby); await Room.open(found.room, { quick: true }); Room.quickPending = true; }
-            else { const code = 'Q' + Room.newCode().slice(1); await Room.open(code, { quick: true, settings: { places: want.places, target: want.target, botLevel: want.bots } }); Room.lobbyCh = lobby; Room.quickCreated = now(); Room.quickPending = true; Room.track(); Room.quickTick(); }
+            else { const code = 'Q' + Room.newCode().slice(1); await Room.open(code, { quick: true, create: true, settings: { places: want.places, target: want.target, botLevel: want.bots } }); Room.lobbyCh = lobby; Room.quickCreated = now(); Room.quickPending = true; Room.track(); Room.quickTick(); }
         } finally { $('quickBtn').disabled = false; }
     }
 
@@ -1279,7 +1283,7 @@
 
     // ---------- wiring ----------
     $('quickBtn').onclick = () => { SND.click(); quickMatch(); };
-    $('createBtn').onclick = () => { SND.click(); Room.open(Room.newCode()); };
+    $('createBtn').onclick = () => { SND.click(); Room.open(Room.newCode(), { create: true }); };
     $('joinBtn').onclick = () => { const c = $('codeIn').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { $('codeIn').focus(); return; } SND.click(); Room.open(c); };
     $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
     $('leaveBtn').onclick = () => Room.leave();

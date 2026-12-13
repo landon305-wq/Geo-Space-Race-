@@ -1,8 +1,8 @@
 // GEO-SPACERACE · HEAD TO HEAD (1v1 map game)
 // Two players get the same 10 questions and click one answer each on the map. On questions with many
 // right answers, each answer has a rarity tier (head-to-head-rarity.js): Common 100, Uncommon 200,
-// Rare 300, Legendary 500. One-answer questions are worth 300. Most points wins; a tie goes to whoever
-// answered faster in total.
+// Rare 300, Legendary 500. One-answer questions are worth 300. Most points wins; a tie goes to sudden-death
+// tiebreaker questions (up to 3), then to whoever answered faster in total.
 //
 // Questions: many-answer ones come from the Elimination banks (questions-usa/europe/global-elimination.json),
 // one-answer ones from the Space Race clue lists (head-to-head-clues.js, built by tools/build-h2h-data.js).
@@ -23,6 +23,9 @@
     const ME = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
     const Q_COUNT = 10, Q_SECS = 20, REVEAL_MS = 6500, BOT_WAIT_MS = 20000, GRACE_MS = 1500;
     const PATTERN = ['M', 'M', 'S', 'M', 'M', 'S', 'M', 'M', 'S', 'M'];   // M = many answers, S = single answer
+    // tied after 10? sudden death: up to 3 tiebreaker questions (sent with the game) until someone is ahead,
+    // and if it's still level after those, the faster total answer time wins
+    const TIEBREAKERS = 3;
     const BOT_NAMES = ['Nova', 'Orbit', 'Comet', 'Pixel', 'Atlas', 'Luna', 'Rover', 'Quasar', 'Echo', 'Zephyr', 'Vega', 'Cosmo', 'Nebula', 'Juno', 'Kepler', 'Astra'];
     const BOT_SKILL = {   // right = chance of a right answer, w = how it picks among tiers (Common..Legendary), secs = thinking time
         easy: { right: 0.55, w: [6, 2, 1, 0.3], secs: [6, 15] },
@@ -240,8 +243,9 @@
     function recent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch (e) { return []; } }
     async function buildMatch(setting) {
         const used = new Set(recent()), out = [];
-        for (let i = 0; i < PATTERN.length; i++) {
-            const multi = PATTERN[i] === 'M';
+        const plan = PATTERN.concat(Array(TIEBREAKERS).fill('M'));
+        for (let i = 0; i < plan.length; i++) {
+            const multi = plan[i] === 'M';
             const view = setting !== 'mix' ? setting : multi ? wpick(['world', 'us', 'europe'], [4, 3, 3]) : pick(['world', 'us']);
             let pool;
             if (multi) pool = await loadBank(view);
@@ -278,7 +282,7 @@
         humans() { return this.players.slice(0, 2); },
         async open(code, opts = {}) {
             await this.leave(true);
-            Object.assign(this, { code: code.toUpperCase(), quick: !!opts.quick, local: !!opts.local, joinedAt: now(), created: now(), players: [], hostId: null,
+            Object.assign(this, { code: code.toUpperCase(), quick: !!opts.quick, local: !!opts.local, joinedAt: now(), created: now(), players: [], hostId: opts.create ? ME : null, creator: !!opts.create, openedAt: performance.now(),
                 settings: { map: 'mix', bot: '', ...(opts.settings || {}) }, botName: pick(BOT_NAMES), votes: new Set() });
             G = null;
             if (this.local) { this.players = [{ id: ME, name: myName(), joinedAt: this.joinedAt }]; this.hostId = ME; return true; }
@@ -290,6 +294,7 @@
             this.ch = ch;
             ch.on('presence', { event: 'sync' }, () => this.onPresence());
             EVENTS.forEach(ev => ch.on('broadcast', { event: ev }, ({ payload }) => handle(ev, payload)));
+            if (!this.creator) setTimeout(() => { if (this.ch === ch) this.track(); }, RoomHost.SETTLE_MS + 200);   // now I can vote
             ch.subscribe(st => {
                 if (st === 'SUBSCRIBED') this.track();
                 else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') $('lobbyStatus').textContent = 'Connection problem. Trying again…';
@@ -298,17 +303,20 @@
         },
         track() {
             if (!this.ch) return;
-            const meta = { name: myName(), joinedAt: this.joinedAt, inGame: !!(G && !G.over) };
+            const meta = { name: myName(), joinedAt: this.joinedAt, host: RoomHost.vote(this, ME), inGame: !!(G && !G.over) };
             if (this.isHost) { meta.settings = this.settings; meta.quick = this.quick; meta.botName = this.botName; }
             return this.ch.track(meta);
         },
         onPresence() {
             if (!this.ch) return;
             const st = this.ch.presenceState();
-            const list = Object.keys(st).map(id => ({ id, ...(st[id][st[id].length - 1] || {}) })).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0) || (a.id < b.id ? -1 : 1));
+            // the host stays host when others join (room-host.js); the list is host first, then join order
+            const { list, hostId } = RoomHost.arrange(Object.keys(st).map(id => ({ id, ...(st[id][st[id].length - 1] || {}) })));
             this.players = list;
             const wasHost = this.isHost;
-            this.hostId = list.length ? list[0].id : null;
+            this.hostId = hostId;
+            const mine = st[ME] && st[ME][st[ME].length - 1];
+            if (mine && mine.host !== RoomHost.vote(this, ME) && !(this.isHost && !wasHost)) this.track();   // tell the room who I follow
             const host = list[0];
             if (host && host.id !== ME && host.settings) { this.settings = host.settings; if (host.botName) this.botName = host.botName; }
             if (this.isHost && !wasHost) this.track();
@@ -392,7 +400,7 @@
             });
             if (found) { try { sb.removeChannel(lobby); } catch (e) {} await Room.open(found.room, { quick: true }); return; }
             const code = 'Q' + Room.newCode().slice(1);
-            await Room.open(code, { quick: true });
+            await Room.open(code, { quick: true, create: true });
             Room.lobbyCh = lobby;
             lobby.track({ room: code, open: true, created: Room.created });
             Room.waitT = setInterval(() => {
@@ -456,9 +464,9 @@
     }
 
     async function onStart(m) {
-        if (!Array.isArray(m.qs) || m.qs.length !== Q_COUNT || !Array.isArray(m.ids) || !m.ids.includes(ME)) return;
+        if (!Array.isArray(m.qs) || m.qs.length < Q_COUNT || !Array.isArray(m.ids) || !m.ids.includes(ME)) return;
         clearAllTimers();
-        G = { gid: m.gid, qs: m.qs, ids: m.ids.slice(0, 2), names: m.names || {}, bot: m.bot || null, i: -1, picks: [], score: {}, ms: {}, over: false, phase: 'ready', counted: false };
+        G = { gid: m.gid, qs: m.qs, main: Q_COUNT, ids: m.ids.slice(0, 2), names: m.names || {}, bot: m.bot || null, i: -1, picks: [], score: {}, ms: {}, over: false, phase: 'ready', counted: false };
         G.ids.forEach(id => { G.score[id] = 0; G.ms[id] = 0; });
         Room.votes = new Set();
         Room.track();
@@ -487,10 +495,11 @@
         $('countdown').classList.add('hidden');
         $('reveal').classList.add('hidden');
         if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
-        $('qLbl').textContent = `Q ${i + 1} / ${G.qs.length}`;
+        const tb = i >= G.main;
+        $('qLbl').textContent = tb ? `⚡ TIEBREAKER ${i - G.main + 1}` : `Q ${i + 1} / ${G.main}`;
         $('qTag').textContent = q.tag || '';
         $('qText').innerHTML = safeHtml(q.p);
-        $('qHint').textContent = q.multi ? `${q.a.length} right answers · the rarer yours is, the more it's worth` : `One right answer · ${R.SINGLE_PTS} points`;
+        $('qHint').textContent = (tb ? 'Sudden death: whoever scores more on this one wins · ' : '') + (q.multi ? `${q.a.length} right answers · the rarer yours is, the more it's worth` : `One right answer · ${R.SINGLE_PTS} points`);
         setPick(null);
         paintOpp();
         SND.go();
@@ -575,7 +584,7 @@
         $('lockBtn').disabled = true;
         if (Room.isHost) later(() => {
             if (!G || G.over) return;
-            if (m.i + 1 < G.qs.length) send('q', { gid: G.gid, i: m.i + 1 }); else send('end', { gid: G.gid });
+            if (nextQ(m.i) != null) send('q', { gid: G.gid, i: m.i + 1 }); else send('end', { gid: G.gid });
         }, REVEAL_MS);
     }
     function tierChip(p, q) {
@@ -592,9 +601,16 @@
             const by = [[], [], [], []]; q.a.forEach(n => by[q.t[n] || 0].push(n));
             answers = by.map((list, t) => list.length ? `<div class="rv-tier"><b style="color:${R.TIERS[t].color}">${R.TIERS[t].icon} ${R.TIERS[t].name.toUpperCase()} ${R.TIERS[t].pts}</b> ${list.slice(0, 14).map(esc).join(', ')}${list.length > 14 ? ` <span class="muted">+${list.length - 14} more</span>` : ''}</div>` : '').join('');
         } else answers = `<div class="rv-tier"><b style="color:var(--ok)">ANSWER</b> ${q.a.map(esc).join(' or ')}</div>`;
-        const last = i + 1 >= G.qs.length;
+        const next = nextQ(i), tbNext = next != null && next >= G.main;
         return `<div class="rv-picks">${card('me', 'YOU', mine)}${card('opp', nameOf(o), theirs)}</div><div class="rv-answers">${answers}</div>
-            <div class="rv-next">${last ? 'Final results next…' : 'Next question coming up…'}</div>`;
+            <div class="rv-next">${next == null ? 'Final results next…' : !tbNext ? 'Next question coming up…' : next === G.main ? `🤝 Tied at ${G.score[ME]}! Sudden-death tiebreaker next…` : '🤝 Still tied! Another tiebreaker…'}</div>`;
+    }
+    // the question after i, or null when the game is over (after 10, only while the score is tied)
+    function nextQ(i) {
+        if (i + 1 < G.main) return i + 1;
+        const [x, y] = G.ids;
+        if (G.score[x] === G.score[y] && i + 1 < G.qs.length) return i + 1;
+        return null;
     }
     function paintScores() {
         if (!G) return;
@@ -643,18 +659,19 @@
         const o = oppId(), a = G.score[ME], b = G.score[o];
         let result = a > b ? 'win' : a < b ? 'loss' : G.ms[ME] < G.ms[o] ? 'win' : G.ms[ME] > G.ms[o] ? 'loss' : 'draw';
         if (G.forfeit) result = 'win';
-        const tieBreak = a === b && !G.forfeit;
+        const tieBreak = a === b && !G.forfeit, played = G.picks.filter(Boolean).length, suddenDeath = played > G.main;
         $('finWinner').textContent = result === 'win' ? '🏆 YOU WIN!' : result === 'loss' ? `${nameOf(o)} wins` : "🤝 IT'S A DRAW";
         $('finWinner').style.color = result === 'win' ? 'var(--me)' : result === 'loss' ? 'var(--opp)' : 'var(--txt)';
         $('finScore').innerHTML = `<span class="me">YOU ${a}</span><span class="opp">${esc(nameOf(o))} ${b}</span>`;
         const notes = [];
         if (G.forfeit) notes.push(`${nameOf(o)} left the game.`);
-        if (tieBreak) notes.push(result === 'draw' ? 'Same points and the same total time.' : `Tied on points: ${result === 'win' ? 'you were' : 'they were'} faster (${(G.ms[ME] / 1000).toFixed(1)}s vs ${(G.ms[o] / 1000).toFixed(1)}s).`);
+        if (tieBreak) notes.push(result === 'draw' ? `Still tied after ${played - G.main} tiebreakers, with the same total time.` : `Still tied after ${suddenDeath ? played - G.main + ' tiebreakers' : 'every question'}: ${result === 'win' ? 'you were' : 'they were'} faster (${(G.ms[ME] / 1000).toFixed(1)}s vs ${(G.ms[o] / 1000).toFixed(1)}s).`);
+        else if (suddenDeath && !G.forfeit) notes.push(`Tied after ${G.main} questions, so it went to sudden death. Decided on tiebreaker ${played - G.main}.`);
         $('finStatus').textContent = notes.join(' ');
-        $('finLog').innerHTML = G.qs.map((q, i) => {
+        $('finLog').innerHTML = G.qs.slice(0, played).map((q, i) => {
             const p = G.picks[i] || {}, mi = p[ME] || {}, th = p[o] || {};
             const part = (x, cls) => x.place === undefined ? '' : `<span class="${cls}">${esc(x.place || '—')} +${x.pts || 0}</span>`;
-            return `<li><div class="q">${safeHtml(q.p)}</div>${part(mi, 'me')} · ${part(th, 'opp')}</li>`;
+            return `<li><div class="q">${i >= G.main ? '<b>⚡ Tiebreaker:</b> ' : ''}${safeHtml(q.p)}</div>${part(mi, 'me')} · ${part(th, 'opp')}</li>`;
         }).join('');
         const pay = recordStats(result);
         $('finCash').textContent = pay ? `+$${pay} cash for the shop` : '';
@@ -707,7 +724,7 @@
     // MENU + LOBBY BUTTONS
     // ======================================================================
     $('quickBtn').onclick = () => { SND.click(); myName(); quickMatch(); };
-    $('createBtn').onclick = () => { SND.click(); myName(); Room.open(Room.newCode()); };
+    $('createBtn').onclick = () => { SND.click(); myName(); Room.open(Room.newCode(), { create: true }); };
     $('joinBtn').onclick = () => {
         const c = $('codeIn').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
         if (c.length !== 4) { $('codeIn').focus(); return; }
