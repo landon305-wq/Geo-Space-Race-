@@ -211,3 +211,46 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--tx
 @media (max-width: 760px) { body:has(#game.active, #result.active, #trivia.active, #final.active) #app { padding-top: 60px; } }
 /* "did you mean…?" */
 .msg.warn { color: #fde68a; } .msg.warn b { color: #fff; } .msg .spell-keep { margin-left: 4px; font-size: .78rem; padding: 2px 8px; vertical-align: middle; }
+
+/* ===== 3 or 4 teams (private rooms) ===== */
+.teams.n3, .teams.n4 { grid-template-columns: 1fr 1fr; }
+.teams.n3 .team:last-child { grid-column: 1 / -1; }
+.team.green { background: rgba(74, 222, 128, .08); border: 1px solid rgba(74, 222, 128, .35); }
+.team.gold { background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .35); }
+.team.red .team-name { color: var(--red); } .team.blue .team-name { color: var(--blue); } .team.green .team-name { color: #4ade80; } .team.gold .team-name { color: #fbbf24; }
+.sb-slot:empty { display: none; }
+.sb.right { justify-content: flex-end; text-align: right; }
+.sb > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.sb-slot { min-width: 0; }
+.sb-teams:empty { display: none; }
+.scorebar.multi { grid-template-columns: 1fr; gap: 6px; }
+.scorebar.multi .sb-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.scorebar.multi .sb-teams .sb { background: rgba(2, 6, 23, .55); border-radius: 12px; padding: 4px 10px; justify-content: space-between; }
+.scorebar.multi .sb-teams .sb b { font-size: 1.5rem; }
+.opp-list { display: flex; flex-direction: column; gap: 4px; }
+.opp-bar i { background: var(--tc, var(--blue)); }
+.opp-nm { margin-right: 2px; }
+.res-teams.n3, .res-teams.n4 { grid-template-columns: 1fr 1fr; }
+.res-team { background: color-mix(in srgb, var(--tc, #60a5fa) 8%, transparent); border: 1px solid color-mix(in srgb, var(--tc, #60a5fa) 40%, transparent); }
+.res-team h4 { color: var(--tc); }
+.tb-p { border-left: 4px solid var(--tc, #94a3b8); }
+.fin-team { border: 1px solid color-mix(in srgb, var(--tc, #94a3b8) 35%, transparent); }
+.cast-group { display: flex; flex-direction: column; align-items: center; flex: 1 1 0; min-width: 0; }
+.cast .cast-group .cast-team { color: var(--tc); }
+.cast-row { display: flex; gap: 6px; align-items: flex-end; justify-content: center; width: 100%; }
+.cast .cast-group .cast-av { border-color: color-mix(in srgb, var(--tc) 60%, transparent); }
+.cast.small { flex-wrap: wrap; }
+.cast.small .cast-av { width: 48px; height: 48px; }
+@media (min-width: 1100px) {
+    .cast-row { flex-direction: column; align-items: center; gap: 14px; }
+    .cast.small { gap: 8px; } .cast.small .cast-row { flex-direction: row; gap: 6px; }
+    .cast.small .cast-av { width: 72px; height: 72px; }
+    .cast.small .cast-m { max-width: 92px; } .cast.small .bubble { font-size: .8rem; padding: 4px 8px; }
+}
+.scorebar.multi .sb > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .8rem; }
+.scorebar.multi .sb .sb-av { display: inline-flex; vertical-align: middle; margin-right: 4px; }
+@media (max-width: 1099px) {
+    /* phones/tablets with 3-4 teams: the scoreboard already shows everyone, so only your team stands above the game */
+    .cast.small { display: none; }
+    .stage:has(.cast.small) { grid-template-areas: "red red" "card card"; }
+}
