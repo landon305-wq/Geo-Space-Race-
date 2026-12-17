@@ -18,7 +18,11 @@
     const SUPABASE_URL = 'https://ccjlpsapefnnikbschpj.supabase.co', SUPABASE_KEY = 'sb_publishable_q1GbjeHYP7X3Z3DTz4Eftg_0L2toKwO';
     const NAME_KEY = 'astro_geo_player_callsign';
     const ME = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
-    const WORD_SECS = 30, GUESS_SECS = 25, TB_SECS = 20, MAX_WORDS = 10, ROOM_MAX = 4, BOT_WAIT_MS = 20000;
+    const WORD_SECS = 30, GUESS_SECS = 25, TB_SECS = 20, MAX_WORDS = 10, ROOM_MAX = 4, BOT_WAIT_MS = 20000, CLUE_MAX = 12;
+    // teams of two. Online matches are always Red vs Blue; private rooms can have 2, 3 or 4 teams
+    const TEAM_KEYS = ['red', 'blue', 'green', 'gold'];
+    const TEAM_INFO = { red: { name: 'Red', icon: '🔴', color: '#fb7185' }, blue: { name: 'Blue', icon: '🔵', color: '#60a5fa' }, green: { name: 'Green', icon: '🟢', color: '#4ade80' }, gold: { name: 'Gold', icon: '🟡', color: '#fbbf24' } };
+    const tLabel = t => `${TEAM_INFO[t].icon} ${TEAM_INFO[t].name.toUpperCase()}`, tName = t => `${TEAM_INFO[t].icon} ${TEAM_INFO[t].name}`;
     const BOT_NAMES = ['Nova', 'Orbit', 'Comet', 'Pixel', 'Atlas', 'Luna', 'Rover', 'Quasar', 'Echo', 'Zephyr', 'Sputnik', 'Vega', 'Cosmo', 'Nebula', 'Stella', 'Juno', 'Apollo', 'Kepler', 'Astra', 'Rocket'];
     const AV = window.DuoAvatar;
     let myAv = AV.load();
@@ -86,6 +90,7 @@
         if (!/^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u017F0-9'’]+$/.test(w)) return 'Use normal letters only: one plain English word.';
         const n = norm(w);
         if (n.length < 2) return 'That word is too short.';
+        if (w.length > CLUE_MAX) return `Clues can be ${CLUE_MAX} letters at most.`;
         if (n.length > 24) return 'That word is too long.';
         if ((prev || []).some(p => norm(p) === n)) return 'You already used that word.';
         const B = bannedFor(answer, kind), sk = A.soundKey(n);
@@ -428,11 +433,13 @@
         code: null, quick: false, ch: null, players: [], hostId: null, joinedAt: 0, name: '', team: null, lobbyCh: null, quickCreated: 0, autoT: 0,
         settings: { target: 3, places: 'mix' }, inGame: false, note: '', finished: false,
         get isHost() { return this.hostId === ME; },
+        teamKeys() { return TEAM_KEYS.slice(0, this.quick ? 2 : Math.min(4, Math.max(2, +this.settings.teams || 2))); },
+        max() { return this.teamKeys().length * 2; },
         newCode() { let c = ''; for (let i = 0; i < 4; i++) c += CODE_LETTERS[rand(CODE_LETTERS.length)]; return c; },
         async open(code, opts = {}) {
             if (!sb) { alert('Online play needs an internet connection. Please try again.'); return false; }
             await this.leave(true); await keysReady; await authReady;
-            Object.assign(this, { code: code.toUpperCase(), quick: !!opts.quick, joinedAt: now(), players: [], hostId: null, name: myName(), team: null, inGame: false, note: '', finished: false, settings: { target: 3, places: 'mix', botLevel: 'normal', ...(opts.settings || {}) } });
+            Object.assign(this, { code: code.toUpperCase(), quick: !!opts.quick, joinedAt: now(), players: [], hostId: opts.create ? ME : null, creator: !!opts.create, openedAt: performance.now(), name: myName(), team: null, inGame: false, note: '', finished: false, settings: { target: 3, places: 'mix', botLevel: 'normal', ...(opts.settings || {}) } });
             G = null; R = null; TB = null;
             show('lobby'); this.render();
             try { history.replaceState(null, '', this.quick ? 'clue-duo.html' : 'clue-duo.html?room=' + this.code); } catch (e) {}
@@ -440,40 +447,46 @@
             this.ch = ch;
             ch.on('presence', { event: 'sync' }, () => this.onPresence());
             EVENTS.forEach(ev => ch.on('broadcast', { event: ev }, ({ payload }) => handle(ev, payload)));
+            if (!this.creator) setTimeout(() => { if (this.ch === ch) this.track(); }, RoomHost.SETTLE_MS + 200);   // now I can vote
             ch.subscribe(st => { if (st === 'SUBSCRIBED') this.track(); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') $('lobbyStatus').textContent = 'Connection problem. Trying again…'; });
             return true;
         },
-        track() { if (!this.ch) return; const meta = { name: this.name, av: AV.encode(myAv), joinedAt: this.joinedAt, team: this.team, pub: myPub, inGame: !!(G && !G.over) };
+        track() { if (!this.ch) return; const meta = { name: this.name, av: AV.encode(myAv), joinedAt: this.joinedAt, host: RoomHost.vote(this, ME), team: this.team, pub: myPub, inGame: !!(G && !G.over) };
             if (this.isHost) { meta.settings = this.settings; meta.quick = this.quick; meta.created = this.quickCreated; }
             return this.ch.track(meta); },
         onPresence() {
             if (!this.ch) return;
             const st = this.ch.presenceState();
-            const list = Object.entries(st).map(([id, m]) => ({ id, ...(m[m.length - 1] || {}) })).sort((a, b) => (a.joinedAt - b.joinedAt) || a.id.localeCompare(b.id));
+            // the host stays host when others join (room-host.js); the list is host first, then join order
+            const { list, hostId } = RoomHost.arrange(Object.entries(st).map(([id, m]) => ({ id, ...(m[m.length - 1] || {}) })));
             const wasHost = this.isHost;
-            this.players = list; this.hostId = list.length ? list[0].id : ME;
+            this.players = list; this.hostId = hostId || ME;
+            const mine = st[ME] && st[ME][st[ME].length - 1];
+            if (mine && mine.host !== RoomHost.vote(this, ME) && !(this.isHost && !wasHost)) this.track();   // tell the room who I follow
             const host = list[0];
             if (host && host.id !== ME && host.settings) { this.settings = host.settings; if (host.quick) this.quick = true; if (host.created) this.quickCreated = host.created; }
             if (this.isHost && !wasHost) this.track();
             if (this.isHost && !this.quick && !(G && !G.over)) {   // a friend arrived: a bot gives up its seat
-                let bots = [...(this.settings.bots || [])]; while (bots.length && Math.min(list.length, ROOM_MAX) + bots.length > ROOM_MAX) bots.pop();
+                const MAX = this.max(); let bots = [...(this.settings.bots || [])]; while (bots.length && Math.min(list.length, MAX) + bots.length > MAX) bots.pop();
                 if (bots.length !== (this.settings.bots || []).length) { this.settings = { ...this.settings, bots }; this.track(); }
             }
-            if (list.findIndex(p => p.id === ME) >= ROOM_MAX && !(G && G.roster.includes(ME))) { const c = this.code; this.leave().then(() => { if (this.quickPending) quickMatch(); else alert(`Room ${c} is full (4 players).`); }); return; }
+            if (list.findIndex(p => p.id === ME) >= this.max() && !(G && G.roster.includes(ME))) { const c = this.code, mx = this.max(); this.leave().then(() => { if (this.quickPending) quickMatch(); else alert(`Room ${c} is full (${mx} players).`); }); return; }
             // someone in the game left
             if (G && !G.over) { const here = new Set(list.map(p => p.id)); const gone = G.roster.filter(id => !isBot(id) && !here.has(id));
                 if (gone.length && this.isHost) send('abort', { gid: G.gid, why: `${G.names[gone[0]] || 'A player'} left the game.` }); }
             if (this.quick) this.quickTick();
-            if (!this.team && !this.quick && list.some(p => p.id === ME)) { const L = this.lineup(); const t = L.red.some(p => p.id === ME) ? 'red' : L.blue.some(p => p.id === ME) ? 'blue' : null; if (t) { this.team = t; this.track(); } }
+            if (!this.quick && list.some(p => p.id === ME) && (!this.team || !this.teamKeys().includes(this.team))) { const L = this.lineup(); const t = Object.keys(L).find(k => L[k].some(p => p.id === ME)) || null; if (t && t !== this.team) { this.team = t; this.track(); } }
             this.render();
         },
         lineup() {   // who's on which team: bots keep their seat, then players by join order (and each player's pick)
-            const red = [], blue = [], bots = (this.settings.bots || []).map(b => ({ ...b, bot: true }));
-            bots.forEach(b => { const t = b.team === 'red' ? red : blue; if (t.length < 2) t.push(b); });
-            const ps = this.players.slice(0, ROOM_MAX - red.length - blue.length);
-            ps.forEach(p => { if (p.team === 'red' && red.length < 2) red.push(p); else if (p.team === 'blue' && blue.length < 2) blue.push(p); });
-            ps.forEach(p => { if (red.includes(p) || blue.includes(p)) return; (red.length <= blue.length && red.length < 2 ? red : blue.length < 2 ? blue : red).push(p); });
-            return { red, blue };
+            const keys = this.teamKeys(), L = {}; keys.forEach(k => { L[k] = []; });
+            const bots = (this.settings.bots || []).map(b => ({ ...b, bot: true }));
+            bots.forEach(b => { if (L[b.team] && L[b.team].length < 2) L[b.team].push(b); });
+            const seated = () => keys.reduce((a, k) => a + L[k].length, 0);
+            const ps = this.players.slice(0, this.max() - seated());
+            ps.forEach(p => { if (L[p.team] && L[p.team].length < 2) L[p.team].push(p); });
+            ps.forEach(p => { if (keys.some(k => L[k].includes(p))) return; const open = keys.filter(k => L[k].length < 2).sort((a, b) => L[a].length - L[b].length)[0]; if (open) L[open].push(p); });
+            return L;
         },
         render() {
             if (!this.code) return;
@@ -482,25 +495,33 @@
             $('roomCode').textContent = this.code;
             const L = this.lineup(), slot = p => p ? (p.bot && !this.quick ? `<div class="slot bot">${AV.svg(avOf(p), 30)}<span class="nm">${esc(p.name)} <small>🤖 ${esc(p.level || 'normal')}</small></span>${this.isHost && !this.quick ? `<button class="x mv" data-mvbot="${esc(p.id)}" title="Move to the other team">⇄</button><button class="x" data-unbot="${esc(p.id)}" title="Remove bot">✕</button>` : ''}</div>`
                 : `<div class="slot${p.id === ME ? ' me' : ''}">${AV.svg(p.id === ME ? myAv : avOf(p), 30)}${p.id === this.hostId ? '👑 ' : ''}${esc(p.name || 'Player')}${p.id === ME ? ' (you)' : ''}</div>`) : '<div class="slot empty">waiting…</div>';
-            $('teamRed').innerHTML = slot(L.red[0]) + slot(L.red[1]); $('teamBlue').innerHTML = slot(L.blue[0]) + slot(L.blue[1]);
+            const keys = Object.keys(L), box = document.querySelector('.teams');
+            box.className = 'teams n' + keys.length;
+            // only rebuild when something changed (this runs every second, and rebuilding would eat clicks)
+            const p0 = a => AV.encode(a);
+            const html = keys.map(t => `<div class="team ${t}"><div class="team-name">${tLabel(t)} TEAM</div><div class="slots">${slot(L[t][0])}${slot(L[t][1])}</div><button class="btn btn-ghost btn-sm pick" data-team="${t}"></button> <button class="btn btn-ghost btn-sm addbot" data-team="${t}">🤖 Add bot</button></div>`).join('');
+            const sig = JSON.stringify([keys.map(t => L[t].map(p => [p.id, p.name, p.level, p.av, p.bot])), this.hostId, this.isHost, this.quick, p0(myAv)]);
+            if (sig !== this._teamsSig || !box.firstChild) { box.innerHTML = html; this._teamsSig = sig; }
             document.querySelectorAll('.addbot').forEach(b => { b.classList.toggle('hidden', !this.isHost || this.quick); b.disabled = L[b.dataset.team].length >= 2; });
+            document.querySelectorAll('[data-teams]').forEach(b => { b.classList.toggle('on', +b.dataset.teams === keys.length); b.disabled = !this.isHost || this.quick; });
+            $('teamsRow').classList.toggle('hidden', this.quick);
             document.querySelectorAll('[data-botlvl]').forEach(b => { b.classList.toggle('on', b.dataset.botlvl === (this.settings.botLevel || 'normal')); b.disabled = !this.isHost || this.quick; });
             document.querySelectorAll('.pick').forEach(b => { const T = L[b.dataset.team], mine = T.some(p => p.id === ME), full = T.length >= 2, botSeat = T.some(p => p.bot);
                 b.classList.toggle('hidden', this.quick); b.disabled = mine || (full && !botSeat);
-                b.textContent = mine ? '✓ Your team' : full && botSeat ? `⇄ Swap with a bot` : full ? 'Team full' : `Join ${b.dataset.team === 'red' ? 'Red' : 'Blue'}`; });
+                b.textContent = mine ? '✓ Your team' : full && botSeat ? `⇄ Swap with a bot` : full ? 'Team full' : `Join ${TEAM_INFO[b.dataset.team].name}`; });
             document.querySelectorAll('[data-target]').forEach(b => { b.classList.toggle('on', +b.dataset.target === this.settings.target); b.disabled = !this.isHost || this.quick; });
             document.querySelectorAll('[data-places]').forEach(b => { b.classList.toggle('on', b.dataset.places === this.settings.places); b.disabled = !this.isHost || this.quick; });
-            const nb = (this.settings.bots || []).length, nh = Math.min(ROOM_MAX - nb, this.players.length), n = nh + nb, busy = this.players.some(p => p.inGame) && !(G && G.roster.includes(ME));
+            const MAX = this.max(), nb = (this.settings.bots || []).length, nh = Math.min(MAX - nb, this.players.length), n = nh + nb, busy = this.players.some(p => p.inGame) && !(G && G.roster.includes(ME));
             let s;
             if (this.note) s = this.note;
             else if (busy) s = 'A game is in progress in this room. You can play the next one!';
             else if (this.quick) { const left = Math.max(0, Math.ceil((BOT_WAIT_MS - (now() - (this.quickCreated || this.joinedAt))) / 1000));
                 s = n >= 4 ? '⚡ Match found! Starting…' : `🔎 Finding players… ${n} / 4`; }
-            else if (n < 4) s = `${n} / 4 players. ${this.isHost ? 'Share the code with friends, or add 🤖 bots to fill the spots.' : 'Waiting for more players…'}`;
+            else if (n < MAX) s = `${n} / ${MAX} players. ${this.isHost ? 'Share the code with friends, or add 🤖 bots to fill the spots.' : 'Waiting for more players…'}`;
             else s = this.isHost ? 'Everyone is here. Press start!' : 'Waiting for the host to start…';
             $('lobbyStatus').textContent = s;
             $('startBtn').classList.toggle('hidden', !this.isHost || this.quick);
-            $('startBtn').disabled = n < 4 || busy;
+            $('startBtn').disabled = n < MAX || busy;
         },
         addBot(team) {
             if (!this.isHost) return; const L = this.lineup(); if (L[team].length >= 2) return;
@@ -511,7 +532,7 @@
         removeBot(id) { if (!this.isHost) return; this.settings = { ...this.settings, bots: (this.settings.bots || []).filter(b => b.id !== id) }; this.track(); this.render(); },
         fillBots() {   // quick match: fill every empty seat with a bot
             const L = this.lineup(), bots = [...(this.settings.bots || [])], taken = new Set(bots.map(b => b.name));
-            ['red', 'blue'].forEach(t => { for (let i = L[t].length; i < 2; i++) { const pool = BOT_NAMES.filter(n => !taken.has(n)), name = pool[rand(pool.length)]; taken.add(name);
+            Object.keys(L).forEach(t => { for (let i = L[t].length; i < 2; i++) { const pool = BOT_NAMES.filter(n => !taken.has(n)), name = pool[rand(pool.length)]; taken.add(name);
                 bots.push({ id: 'bot:' + Math.random().toString(36).slice(2, 8), name, team: t, level: this.settings.botLevel || 'normal' }); } });
             this.settings = { ...this.settings, bots }; this.track();
         },
@@ -528,11 +549,14 @@
         moveBot(id, force) {   // host: send a bot to the other team
             if (!this.isHost) return;
             const bots = (this.settings.bots || []).map(b => ({ ...b })), b = bots.find(x => x.id === id); if (!b) return;
-            const to = b.team === 'red' ? 'blue' : 'red', L = this.lineup();
-            if (!force && L[to].length >= 2) { this.note = `The ${to} team is full.`; this.render(); return; }
+            const keys = this.teamKeys(), L = this.lineup(), from = keys.indexOf(b.team);
+            // the next team round the table with a free seat (or simply the next team, when a player is taking the bot's seat)
+            let to = null; for (let i = 1; i < keys.length && !to; i++) { const k = keys[(from + i) % keys.length]; if (force || L[k].length < 2) to = k; }
+            if (!to) { this.note = 'Every other team is full.'; this.render(); return; }
             b.team = to; this.settings = { ...this.settings, bots }; this.track(); this.render();
         },
         setSetting(k, v) { if (!this.isHost) return; this.settings = { ...this.settings, [k]: v };
+            if (k === 'teams') { const keys = this.teamKeys(); this.settings.bots = (this.settings.bots || []).filter(b => keys.includes(b.team)); }   // fewer teams: their bots go home
             if (k === 'botLevel') this.settings.bots = (this.settings.bots || []).map(b => ({ ...b, level: v }));
             this.track(); this.render(); },
         async leave(silent) {
@@ -569,7 +593,7 @@
                 lobby.on('presence', { event: 'sync' }, () => { const r = pickRoom(); if (r) fin(r); });
                 lobby.subscribe(st => { if (st === 'SUBSCRIBED') setTimeout(() => fin(pickRoom()), 1500); }); setTimeout(() => fin(pickRoom()), 4000); });
             if (found) { sb.removeChannel(lobby); await Room.open(found.room, { quick: true }); Room.quickPending = true; }
-            else { const code = 'Q' + Room.newCode().slice(1); await Room.open(code, { quick: true, settings: { places: want.places, target: want.target, botLevel: want.bots } }); Room.lobbyCh = lobby; Room.quickCreated = now(); Room.quickPending = true; Room.track(); Room.quickTick(); }
+            else { const code = 'Q' + Room.newCode().slice(1); await Room.open(code, { quick: true, create: true, settings: { places: want.places, target: want.target, botLevel: want.bots } }); Room.lobbyCh = lobby; Room.quickCreated = now(); Room.quickPending = true; Room.track(); Room.quickTick(); }
         } finally { $('quickBtn').disabled = false; }
     }
 
@@ -580,8 +604,9 @@
     const EVENTS = ['teamReq', 'start', 'round', 'commit', 'tkey', 'tkeyReveal', 'giveup', 'word', 'guess', 'res', 'reveal', 'needReveal', 'verdict', 'tb', 'tbc', 'tbend', 'tbr', 'tbv', 'final', 'abort', 'lobby'];
     function send(ev, payload) { return sendAs(ME, ev, payload); }
     function sendAs(who, ev, payload) { payload = { ...payload, from: who }; try { Room.ch && Room.ch.send({ type: 'broadcast', event: ev, payload }); } catch (e) {} handle(ev, payload); }
-    const teamOf = id => G && (G.teams.red.includes(id) ? 'red' : G.teams.blue.includes(id) ? 'blue' : null);
-    const other = t => t === 'red' ? 'blue' : 'red';
+    const teamOf = id => G && (G.order.find(t => G.teams[t].includes(id)) || null);
+    const others = t => G.order.filter(x => x !== t);
+    const allDone = () => G.order.every(t => R.teams[t].stage === 'done');
     const isBot = id => typeof id === 'string' && id.startsWith('bot:');
     const controls = id => id === ME || (isBot(id) && Room.isHost);      // the host's browser plays the bots
     const pubOf = id => { if (isBot(id)) { const h = Room.players.find(x => x.id === Room.hostId); return h ? h.pub : myPub; } const p = Room.players.find(x => x.id === id); return p && p.pub; };
@@ -590,26 +615,26 @@
     // ---------- host ----------
     function hostStart() {
         if (!Room.isHost || (G && !G.over)) return;
-        const L = Room.lineup(); if (L.red.length < 2 || L.blue.length < 2) return;
-        const teams = { red: L.red.map(p => p.id), blue: L.blue.map(p => p.id) }, names = {};
-        const avatars = {}; [...L.red, ...L.blue].forEach(p => { names[p.id] = p.bot && !Room.quick ? '🤖 ' + p.name : (p.name || 'Player'); avatars[p.id] = p.bot ? AV.encode(AV.forBot(p.name)) : (p.id === ME ? AV.encode(myAv) : (p.av || '')); });
-        const bots = {}; [...L.red, ...L.blue].filter(p => p.bot).forEach(p => { bots[p.id] = BOT_SKILL[p.level] || BOT_SKILL.normal; });
+        const L = Room.lineup(), keys = Object.keys(L); if (keys.some(t => L[t].length < 2)) return;
+        const teams = {}, names = {}, all = keys.flatMap(t => L[t]); keys.forEach(t => { teams[t] = L[t].map(p => p.id); });
+        const avatars = {}; all.forEach(p => { names[p.id] = p.bot && !Room.quick ? '🤖 ' + p.name : (p.name || 'Player'); avatars[p.id] = p.bot ? AV.encode(AV.forBot(p.name)) : (p.id === ME ? AV.encode(myAv) : (p.av || '')); });
+        const bots = {}; all.filter(p => p.bot).forEach(p => { bots[p.id] = BOT_SKILL[p.level] || BOT_SKILL.normal; });
         const first = rand(2) ? 'us' : 'world';
         send('start', { gid: Room.code + ':' + now(), teams, names, avatars, bots, target: Room.settings.target || 3, places: Room.settings.places, first });
     }
     function hostRound(r) {
         if (!Room.isHost || !G) return;
         const kind = G.places === 'mix' ? ((r % 2) ? G.first : (G.first === 'us' ? 'world' : 'us')) : G.places;
-        const givers = { red: G.teams.red[(r - 1) % 2], blue: G.teams.blue[(r - 1) % 2] };
-        send('round', { gid: G.gid, r, kind, givers, picker: givers.red, used: G.used });
+        const givers = {}; G.order.forEach(t => { givers[t] = G.teams[t][(r - 1) % 2]; });
+        send('round', { gid: G.gid, r, kind, givers, picker: givers[G.order[0]], used: G.used });
     }
     function hostVerdict() {
         if (!Room.isHost || !R || R.verdictSent || !R.answer || !R.revealed) return;
-        const keysIn = ['red', 'blue'].every(t => R.keyIn && R.keyIn[t]);
+        const keysIn = G.order.every(t => R.keyIn && R.keyIn[t]);
         if (!keysIn && now() - (R.revealAt || now()) < 6000) { clearTimeout(R.vT); R.vT = setTimeout(hostVerdict, 1000); return; }
         R.verdictSent = true;
         const out = {};
-        ['red', 'blue'].forEach(t => {
+        G.order.forEach(t => {
             const T = R.teams[t], flags = [];
             const prev = [];
             if (!(R.keyIn && R.keyIn[t]) || T.words.some(w => w.hidden || w.bad)) flags.push('didn\'t unlock its clues for checking');
@@ -619,22 +644,24 @@
             const n = T.words.length;
             out[t] = { n, solved: T.solved && !flags.length, flags, count: flags.length ? 99 : T.solved ? n : MAX_WORDS + 1, words: T.words.map(w => w.hidden ? '(locked)' : w.pass ? '(no clue)' : w.w), guesses: T.guesses };
         });
-        const winner = out.red.count < out.blue.count ? 'red' : out.blue.count < out.red.count ? 'blue' : 'tie';
+        // fewest words wins; teams level on the fewest go to tiebreak trivia
+        const best = Math.min(...G.order.map(t => out[t].count)), top = G.order.filter(t => out[t].count === best);
+        const winner = top.length === 1 ? top[0] : 'tie';
         const score = { ...G.score }; if (winner !== 'tie') score[winner]++;
-        send('verdict', { gid: G.gid, r: R.r, answer: R.answer, kind: R.kind, teams: out, winner, score });
+        send('verdict', { gid: G.gid, r: R.r, answer: R.answer, kind: R.kind, teams: out, winner, tied: winner === 'tie' ? top : null, score });
     }
     function hostAfterRound(winnerKnown) {
         if (!Room.isHost || !G) return;
         // first team to the target score wins; no fixed number of rounds
-        if (Math.max(G.score.red, G.score.blue) >= G.target) setTimeout(() => send('final', { gid: G.gid, score: G.score, log: G.log }), winnerKnown ? 6500 : 4000);
+        if (Math.max(...G.order.map(t => G.score[t])) >= G.target) setTimeout(() => send('final', { gid: G.gid, score: G.score, log: G.log }), winnerKnown ? 6500 : 4000);
         else setTimeout(() => hostRound(G.r + 1), 7000);
     }
-    function hostTB(r, k, sudden) {
+    function hostTB(r, k, sudden, tied) {
         if (!Room.isHost || !G) return;
         const kind = R ? R.kind : (G.places === 'us' ? 'us' : 'world');
         const pool = D.trivia.filter(q => q.map === kind && !G.usedQ.includes(q.id));
         const q = (pool.length ? pool : D.trivia)[rand((pool.length ? pool : D.trivia).length)];
-        send('tb', { gid: G.gid, r, k, qid: q.id, sudden: !!sudden });
+        send('tb', { gid: G.gid, r, k, qid: q.id, sudden: !!sudden, tied: tied || G.order });
     }
     function hostTBScore() {
         if (!Room.isHost || !TB || TB.scored) return;
@@ -649,23 +676,27 @@
         rows.forEach(r => { if (!r.match) { r.pts = 0; r.why = r.ans ? 'not on the list' : 'no answer'; return; }
             const same = rows.filter(o => o.match === r.match).length, common = q.common.includes(r.match);
             r.pts = (common ? 1 : 3) + (same === 1 ? 1 : 0); r.why = (common ? 'common' : 'rare') + (same === 1 ? ', nobody else said it' : ', someone else said it too'); });
-        const red = rows.filter(r => r.team === 'red').reduce((a, r) => a + r.pts, 0), blue = rows.filter(r => r.team === 'blue').reduce((a, r) => a + r.pts, 0);
-        const winner = red > blue ? 'red' : blue > red ? 'blue' : 'tie';
+        // everyone answers, but only the tied teams' totals count
+        const tied = TB.tied, totals = {}; G.order.forEach(t => { totals[t] = rows.filter(r => r.team === t).reduce((a, r) => a + r.pts, 0); });
+        const best = Math.max(...tied.map(t => totals[t])), top = tied.filter(t => totals[t] === best);
+        const winner = top.length === 1 ? top[0] : 'tie';
         const score = { ...G.score }; if (winner !== 'tie') score[winner]++;
-        send('tbv', { gid: G.gid, r: TB.r, k: TB.k, sudden: TB.sudden, rows, red, blue, winner, score, qid: TB.qid });
+        send('tbv', { gid: G.gid, r: TB.r, k: TB.k, sudden: TB.sudden, rows, totals, tied, winner, score, qid: TB.qid });
     }
 
     // ---------- event handling (every player, host included) ----------
     async function handle(ev, p) {
         if (!p) return;
         if (ev === 'teamReq') {   // someone wants a seat that a bot is sitting in
-            if (Room.isHost && !Room.quick && !(G && !G.over)) { const L = Room.lineup(), bot = [...L[p.team]].reverse().find(x => x.bot); if (bot && L[p.team].length >= 2) Room.moveBot(bot.id, true); }
+            if (Room.isHost && !Room.quick && !(G && !G.over)) { const L = Room.lineup(); if (!L[p.team]) return; const bot = [...L[p.team]].reverse().find(x => x.bot); if (bot && L[p.team].length >= 2) Room.moveBot(bot.id, true); }
             return;
         }
         if (ev === 'start') {
             if (G && G.gid === p.gid) return;
-            if (![...p.teams.red, ...p.teams.blue].includes(ME)) { Room.note = 'A game started without you. You can join the next one!'; Room.render(); return; }
-            G = { gid: p.gid, teams: p.teams, names: p.names, avatars: p.avatars || {}, bots: p.bots || {}, target: p.target || 3, places: p.places, first: p.first, roster: [...p.teams.red, ...p.teams.blue], score: { red: 0, blue: 0 }, log: [], used: [], usedQ: [], r: 0, over: false };
+            const order = TEAM_KEYS.filter(t => Array.isArray(p.teams && p.teams[t])), roster = order.flatMap(t => p.teams[t]);
+            if (order.length < 2) return;
+            if (!roster.includes(ME)) { Room.note = 'A game started without you. You can join the next one!'; Room.render(); return; }
+            G = { gid: p.gid, teams: p.teams, order, names: p.names, avatars: p.avatars || {}, bots: p.bots || {}, target: p.target || 3, places: p.places, first: p.first, roster, score: Object.fromEntries(order.map(t => [t, 0])), log: [], used: [], usedQ: [], r: 0, over: false };
             R = null; TB = null; Room.note = ''; Room.track(); clearTimeout(Room.autoT); Room.autoT = 0;
             if (Room.lobbyCh) Room.quickTick();
             show('game'); renderGame(); Music.mode('game');
@@ -678,8 +709,8 @@
             case 'round': {
                 if (R && R.r === p.r) { if (controls(R.picker) && R.commitMsg) sendAs(R.picker, 'commit', R.commitMsg); return; }
                 G.r = p.r; G.used = p.used || G.used;
-                R = { r: p.r, kind: p.kind, givers: p.givers, picker: p.picker, guessers: { red: G.teams.red.find(x => x !== p.givers.red), blue: G.teams.blue.find(x => x !== p.givers.blue) },
-                    teams: { red: newTeam(), blue: newTeam() }, hash: null, answer: null, startedAt: now() };
+                const guessers = {}, teams = {}; G.order.forEach(t => { guessers[t] = G.teams[t].find(x => x !== p.givers[t]); teams[t] = newTeam(); });
+                R = { r: p.r, kind: p.kind, givers: p.givers, picker: p.picker, guessers, teams, hash: null, answer: null, startedAt: now() };
                 TB = null; show('game'); renderGame();
                 R.sched = {};
                 if (controls(R.picker)) pickSecret();
@@ -688,13 +719,14 @@
             case 'commit': {
                 if (!R || R.r !== p.r || R.hash || from !== R.picker) return;
                 R.hash = p.hash;
-                if (controls(R.givers.blue) && !controls(R.picker)) { try { const o = await open(pubOf(R.picker), p.box); R.answer = o.answer; } catch (e) { console.warn('[ClueDuo] decrypt', e); } }
+                // every other team's clue giver gets the secret in a box only they can open
+                if (!controls(R.picker)) for (const t of G.order) if (controls(R.givers[t]) && p.boxes && p.boxes[t] && !R.answer) { try { const o = await open(pubOf(R.picker), p.boxes[t]); R.answer = o.answer; } catch (e) { console.warn('[ClueDuo] decrypt', e); } }
                 R.tk = R.tk || {}; R.keyIn = {};
-                for (const t of ['red', 'blue']) if (controls(R.givers[t])) {     // team chat is locked so the other team can't read it
+                for (const t of G.order) if (controls(R.givers[t])) {     // team chat is locked so the other team can't read it
                     const k = newKey(); R.tk[t] = k;
                     seal(pubOf(R.guessers[t]), { k }).then(box => sendAs(R.givers[t], 'tkey', { gid: G.gid, r: R.r, team: t, box })).catch(e => console.warn('[ClueDuo] tkey', e));
                 }
-                ['red', 'blue'].forEach(t => { const T = R.teams[t]; T.stage = 'word'; T.deadline = now() + WORD_SECS * 1000; });
+                G.order.forEach(t => { const T = R.teams[t]; T.stage = 'word'; T.deadline = now() + WORD_SECS * 1000; });
                 renderGame(); if (amGiver()) { drawShape(R.answer, R.kind); focusInput(); }
                 break;
             }
@@ -734,14 +766,14 @@
                     else if (T.words.length >= MAX_WORDS) { T.stage = 'done'; T.failed = true; }
                     else { T.stage = 'word'; T.deadline = now() + WORD_SECS * 1000; } }
                 if (teamOf(ME) === p.team) { if (T.solved) SND.right(); else SND.wrong(); if (amGiver() && T.stage === 'word') focusInput(); }
-                if (R.teams.red.stage === 'done' && R.teams.blue.stage === 'done') R.doneAt = now();
+                if (allDone()) R.doneAt = now();
                 renderGame(); maybeReveal(); shareKeys(); break;
             }
-            case 'giveup': {
-                const T = R && R.r === p.r && R.teams[p.team], O = R && R.teams[other(p.team)];
-                if (!T || T.stage === 'done' || !G.teams[p.team].includes(from) || !(O.stage === 'done' && O.solved)) return;
+            case 'giveup': {   // allowed once another team has already solved it
+                const T = R && R.r === p.r && R.teams[p.team];
+                if (!T || T.stage === 'done' || !G.teams[p.team].includes(from) || !others(p.team).some(t => R.teams[t].stage === 'done' && R.teams[t].solved)) return;
                 T.stage = 'done'; T.failed = true; T.gaveUp = true;
-                if (R.teams.red.stage === 'done' && R.teams.blue.stage === 'done') R.doneAt = now();
+                if (allDone()) R.doneAt = now();
                 renderGame(); maybeReveal(); shareKeys(); break;
             }
             case 'needReveal': maybeReveal(true); shareKeys(true); break;
@@ -756,15 +788,15 @@
                 R.verdict = p; G.score = p.score; G.used.push(p.answer);
                 if (p.winner !== 'tie') G.log.push({ r: p.r, answer: p.answer, winner: p.winner, how: `${p.teams[p.winner].n} word${p.teams[p.winner].n === 1 ? '' : 's'}` });
                 renderVerdict(p); statRound(p);
-                if (Room.isHost) ['red', 'blue'].forEach(t => { const T = p.teams[t]; if (T && !isBot(R.givers[t]) && !(T.flags || []).length) Memory.record(R.kind, p.answer, (T.words || []).filter(Boolean), !!T.solved); });
-                if (Room.isHost) { if (p.winner === 'tie') setTimeout(() => hostTB(p.r, 1), 5000); else hostAfterRound(true); }
+                if (Room.isHost) G.order.forEach(t => { const T = p.teams[t]; if (T && !isBot(R.givers[t]) && !(T.flags || []).length) Memory.record(R.kind, p.answer, (T.words || []).filter(Boolean), !!T.solved); });
+                if (Room.isHost) { if (p.winner === 'tie') setTimeout(() => hostTB(p.r, 1, false, p.tied), 5000); else hostAfterRound(true); }
                 break;
             }
             case 'tb': {
                 if (from !== Room.hostId) return;
                 if (TB && TB.r === p.r && TB.k === p.k) return;
                 G.usedQ.push(p.qid);
-                TB = { r: p.r, k: p.k, qid: p.qid, sudden: p.sudden, deadline: now() + TB_SECS * 1000, commits: {}, reveals: {}, mine: null, ended: false, bot: {} };
+                TB = { r: p.r, k: p.k, qid: p.qid, sudden: p.sudden, tied: (p.tied || G.order).filter(t => G.order.includes(t)), deadline: now() + TB_SECS * 1000, commits: {}, reveals: {}, mine: null, ended: false, bot: {} };
                 renderTB();
                 if (Room.isHost) G.roster.filter(isBot).forEach(id => setTimeout(() => Bot.trivia(id, TB, p), 2500 + Math.random() * 9000));
                 break;
@@ -791,7 +823,7 @@
                 G.score = p.score; renderTBResult(p); statTB(p);
                 if (p.winner !== 'tie') { if (!p.sudden) G.log.push({ r: p.r, answer: R && R.verdict ? R.verdict.answer : '?', winner: p.winner, how: 'tiebreak' }); else G.log.push({ r: 'SD', answer: '—', winner: p.winner, how: 'sudden-death trivia' }); }
                 if (Room.isHost) {
-                    if (p.winner === 'tie' && p.k < 3) setTimeout(() => hostTB(p.r, p.k + 1, p.sudden), 6000);
+                    if (p.winner === 'tie' && p.k < 3) setTimeout(() => hostTB(p.r, p.k + 1, p.sudden, p.tied), 6000);
                     else if (p.sudden) setTimeout(() => send('final', { gid: G.gid, score: G.score, log: G.log }), 6000);
                     else { if (p.winner === 'tie') G.log.push({ r: p.r, answer: R && R.verdict ? R.verdict.answer : '?', winner: 'draw', how: 'still tied after 3 questions' }); hostAfterRound(true); }
                 }
@@ -803,27 +835,30 @@
         }
     }
 
-    // the Red clue giver picks the secret and locks it in
+    // the first team's clue giver picks the secret and locks it in
     async function pickSecret() {
         const deck = (R.kind === 'us' ? STATES : COUNTRIES).filter(x => !G.used.includes(x));
         const answer = deck[rand(deck.length)], s = salt(), r = R.r;
         R.answer = answer; R.salt = s;
         const hash = await sha(`${G.gid}|${r}|${answer}|${s}`);
-        let box = null;
-        for (let i = 0; i < 20 && !box; i++) { const pub = pubOf(R.givers.blue); if (pub) { try { box = await seal(pub, { answer }); } catch (e) {} } if (!box) await new Promise(r => setTimeout(r, 300)); }
+        const boxes = {}, mine = teamOf(R.picker), need = G.order.filter(t => t !== mine);
+        for (let i = 0; i < 20 && need.some(t => !boxes[t]); i++) {
+            for (const t of need) if (!boxes[t]) { const pub = pubOf(R.givers[t]); if (pub) { try { boxes[t] = await seal(pub, { answer }); } catch (e) {} } }
+            if (need.some(t => !boxes[t])) await new Promise(r => setTimeout(r, 300));
+        }
         if (!R || R.r !== r) return;
-        R.commitMsg = { gid: G.gid, r, hash, box };
+        R.commitMsg = { gid: G.gid, r, hash, boxes };
         sendAs(R.picker, 'commit', R.commitMsg);
     }
     function maybeReveal(force) {
         if (!R || !controls(R.picker) || !R.answer || R.revealSent && !force) return;
-        if (R.teams.red.stage !== 'done' || R.teams.blue.stage !== 'done') return;
+        if (!allDone()) return;
         R.revealSent = true; sendAs(R.picker, 'reveal', { gid: G.gid, r: R.r, answer: R.answer, salt: R.salt });
     }
     function shareKeys(force) {   // round over: unlock our team's clues for everyone
-        if (!R || (R.keysShared && !force) || R.teams.red.stage !== 'done' || R.teams.blue.stage !== 'done') return;
+        if (!R || (R.keysShared && !force) || !allDone()) return;
         R.keysShared = true;
-        ['red', 'blue'].forEach(t => { if (controls(R.givers[t]) && R.tk && R.tk[t]) sendAs(R.givers[t], 'tkeyReveal', { gid: G.gid, r: R.r, team: t, k: R.tk[t] }); });
+        G.order.forEach(t => { if (controls(R.givers[t]) && R.tk && R.tk[t]) sendAs(R.givers[t], 'tkeyReveal', { gid: G.gid, r: R.r, team: t, k: R.tk[t] }); });
     }
     // read the clues/guesses of a team whose key we have
     async function readTeam(team) {
@@ -1120,14 +1155,13 @@
             paintTimer();
         }
         // the host's browser plays the bots
-        if (Room.isHost && R && R.hash && !R.verdict) ['red', 'blue'].forEach(tm => Bot.drive(tm));
+        if (Room.isHost && R && R.hash && !R.verdict) G.order.forEach(tm => Bot.drive(tm));
         // the host keeps things moving if someone's connection drops
         if (Room.isHost && R) {
             if (!R.hash && t - R.startedAt > 4000 && !R.roundResent) { R.roundResent = true; Room.ch && Room.ch.send({ type: 'broadcast', event: 'round', payload: { gid: G.gid, r: R.r, kind: R.kind, givers: R.givers, picker: R.picker, used: G.used, from: ME } }); }
             if (!R.hash && t - R.startedAt > 15000 && !R.aborted) { R.aborted = true; send('abort', { gid: G.gid, why: 'The clue giver lost connection.' }); }
-            ['red', 'blue'].forEach(tm => { const T = R.teams[tm], O = R.teams[other(tm)];
-                if (T.stage !== 'done' && T.stage !== 'wait' && t > T.deadline + 10000 && !T.forced) { T.forced = true; send('res', { gid: G.gid, r: R.r, team: tm, fail: true }); }
-                void O; });   // a team that can't win any more keeps playing unless it chooses Skip round
+            G.order.forEach(tm => { const T = R.teams[tm];   // a team that can't win any more keeps playing unless it chooses Skip round
+                if (T.stage !== 'done' && T.stage !== 'wait' && t > T.deadline + 10000 && !T.forced) { T.forced = true; send('res', { gid: G.gid, r: R.r, team: tm, fail: true }); } });
             if (R.doneAt && !R.revealed && t - R.doneAt > 5000 && !R.askedReveal) { R.askedReveal = true; send('needReveal', { gid: G.gid, r: R.r }); }
             if (R.doneAt && !R.revealed && t - R.doneAt > 15000 && !R.aborted) { R.aborted = true; send('abort', { gid: G.gid, why: 'The secret place couldn\'t be revealed (a player lost connection).' }); }
         }
@@ -1151,15 +1185,17 @@
     // ---------- rendering ----------
     const nm = id => esc((G && G.names[id]) || 'Player');
     function renderScore() {
-        $('sbRed').textContent = G.score.red; $('sbBlue').textContent = G.score.blue;
         const avs = t => `<span class="sb-av">${G.teams[t].map(id => AV.svg(G.avatars[id] || '', 26)).join('')}</span>`;
-        $('sbRedNames').innerHTML = avs('red') + esc(G.teams.red.map(id => G.names[id]).join(' & ')); $('sbBlueNames').innerHTML = esc(G.teams.blue.map(id => G.names[id]).join(' & ')) + avs('blue');
+        const team = (t, right) => `<div class="sb${right ? ' right' : ''}" style="color:${TEAM_INFO[t].color}"><span>${right ? '' : avs(t)}${esc(G.teams[t].map(id => G.names[id]).join(' & '))}${right ? avs(t) : ''}</span><b>${G.score[t]}</b></div>`;
+        const box = $('sbTeams');
+        if (G.order.length === 2) { $('scorebar').className = 'scorebar'; box.innerHTML = ''; $('sbLeft').innerHTML = team(G.order[0]); $('sbRight').innerHTML = team(G.order[1], true); }
+        else { $('scorebar').className = 'scorebar multi'; $('sbLeft').innerHTML = ''; $('sbRight').innerHTML = ''; box.innerHTML = G.order.map(t => team(t)).join(''); }
         $('roundLbl').textContent = `ROUND ${Math.max(1, G.r)} · FIRST TO ${G.target}`;
     }
     function renderGame() {
         if (!G) return; renderScore();
         if (!R) { $('roleLbl').textContent = 'GET READY…'; $('secretBox').classList.add('hidden'); $('guessHead').classList.add('hidden'); $('words').innerHTML = ''; return; }
-        const tm = myTeam(), T = R.teams[tm], O = R.teams[other(tm)], giver = amGiver(), kindWord = R.kind === 'us' ? 'state' : 'country';
+        const tm = myTeam(), T = R.teams[tm], giver = amGiver(), kindWord = R.kind === 'us' ? 'state' : 'country';
         $('kindLbl').textContent = R.kind === 'us' ? '🗽 U.S. STATE' : '🌍 COUNTRY';
         const mate = G.teams[tm].find(x => x !== ME);
         $('roleLbl').innerHTML = AV.svg(G.avatars[mate] || '', 30) + ' ' + esc(giver ? `🗝️ YOU GIVE THE CLUES · ${G.names[mate]} GUESSES` : `🔎 YOU GUESS · ${G.names[mate]} GIVES THE CLUES`);
@@ -1168,13 +1204,13 @@
         const tb = giver && R.answer ? tabooOf(R.answer, R.kind) : [];
         $('tabooCard').classList.toggle('hidden', !tb.length);
         $('tabooCard').innerHTML = tb.length ? `<b>🚫 OFF LIMITS</b> its name, nicknames, ${R.kind === 'us' ? 'state abbreviation' : 'nationality, other-language names'} and these cities: ${tb.slice(0, 14).map(esc).join(' · ')}${tb.length > 14 ? ` · +${tb.length - 14} more` : ''}` : '';
-        $('kindWord').textContent = 'question';
+        $('kindWord').textContent = 'clue';
         $('words').innerHTML = T.words.length ? T.words.map((w, i) => `<span class="word${w.pass ? ' pass' : ''}"><i>${i + 1}</i>${w.hidden ? '🔒' : w.pass ? 'no clue (time)' : esc(w.w)}</span>`).join('') : `<span class="small muted">${T.stage === 'wait' ? 'Locking in the secret place…' : giver ? 'Type your first clue word below.' : 'Waiting for the first clue…'}</span>`;
         const wrong = T.guesses.filter((g, i) => T.oks[i] === false);
         $('wrongLine').classList.toggle('hidden', !wrong.length); $('wrongs').innerHTML = wrong.map(g => `<span class="wrong">${esc(g || '(no guess)')}</span>`).join(' ');
         const inp = $('playIn'), btn = $('playBtn');
         const myTurn = (giver && T.stage === 'word') || (!giver && T.stage === 'guess');
-        inp.disabled = !myTurn; btn.disabled = !myTurn;
+        inp.disabled = !myTurn; btn.disabled = !myTurn; inp.maxLength = giver ? CLUE_MAX : 40;
         inp.placeholder = giver ? (T.stage === 'word' ? 'One clue word…' : T.stage === 'guess' ? `Waiting for ${G.names[mate]} to guess…` : '') : (T.stage === 'guess' ? `Guess the ${kindWord}…` : T.stage === 'word' ? `Waiting for ${G.names[mate]}'s ${T.words.length ? 'next' : 'first'} clue…` : '');
         btn.textContent = giver ? 'SEND' : 'GUESS';
         if (T.stage === 'done') { inp.placeholder = ''; playMsg(T.solved ? `✅ Got it in ${T.words.length} word${T.words.length === 1 ? '' : 's'}! Waiting for the other team…` : T.gaveUp ? '🏳️ Round skipped.' : T.beaten ? `🏁 The other team already got it in fewer words. On to the next one!` : `❌ Out of ${T.timedOut ? 'time' : 'clues'}. Waiting for the other team…`, T.solved ? 'ok' : 'bad'); }
@@ -1184,11 +1220,15 @@
         else if (giver && T.stage === 'word' && T.guesses.length && T.oks[T.guesses.length - 1] === false) playMsg(`❌ ${esc(G.names[mate])} guessed "${esc(T.guesses[T.guesses.length - 1] || 'nothing')}". Give another word (${MAX_WORDS - T.words.length} left).`, 'bad');
         else if ($('playMsg').classList.contains('bad') && myTurn) { /* keep the rule warning */ }
         else playMsg('');
-        $('giveUpBtn').classList.toggle('hidden', !(O.stage === 'done' && O.solved && T.stage !== 'done'));
-        $('giveUpBtn').textContent = `🏳️ SKIP ROUND (they got it in ${O.words.length})`;
-        const ob = $('oppBar'); ob.className = 'opp-bar ' + other(tm);
-        $('oppLbl').textContent = (other(tm) === 'red' ? '🔴 ' : '🔵 ') + G.teams[other(tm)].map(id => G.names[id]).join(' & ');
-        ob.innerHTML = Array.from({ length: O.words.length }, () => '<i></i>').join('') + `<em>${O.stage === 'done' ? (O.solved ? `✅ got it in ${O.words.length}` : '❌ didn\'t get it') : O.words.length ? `${O.words.length} word${O.words.length === 1 ? '' : 's'} so far` : 'thinking…'}</em>`;
+        // Skip round once another team has it (you can't win the round any more)
+        const solvedBy = others(tm).filter(t => R.teams[t].stage === 'done' && R.teams[t].solved).sort((a, b) => R.teams[a].words.length - R.teams[b].words.length)[0];
+        $('giveUpBtn').classList.toggle('hidden', !(solvedBy && T.stage !== 'done'));
+        if (solvedBy) $('giveUpBtn').textContent = `🏳️ SKIP ROUND (${TEAM_INFO[solvedBy].name} got it in ${R.teams[solvedBy].words.length})`;
+        // how the other teams are doing (word counts only, never the words)
+        $('oppLbl').textContent = others(tm).length > 1 ? 'OTHER TEAMS' : tName(others(tm)[0]) + ' · ' + G.teams[others(tm)[0]].map(id => G.names[id]).join(' & ');
+        $('oppBar').className = 'opp-list';
+        $('oppBar').innerHTML = others(tm).map(t => { const O = R.teams[t];
+            return `<div class="opp-bar" style="--tc:${TEAM_INFO[t].color}">${others(tm).length > 1 ? `<span class="opp-nm">${TEAM_INFO[t].icon}</span>` : ''}${Array.from({ length: O.words.length }, () => '<i></i>').join('')}<em>${O.stage === 'done' ? (O.solved ? `✅ got it in ${O.words.length}` : '❌ didn\'t get it') : O.words.length ? `${O.words.length} word${O.words.length === 1 ? '' : 's'} so far` : 'thinking…'}</em></div>`; }).join('');
         if (T.stage !== 'done') paintTimer();
         renderCast();
     }
@@ -1202,12 +1242,17 @@
     }
     function renderCast() {
         if (!G) return;
-        ['red', 'blue'].forEach(t => {
-            const host = $(t === 'red' ? 'castRed' : 'castBlue'); if (!host) return;
+        // two teams: one on each side. More teams: your team on the left, everyone else on the right (smaller)
+        const multi = G.order.length > 2, mine = myTeam() || G.order[0];
+        const sides = multi ? [[mine], others(mine)] : [[G.order[0]], [G.order[1]]];
+        ['castRed', 'castBlue'].forEach((el, side) => { const host = $(el); if (!host) return; host.classList.toggle('small', multi && side === 1); host.innerHTML = sides[side].map(t => castTeam(t, multi && side === 1)).join(''); });
+    }
+    function castTeam(t, small) {
+        {
             const T = R && R.teams[t];
             // never show the other team's clues or guesses before the answer is revealed (that would give it away)
             const secret = R && t !== myTeam() && !R.revealed;
-            host.innerHTML = `<div class="cast-team">${t === 'red' ? '🔴 RED' : '🔵 BLUE'}</div>` + G.teams[t].map(id => {
+            return `<div class="cast-group" style="--tc:${TEAM_INFO[t].color}"><div class="cast-team">${tLabel(t)}</div><div class="cast-row">` + G.teams[t].map(id => {
                 const giver = R && R.givers[t] === id, guesser = R && R.guessers[t] === id;
                 let say = '', cls = '';
                 if (T) {
@@ -1225,14 +1270,14 @@
                 const role = giver ? '🗝️ clues' : guesser ? '🔎 guesses' : '';
                 return `<div class="cast-m${(talkUntil[id] || 0) > now() ? ' talking' : ''}${id === ME ? ' me' : ''}">`
                     + (say ? `<div class="bubble ${cls}">${esc(say)}</div>` : '<div class="bubble empty"></div>')
-                    + AV.svg(G.avatars[id] || '', 120, 'av cast-av')
+                    + AV.svg(G.avatars[id] || '', small ? 72 : 120, 'av cast-av')
                     + `<div class="cast-nm">${esc(G.names[id] || '?')}${id === ME ? ' <small>(you)</small>' : ''}</div>${role ? `<div class="cast-role">${role}</div>` : ''}</div>`;
-            }).join('');
-        });
+            }).join('') + '</div></div>';
+        }
     }
     function teamCard(t, v, win) {
         const T = v.teams[t];
-        return `<h4>${t === 'red' ? '🔴' : '🔵'} ${G.teams[t].map(nm).join(' & ')}</h4>
+        return `<h4>${TEAM_INFO[t].icon} ${G.teams[t].map(nm).join(' & ')}</h4>
             <div class="cnt">${T.flags.length ? '🚫' : T.solved ? `${T.n} word${T.n === 1 ? '' : 's'}` : '❌ missed'}</div>
             <div class="wl">${T.words.map((w, i) => `<b>${esc(w)}</b> → ${esc(T.guesses[i] || '…') || '(no guess)'}`).join('<br>') || '<span class="muted">no clues</span>'}</div>
             ${T.flags.length ? `<div class="flag">Broke the rules: ${esc(T.flags.join(', '))}</div>` : ''}`;
@@ -1241,36 +1286,39 @@
         show('result'); renderScore();
         $('resKicker').textContent = `ROUND ${v.r} · THE ${v.kind === 'us' ? 'STATE' : 'COUNTRY'} WAS`;
         $('resAnswer').textContent = v.answer;
-        $('resRed').innerHTML = teamCard('red', v); $('resBlue').innerHTML = teamCard('blue', v);
-        $('resRed').classList.toggle('win', v.winner === 'red'); $('resBlue').classList.toggle('win', v.winner === 'blue');
-        const mine = v.winner === myTeam();
-        $('resWinner').innerHTML = v.winner === 'tie' ? '⚖️ It\'s a tie! Tiebreak trivia coming up…' : `${v.winner === 'red' ? '🔴 RED' : '🔵 BLUE'} wins the round${mine ? '! 🎉' : '.'}`;
-        $('resNote').textContent = `Score: Red ${v.score.red}, Blue ${v.score.blue}`;
-        $('resNext').textContent = v.winner === 'tie' ? '' : Math.max(v.score.red, v.score.blue) >= G.target ? 'Final results coming up…' : 'Next round in a few seconds…';
+        $('resTeams').className = 'res-teams n' + G.order.length;
+        $('resTeams').innerHTML = G.order.map(t => `<div class="res-team${v.winner === t ? ' win' : ''}" style="--tc:${TEAM_INFO[t].color}">${teamCard(t, v)}</div>`).join('');
+        const mine = v.winner === myTeam(), tied = (v.tied || G.order).filter(t => G.order.includes(t));
+        $('resWinner').innerHTML = v.winner === 'tie' ? `⚖️ It's a tie${G.order.length > 2 ? ` between ${tied.map(tName).join(' and ')}` : ''}! Tiebreak trivia coming up…` : `${tLabel(v.winner)} wins the round${mine ? '! 🎉' : '.'}`;
+        $('resNote').textContent = 'Score: ' + G.order.map(t => `${TEAM_INFO[t].name} ${v.score[t] || 0}`).join(', ');
+        $('resNext').textContent = v.winner === 'tie' ? '' : Math.max(...G.order.map(t => v.score[t] || 0)) >= G.target ? 'Final results coming up…' : 'Next round in a few seconds…';
         if (v.winner === 'tie') SND.word(); else if (mine) SND.win(); else SND.wrong();
     }
     function renderTB() {
         const q = D.trivia.find(x => x.id === TB.qid);
         show('trivia');
-        $('tbQ').innerHTML = (TB.sudden ? '⚡ SUDDEN DEATH · ' : TB.k > 1 ? `STILL TIED (#${TB.k}) · ` : '') + q.ask;
+        $('tbQ').innerHTML = (TB.sudden ? '⚡ SUDDEN DEATH · ' : TB.k > 1 ? `STILL TIED (#${TB.k}) · ` : '') + q.ask
+            + (G.order.length > 2 ? `<div class="small muted">Tied: ${TB.tied.map(tName).join(' vs ')}. Everyone answers, but only their points count.</div>` : '');
         $('tbIn').value = ''; $('tbIn').disabled = false; $('tbBtn').disabled = false; $('tbRes').innerHTML = '';
         $('tbMsg').textContent = 'Everyone answers. Rare answers beat common ones!'; $('tbMsg').className = 'msg';
         setTimeout(() => $('tbIn').focus(), 60); SND.word();
     }
     function renderTBResult(v) {
-        $('tbRes').innerHTML = v.rows.map(r => `<div class="tb-p ${r.team}"><span class="pts">+${r.pts}</span><b>${nm(r.id)}</b>${r.match ? esc(r.match) : `<span class="muted">${esc(r.ans || 'no answer')}</span>`}<div class="small muted">${esc(r.why)}</div></div>`).join('');
+        $('tbRes').innerHTML = v.rows.map(r => `<div class="tb-p" style="--tc:${TEAM_INFO[r.team] ? TEAM_INFO[r.team].color : '#94a3b8'}"><span class="pts">+${r.pts}</span><b>${nm(r.id)}</b>${r.match ? esc(r.match) : `<span class="muted">${esc(r.ans || 'no answer')}</span>`}<div class="small muted">${esc(r.why)}</div></div>`).join('');
         const mine = v.winner === myTeam();
-        $('tbMsg').innerHTML = `🔴 ${v.red} – ${v.blue} 🔵 · ` + (v.winner === 'tie' ? (v.k < 3 ? 'Still tied! One more question…' : (v.sudden ? 'Still tied: it\'s a draw!' : 'Still tied: nobody wins this round.')) : `${v.winner === 'red' ? '🔴 RED' : '🔵 BLUE'} wins the ${v.sudden ? 'game' : 'round'}${mine ? '! 🎉' : '.'}`);
+        const tot = v.totals || {}, tied = (v.tied || G.order).filter(t => G.order.includes(t));
+        $('tbMsg').innerHTML = tied.map(t => `${TEAM_INFO[t].icon} ${tot[t] || 0}`).join(' – ') + ' · ' + (v.winner === 'tie' ? (v.k < 3 ? 'Still tied! One more question…' : (v.sudden ? 'Still tied: it\'s a draw!' : 'Still tied: nobody wins this round.')) : `${tLabel(v.winner)} wins the ${v.sudden ? 'game' : 'round'}${mine ? '! 🎉' : '.'}`);
         $('tbMsg').className = 'msg ' + (v.winner === 'tie' ? '' : mine ? 'ok' : 'bad');
         if (mine) SND.win();
     }
     function renderFinal() {
         show('final');
-        const s = G.score, w = s.red > s.blue ? 'red' : s.blue > s.red ? 'blue' : null;
-        $('finWinner').textContent = w ? `${w === 'red' ? '🔴 RED' : '🔵 BLUE'} WINS!` : '🤝 IT\'S A DRAW';
-        $('finScore').innerHTML = `<span style="color:var(--red)">${s.red}</span> – <span style="color:var(--blue)">${s.blue}</span>`;
-        $('finLog').innerHTML = G.log.map(l => `<li>${l.r === 'SD' ? 'Sudden death' : 'Round ' + l.r}: <b>${esc(l.answer)}</b> · ${l.winner === 'draw' ? 'draw' : (l.winner === 'red' ? '🔴 Red' : '🔵 Blue') + ' won'} (${esc(l.how)})</li>`).join('');
-        $('finTeams').innerHTML = ['red', 'blue'].map(t => `<div class="fin-team ${t}${w === t ? ' win' : ''}">${G.teams[t].map(id => `<div class="who">${AV.svg(G.avatars[id] || '', 64)}<span style="color:var(--${t})">${nm(id)}</span></div>`).join('')}</div>`).join('');
+        const s = G.score, best = Math.max(...G.order.map(t => s[t] || 0)), top = G.order.filter(t => (s[t] || 0) === best), w = top.length === 1 ? top[0] : null;
+        $('finWinner').textContent = w ? `${tLabel(w)} WINS!` : '🤝 IT\'S A DRAW';
+        $('finScore').innerHTML = G.order.map(t => `<span style="color:${TEAM_INFO[t].color}">${s[t] || 0}</span>`).join(' – ');
+        $('finLog').innerHTML = G.log.map(l => `<li>${l.r === 'SD' ? 'Sudden death' : 'Round ' + l.r}: <b>${esc(l.answer)}</b> · ${l.winner === 'draw' || !TEAM_INFO[l.winner] ? 'draw' : tName(l.winner) + ' won'} (${esc(l.how)})</li>`).join('');
+        $('finTeams').className = 'fin-teams n' + G.order.length;
+        $('finTeams').innerHTML = G.order.map(t => `<div class="fin-team${w === t ? ' win' : ''}" style="--tc:${TEAM_INFO[t].color}">${G.teams[t].map(id => `<div class="who">${AV.svg(G.avatars[id] || '', 64)}<span style="color:${TEAM_INFO[t].color}">${nm(id)}</span></div>`).join('')}</div>`).join('');
         $('againBtn').textContent = Room.quick ? '⚡ FIND A NEW MATCH' : Room.isHost ? '🔁 BACK TO ROOM' : '🔁 BACK TO ROOM';
         if (w === myTeam()) SND.win();
         const pay = G._pay != null ? G._pay : (G._pay = statFinal(w));   // the screen can be drawn twice; pay once
@@ -1279,18 +1327,18 @@
 
     // ---------- wiring ----------
     $('quickBtn').onclick = () => { SND.click(); quickMatch(); };
-    $('createBtn').onclick = () => { SND.click(); Room.open(Room.newCode()); };
+    $('createBtn').onclick = () => { SND.click(); Room.open(Room.newCode(), { create: true }); };
     $('joinBtn').onclick = () => { const c = $('codeIn').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { $('codeIn').focus(); return; } SND.click(); Room.open(c); };
     $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
     $('leaveBtn').onclick = () => Room.leave();
     $('copyBtn').onclick = () => { const url = `${location.origin}${location.pathname}?room=${Room.code}`; (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { $('copyBtn').textContent = '✅ Copied!'; setTimeout(() => $('copyBtn').textContent = '📋 Copy invite link', 1500); }, () => prompt('Copy this link:', url)); };
-    document.querySelectorAll('.pick').forEach(b => b.onclick = () => { SND.click(); Room.pickTeam(b.dataset.team); });
+    document.querySelectorAll('[data-teams]').forEach(b => b.onclick = () => { SND.click(); Room.setSetting('teams', +b.dataset.teams); });
     document.querySelectorAll('[data-target]').forEach(b => b.onclick = () => Room.setSetting('target', +b.dataset.target));
     document.querySelectorAll('[data-places]').forEach(b => b.onclick = () => Room.setSetting('places', b.dataset.places));
     $('startBtn').onclick = () => { SND.click(); hostStart(); };
-    document.querySelectorAll('.addbot').forEach(b => b.onclick = () => { SND.click(); Room.addBot(b.dataset.team); });
+
     document.querySelectorAll('[data-botlvl]').forEach(b => b.onclick = () => Room.setSetting('botLevel', b.dataset.botlvl));
-    document.querySelector('.teams').addEventListener('click', e => { const x = e.target.closest('[data-unbot]'); if (x) Room.removeBot(x.dataset.unbot); const m = e.target.closest('[data-mvbot]'); if (m) Room.moveBot(m.dataset.mvbot); });
+    document.querySelector('.teams').addEventListener('click', e => { const pk = e.target.closest('.pick'); if (pk && !pk.disabled) { SND.click(); Room.pickTeam(pk.dataset.team); return; } const ab = e.target.closest('.addbot'); if (ab && !ab.disabled) { SND.click(); Room.addBot(ab.dataset.team); return; } const x = e.target.closest('[data-unbot]'); if (x) Room.removeBot(x.dataset.unbot); const m = e.target.closest('[data-mvbot]'); if (m) Room.moveBot(m.dataset.mvbot); });
     $('playBtn').onclick = submitPlay;
     $('giveUpBtn').onclick = () => { if (R && G) { SND.click(); send('giveup', { gid: G.gid, r: R.r, team: myTeam() }); } };
     $('playIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitPlay(); } });
